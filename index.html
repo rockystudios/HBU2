@@ -325,6 +325,10 @@
     .paint-tools input[type=range] { width: 85px; }
     .paint-tools .button[aria-pressed="true"] { border-color: #c084fc; background: rgba(168,85,247,.35); }
     .paint-canvas { flex: 1; min-height: 200px; width: 100%; border-radius: 12px; background: #fff; touch-action: none; cursor: crosshair; }
+    .camera-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .camera-view { display: block; width: 100%; max-height: 48vh; object-fit: contain; background: #080611; border: 1px solid var(--line); border-radius: 12px; }
+    .camera-photo { display: block; width: 100%; max-height: 40vh; object-fit: contain; border-radius: 12px; margin-top: 12px; }
+    .camera-photo[hidden] { display: none; }
     .typing-line { min-height: 18px; padding: 0 16px 4px; font-size: 12px; color: var(--muted); font-style: italic; }
     .app-icon-casino { background: linear-gradient(150deg, #facc15, #dc2626); --glow: rgba(250,204,21,.5); }
     .app-icon-quests { background: linear-gradient(150deg, #34d399, #7c3aed); --glow: rgba(52,211,153,.5); }
@@ -977,6 +981,10 @@
           <span class="app-glyph app-icon-paint" aria-hidden="true"></span>
           <span class="app-label">Paint</span>
         </button>
+        <button class="app-icon" type="button" data-app="camera">
+          <span class="app-glyph app-icon-browser" aria-hidden="true">📷</span>
+          <span class="app-label">Camera</span>
+        </button>
         <button class="app-icon" type="button" data-app="creator">
           <span class="app-glyph app-icon-creator" aria-hidden="true"></span>
           <span class="app-label">App Creator</span>
@@ -1541,6 +1549,31 @@
           </div>
           <p class="app-note" id="paint-status" role="status"></p>
           <canvas class="paint-canvas" id="paint-canvas" width="900" height="600"></canvas>
+        </div>
+      </div>
+      <span class="win-resize" aria-hidden="true"></span>
+    </section>
+    <section class="app-window" id="win-camera" data-app="camera" role="dialog" aria-label="Camera" hidden>
+      <div class="win-titlebar">
+        <span class="win-title"><span aria-hidden="true">📷</span> Camera</span>
+        <span class="win-controls">
+          <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
+          <button class="win-btn win-close" type="button" aria-label="Close Camera" title="Close">✕</button>
+        </span>
+      </div>
+      <div class="win-body">
+        <div class="app-pane">
+          <h2>Camera</h2>
+          <p class="app-note">Start the camera to take a photo. Photos stay on your device and are not uploaded.</p>
+          <div class="camera-controls">
+            <button class="button button-primary" type="button" id="camera-start">Start camera</button>
+            <button class="button" type="button" id="camera-stop" disabled>Stop camera</button>
+            <button class="button" type="button" id="camera-capture" disabled>Take photo</button>
+            <a class="button" id="camera-download" download="hbu-photo.png" hidden>Download photo</a>
+          </div>
+          <p class="app-note" id="camera-status" role="status" aria-live="polite">Camera is off.</p>
+          <video class="camera-view" id="camera-video" autoplay muted playsinline aria-label="Live camera preview"></video>
+          <img class="camera-photo" id="camera-photo" alt="Your captured photo" hidden>
         </div>
       </div>
       <span class="win-resize" aria-hidden="true"></span>
@@ -5872,7 +5905,7 @@
     updateUsageSummary();
 
     const windowEls = Object.fromEntries([...document.querySelectorAll(".app-window")].map(el => [el.dataset.app, el]));
-    const windowSizes = { arcade: [940, 640], survival: [1280, 860], chat: [960, 640], settings: [760, 620], rewards: [820, 620], profiles: [520, 520], leaderboard: [520, 600], friends: [480, 560], notes: [520, 520], calculator: [400, 560], clock: [480, 640], themes: [560, 480], browser: [900, 640], paint: [720, 600], casino: [520, 620], quests: [520, 640], links: [620, 620], pet: [480, 640], clicker: [460, 680], achievements: [680, 620], requests: [620, 620], logs: [520, 560], social: [620, 700], creator: [1100, 700], store: [720, 620], owner: [560, 680], voice: [680, 640] };
+    const windowSizes = { arcade: [940, 640], survival: [1280, 860], chat: [960, 640], settings: [760, 620], rewards: [820, 620], profiles: [520, 520], leaderboard: [520, 600], friends: [480, 560], notes: [520, 520], calculator: [400, 560], clock: [480, 640], themes: [560, 480], browser: [900, 640], paint: [720, 600], camera: [720, 620], casino: [520, 620], quests: [520, 640], links: [620, 620], pet: [480, 640], clicker: [460, 680], achievements: [680, 620], requests: [620, 620], logs: [520, 560], social: [620, 700], creator: [1100, 700], store: [720, 620], owner: [560, 680], voice: [680, 640] };
     const mobileQuery = window.matchMedia("(max-width: 700px)");
     let windowZ = 10;
     let windowCount = 0;
@@ -6240,6 +6273,100 @@
       if (voiceState.room) void voiceState.room.disconnect();
     });
 
+    // ---- Camera ----
+    const cameraVideo = document.querySelector("#camera-video");
+    const cameraPhoto = document.querySelector("#camera-photo");
+    const cameraStart = document.querySelector("#camera-start");
+    const cameraStop = document.querySelector("#camera-stop");
+    const cameraCapture = document.querySelector("#camera-capture");
+    const cameraDownload = document.querySelector("#camera-download");
+    const cameraStatus = document.querySelector("#camera-status");
+    let cameraStream = null;
+    let cameraRequest = 0;
+
+    function stopCamera(message = "Camera is off.") {
+      cameraRequest++;
+      if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+      cameraStream = null;
+      cameraVideo.srcObject = null;
+      cameraStart.disabled = false;
+      cameraStop.disabled = true;
+      cameraCapture.disabled = true;
+      cameraStatus.textContent = message;
+    }
+
+    function closeCamera() {
+      stopCamera();
+      cameraPhoto.hidden = true;
+      cameraPhoto.removeAttribute("src");
+      cameraDownload.hidden = true;
+      cameraDownload.removeAttribute("href");
+    }
+
+    cameraStart.addEventListener("click", async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        cameraStatus.textContent = "Camera access requires HTTPS and a supported browser.";
+        return;
+      }
+      const request = ++cameraRequest;
+      cameraStart.disabled = true;
+      cameraStop.disabled = false;
+      cameraStatus.textContent = "Waiting for camera permission...";
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        if (request !== cameraRequest || !appOpen("camera") || document.hidden) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        cameraStream = stream;
+        stream.getVideoTracks().forEach(track => track.addEventListener("ended", () => {
+          if (cameraStream === stream) stopCamera("Camera disconnected. Start it again to continue.");
+        }));
+        cameraVideo.srcObject = stream;
+        await cameraVideo.play();
+        if (request !== cameraRequest) return;
+        cameraCapture.disabled = false;
+        cameraStatus.textContent = "Camera is on. Take a photo when ready.";
+      } catch (error) {
+        if (request !== cameraRequest) return;
+        console.error("Could not start camera.", error);
+        const message = error.name === "NotAllowedError"
+          ? "Camera permission was denied. Allow camera access in your browser and try again."
+          : error.name === "NotFoundError"
+            ? "No camera was found on this device."
+            : "Could not start the camera. Check your device and browser permissions.";
+        stopCamera(message);
+      }
+    });
+    cameraStop.addEventListener("click", () => stopCamera());
+    cameraCapture.addEventListener("click", () => {
+      if (!cameraStream || !cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+        cameraStatus.textContent = "The camera is not ready yet. Try again in a moment.";
+        return;
+      }
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = cameraVideo.videoWidth;
+        canvas.height = cameraVideo.videoHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas is unavailable.");
+        context.drawImage(cameraVideo, 0, 0);
+        const image = canvas.toDataURL("image/png");
+        cameraPhoto.src = image;
+        cameraPhoto.hidden = false;
+        cameraDownload.href = image;
+        cameraDownload.hidden = false;
+        cameraStatus.textContent = "Photo ready. Download it to keep it.";
+      } catch (error) {
+        console.error("Could not capture photo.", error);
+        cameraStatus.textContent = "Could not capture a photo. Please try again.";
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && appOpen("camera")) stopCamera("Camera stopped while the page was hidden.");
+    });
+    window.addEventListener("pagehide", closeCamera);
+
     const appHooks = {
       arcade: { open: () => renderGames() },
       survival: {
@@ -6298,6 +6425,7 @@
         ownerPresenceTimer = null;
       }
       if (name === "voice" && voiceState.room) void voiceFinish();
+      if (name === "camera") closeCamera();
       if (name.startsWith("ua-")) win.querySelector("iframe").srcdoc = "";
       if (name === "arcade") {
         stopGame();
@@ -6675,7 +6803,7 @@
       games: ["arcade", "rewards", "leaderboard", "quests", "casino", "pet", "clicker", "achievements", "requests", "gamehub"],
       survival: ["survival"],
       social: ["chat", "voice", "profiles", "friends", "social"],
-      tools: ["settings", "notes", "calculator", "clock", "themes", "browser", "paint", "creator", "store", "links", "logs", "owner"]
+      tools: ["settings", "notes", "calculator", "clock", "themes", "browser", "paint", "camera", "creator", "store", "links", "logs", "owner"]
     };
     function layoutAppGrid() {
       const icons = [...appGrid.querySelectorAll(":scope > .app-icon")];
@@ -8859,7 +8987,7 @@
     tickClock();
     window.setInterval(tickClock, 15000);
 
-    const appByHash = { "#games": "arcade", "#messages": "chat", "#settings": "settings", "#rewards": "rewards", "#profiles": "profiles", "#leaderboard": "leaderboard", "#friends": "friends", "#notes": "notes", "#calculator": "calculator", "#clock": "clock", "#themes": "themes", "#browser": "browser", "#paint": "paint", "#casino": "casino", "#quests": "quests", "#links": "links", "#pet": "pet", "#clicker": "clicker", "#achievements": "achievements", "#requests": "requests", "#social": "social", "#logs": "logs", "#creator": "creator", "#store": "store", "#owner": "owner", "#gamehub": "gamehub"};
+    const appByHash = { "#games": "arcade", "#messages": "chat", "#settings": "settings", "#rewards": "rewards", "#profiles": "profiles", "#leaderboard": "leaderboard", "#friends": "friends", "#notes": "notes", "#calculator": "calculator", "#clock": "clock", "#themes": "themes", "#browser": "browser", "#paint": "paint", "#camera": "camera", "#casino": "casino", "#quests": "quests", "#links": "links", "#pet": "pet", "#clicker": "clicker", "#achievements": "achievements", "#requests": "requests", "#social": "social", "#logs": "logs", "#creator": "creator", "#store": "store", "#owner": "owner", "#gamehub": "gamehub"};
 
     const ideaDialog = document.querySelector("#idea-dialog");
     const ideaNo = document.querySelector("#idea-no");
