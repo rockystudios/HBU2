@@ -167,7 +167,7 @@
       if (player.hp <= 0) return;
       player.hp = 0;
       player.deaths++;
-      player.respawnTimer = 150;
+      player.respawnTimer = 0;
       syncStats(player);
       if (killerId) {
         const killerNpc = enemies.find((n) => n.id === killerId) || statsBoard.find((s) => s.id === killerId);
