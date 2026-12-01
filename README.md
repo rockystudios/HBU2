@@ -77,3 +77,7 @@ Run `supabase/message-archives.sql` in the Supabase SQL editor after deploying t
 Login and signup use the `send-message` Edge Function. Open `connection-test.html` on the deployed site to test the account service and Supabase-hosted chat gateway from an affected browser. It makes one login attempt with a randomly generated nonexistent username and never uses a real account. Browser request failures may indicate a network, CORS, or blocking issue rather than a specific server failure.
 
 If login reports that it cannot check password reset status, inspect the `send-message` Edge Function logs and Supabase project health, including the Data API and `hbu_reset_pending` RPC. Confirm project `xvkjvuxhawlljakfkllu` is active and its URL and publishable key are current. The Edge Function must be redeployed for changes to its code or logging to take effect; frontend deployment alone does not update it.
+
+## Owner AI
+
+The Rocky account can use Owner AI in the Owner app. It uses the same server-side `OPENAI_API_KEY` and model as App Creator, without using App Creator credits. It supports basic Markdown and copyable fenced code blocks. Recent conversation is sent to the AI provider with each request and is cleared on sign-out or with Clear conversation. Deploy the updated `send-message` Edge Function to enable it.
