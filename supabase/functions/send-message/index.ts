@@ -1627,6 +1627,7 @@ async function loginAccount(req: Request, body: Record<string, unknown>) {
   });
   const resetData = await reset.json().catch(() => null);
   if (!reset.ok && !(reset.status === 404 && /hbu_reset_pending|schema cache/i.test(resetData?.message ?? ""))) {
+    console.error("Password reset status check failed:", reset.status);
     throw new UserError(resetData?.message ?? "Could not check password reset status.", 503);
   }
   if (resetData === true) return json({ resetPending: true });
