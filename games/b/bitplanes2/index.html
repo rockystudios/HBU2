@@ -38,7 +38,7 @@
     <div id="setup">
       <form id="pilotForm">
         <h2>READY FOR TAKEOFF?</h2>
-        <p>Fly through any edge to appear on the other side. Collect glowing power-ups and keep an eye on your radar.</p>
+        <p>Hold W to gain speed, then A to lift off. Fly through any edge to appear on the other side. Collect power-ups and watch your radar.</p>
         <label for="pilotName">PILOT NAME</label>
         <input id="pilotName" type="text" maxlength="16" value="YOU" autocomplete="off">
         <label for="pilotColor">PLANE COLOR</label>
@@ -67,6 +67,7 @@ const form = document.getElementById("pilotForm");
 const modeInput = document.getElementById("gameMode");
 const teamLabel = document.getElementById("teamLabel");
 const W = 7200, H = 3600, TAU = Math.PI * 2;
+const RUNWAY = { x: 200, y: 1800, width: 1100, height: 80 };
 const NPC_NAMES = ["Red Baronet", "Sky Weasel", "Iron Falcon", "Cloud Hopper", "Rusty Prop", "Mad Jack", "Night Owl", "Dust Devil", "Ace Pip", "Copper Wing", "Storm Crow", "Blue Comet", "Silver Fox", "Wild Goose", "Ghost Wing", "Lucky Bolt"];
 const COLORS = ["#f07167", "#f6bd60", "#84a59d", "#9b5de5", "#f15bb5", "#00bbf9", "#fee440", "#ef8354", "#90be6d", "#b8c0ff", "#ff8fab", "#ffd166"];
 const POWERUPS = {
@@ -122,11 +123,16 @@ function makePlane(id, name, color, team) {
 function spawnPickup(type) {
   pickups.push({ type: type || choose(powerTypes), x: random(0, W), y: random(0, H), phase: random(0, TAU) });
 }
+function placePlayerOnRunway(p) {
+  p.x = RUNWAY.x + 120; p.y = RUNWAY.y - 14;
+  p.angle = 0; p.speed = 0; p.onGround = true;
+}
 function startGame() {
   mode = modeInput.value;
   const name = document.getElementById("pilotName").value.trim().slice(0, 16) || "YOU";
   const team = document.getElementById("pilotTeam").value;
   player = makePlane("player", name, document.getElementById("pilotColor").value, team);
+  placePlayerOnRunway(player);
   planes = [player];
   NPC_NAMES.forEach((npcName, i) => planes.push(makePlane("npc" + i, npcName, choose(COLORS), i % 2 ? "red" : "blue")));
   bullets = []; arrows = []; bombs = []; pickups = []; particles = [];
@@ -185,7 +191,7 @@ function fireArrow() {
   sound("arrow");
 }
 function dropBomb() {
-  if (player.bomb > 0) return;
+  if (player.bomb > 0 || player.onGround) return;
   player.bomb = mode === "super" ? 65 : 130;
   bombs.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * player.speed * .7, vy: Math.sin(player.angle) * player.speed * .7 + 1, owner: player.id, life: 90 });
   sound("bomb");
@@ -212,6 +218,7 @@ function damage(target, amount, owner) {
 function respawn(p) {
   p.x = random(0, W); p.y = random(0, H); p.angle = random(-Math.PI, Math.PI);
   p.speed = 4; p.hp = p.maxHp; p.fuel = 100; p.ammo = p.maxAmmo;
+  if (p === player) placePlayerOnRunway(p);
   p.reload = 0; p.fire = 0; p.arrow = 0; p.bomb = 0; p.effects = { shield: 120 };
 }
 function collect(p, pickup) {
@@ -244,7 +251,11 @@ function updatePlane(p) {
       const desired = Math.atan2(mouse.y - canvas.height / 2, mouse.x - canvas.width / 2);
       p.angle += angleDiff(desired - p.angle) * .08;
     }
-    p.speed = Math.max(1.2, Math.min(maxSpeed + (boost ? 3 : 0), p.speed));
+    p.speed = Math.max(p.onGround ? 0 : 1.2, Math.min(maxSpeed + (boost ? 3 : 0), p.speed));
+    if (p.onGround) {
+      p.angle = Math.max(-.55, Math.min(0, p.angle));
+      if (p.speed < 2.6) p.angle = 0;
+    }
     if (keys[" "] || mouse.down) fireGun(p);
   } else {
     let target = null, nearest = Infinity;
@@ -262,8 +273,18 @@ function updatePlane(p) {
     p.speed += ((p.effects.speed ? 7 : 4.8) - p.speed) * .02;
   }
   p.angle = angleDiff(p.angle);
+  const previousY = p.y;
   p.x = wrap(p.x + Math.cos(p.angle) * p.speed, W);
-  p.y = wrap(p.y + Math.sin(p.angle) * p.speed, H);
+  const nextY = p.y + Math.sin(p.angle) * p.speed;
+  if (p === player && p.x >= RUNWAY.x && p.x <= RUNWAY.x + RUNWAY.width &&
+      previousY <= RUNWAY.y - 14 && nextY >= RUNWAY.y - 14) {
+    p.y = RUNWAY.y - 14;
+    p.onGround = true;
+    p.angle = 0;
+  } else {
+    p.y = wrap(nextY, H);
+    if (p === player) p.onGround = false;
+  }
   for (let i = pickups.length - 1; i >= 0; i--) {
     if (distance(p, pickups[i]) < 28) { collect(p, pickups[i]); pickups.splice(i, 1); spawnPickup(); }
   }
@@ -358,9 +379,11 @@ function drawHUD() {
   panel(canvas.width - 222, 14, 208, 174);
   ctx.fillStyle = "#f2b705"; ctx.fillText("LEADERBOARD  K / D", canvas.width - 212, 33);
   ctx.font = "11px Courier New";
-  sorted.slice(0, 8).forEach((p, i) => {
+  const leaders = sorted.slice(0, 8);
+  if (!leaders.includes(player)) leaders[7] = player;
+  leaders.forEach((p, i) => {
     ctx.fillStyle = p === player ? "#fff" : mode === "teams" ? teamColor(p.team) : "#d9dfe1";
-    ctx.fillText(`${p.name.slice(0, 13).padEnd(13)} ${String(p.kills).padStart(2)} / ${p.deaths}`, canvas.width - 212, 51 + i * 17);
+    ctx.fillText(`${String(sorted.indexOf(p) + 1).padStart(2)} ${p.name.slice(0, 10).padEnd(10)} ${String(p.kills).padStart(2)} / ${p.deaths}`, canvas.width - 212, 51 + i * 17);
   });
   if (mode === "teams") {
     const red = planes.filter(p => p.team === "red").reduce((n, p) => n + p.kills, 0);
@@ -391,6 +414,12 @@ function draw() {
   for (const c of clouds) {
     ctx.fillStyle = `rgba(255,255,255,${c.alpha})`; ctx.beginPath(); ctx.arc(screenX(c.x), screenY(c.y), c.radius, 0, TAU); ctx.fill();
   }
+  const runwayX = screenX(RUNWAY.x + RUNWAY.width / 2) - RUNWAY.width / 2;
+  const runwayY = screenY(RUNWAY.y);
+  ctx.fillStyle = "#3c6e47"; ctx.fillRect(runwayX, runwayY, RUNWAY.width, RUNWAY.height);
+  ctx.fillStyle = "#495057"; ctx.fillRect(runwayX, runwayY - 4, RUNWAY.width, 8);
+  ctx.fillStyle = "#f2b705";
+  for (let x = 20; x < RUNWAY.width - 20; x += 50) ctx.fillRect(runwayX + x, runwayY - 1, 24, 2);
   for (const p of pickups) {
     const x = screenX(p.x), y = screenY(p.y) + Math.sin(p.phase) * 4, spec = POWERUPS[p.type];
     ctx.fillStyle = spec.color; ctx.fillRect(x - 11, y - 11, 22, 22);
@@ -403,10 +432,13 @@ function draw() {
     ctx.moveTo(screenX(b.x), screenY(b.y)); ctx.lineTo(screenX(b.x) - b.vx, screenY(b.y) - b.vy); ctx.stroke();
   }
   for (const a of arrows) {
-    ctx.strokeStyle = "#e0fbfc"; ctx.lineWidth = 4; ctx.beginPath();
-    ctx.moveTo(screenX(a.x), screenY(a.y)); ctx.lineTo(screenX(a.x) - a.vx, screenY(a.y) - a.vy); ctx.stroke();
+    ctx.save(); ctx.translate(screenX(a.x), screenY(a.y)); ctx.rotate(Math.atan2(a.vy, a.vx));
+    ctx.strokeStyle = "#d4a373"; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(-16, 0); ctx.lineTo(14, 0); ctx.stroke();
+    ctx.fillStyle = "#e0fbfc"; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(10, -5); ctx.lineTo(10, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
-  for (const b of bombs) { ctx.fillStyle = "#212529"; ctx.beginPath(); ctx.arc(screenX(b.x), screenY(b.y), 7, 0, TAU); ctx.fill(); }
+  for (const b of bombs) { ctx.fillStyle = "#212529"; ctx.beginPath(); ctx.ellipse(screenX(b.x), screenY(b.y), 8, 5, Math.atan2(b.vy, b.vx), 0, TAU); ctx.fill(); }
   planes.filter(p => p.hp > 0).forEach(planeDrawing);
   for (const p of particles) {
     ctx.globalAlpha = Math.min(1, p.life / p.max); ctx.fillStyle = p.color;

@@ -2753,7 +2753,7 @@
       // database is under load. Ten seconds caused healthy login/challenge
       // requests to be aborted too early, so allow up to 30 seconds.
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
+      const timer = setTimeout(() => controller.abort(), 30000);
       try {
         return await fetch(url, { ...options, headers: { ...(options.headers || {}), "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") }, signal: controller.signal, cache: "no-store" });
       } catch (error) {
@@ -2764,7 +2764,7 @@
           message: error?.message || String(error)
         });
         if (error?.name === "AbortError") {
-          throw new Error("The account service did not respond within 15 seconds. The server may be unavailable. Try again later or use Test account connection.");
+          throw new Error("The account service did not respond within 30 seconds. The server may be unavailable. Try again later or use Test account connection.");
         }
         const reason = error?.message ? String(error.message).slice(0, 180) : "The browser did not provide a network error detail.";
         throw new Error(`Cannot reach the account service from ${location.origin}. Browser error: ${error?.name || "NetworkError"} — ${reason}. If this continues, use Test account connection.`);
