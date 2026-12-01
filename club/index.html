@@ -5,42 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Code Editor</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            display: flex;
-            height: 100vh;
-        }
-        #editor-container {
-            display: flex;
-            width: 100%;
-        }
-        #file-explorer {
-            width: 200px;
-            background: #f4f4f4;
-            padding: 10px;
-            border-right: 1px solid #ccc;
-        }
-        #editor {
-            flex: 1;
-            padding: 10px;
-        }
-        #code-editor {
-            width: 100%;
-            height: 100%;
-            border: 1px solid #ccc;
-            font-family: monospace;
-        }
-        #preview {
-            width: 100%;
-            height: 300px;
-            border-top: 1px solid #ccc;
-            padding: 10px;
-        }
-        iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #000; color: #eee; font-family: Arial, sans-serif; }
+        #editor-container { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+        #file-explorer, #editor, #preview { min-width: 0; padding: 16px; }
+        #file-explorer { background: #111; border-right: 1px solid #444; }
+        #editor { display: flex; flex-direction: column; gap: 8px; }
+        #preview { border-left: 1px solid #444; }
+        h2 { font-size: 18px; margin: 0 0 12px; }
+        button { padding: 8px; margin: 0 4px 6px 0; background: #292929; color: #fff; border: 1px solid #666; border-radius: 4px; cursor: pointer; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        #file-list { list-style: none; padding: 0; overflow-wrap: anywhere; }
+        #file-list button { width: 100%; text-align: left; }
+        #code-editor { flex: 1; width: 100%; min-height: 300px; padding: 10px; resize: vertical; background: #111; color: #eee; border: 1px solid #555; font: 14px/1.5 monospace; }
+        #status { min-height: 1.5em; margin: 0; color: #ccc; overflow-wrap: anywhere; }
+        iframe { width: 100%; height: 70vh; border: 1px solid #555; background: #fff; }
+        @media (max-width: 800px) {
+            #editor-container { grid-template-columns: 1fr; }
+            #file-explorer, #preview { border: 0; border-bottom: 1px solid #444; }
+            iframe { height: 350px; }
         }
     </style>
 </head>
@@ -48,97 +31,163 @@
     <div id="editor-container">
         <div id="file-explorer">
             <h2>File Explorer</h2>
-            <button id="open-folder">Open Folder</button>
-            <button id="new-file">New File</button>
-            <button id="delete-file">Delete File</button>
+            <button id="open-folder" type="button">Open Folder</button>
+            <button id="new-file" type="button" disabled>New File</button>
+            <button id="delete-file" type="button" disabled>Delete File</button>
             <ul id="file-list"></ul>
         </div>
         <div id="editor">
-            <textarea id="code-editor" placeholder="Write your code here..."></textarea>
+            <label for="code-editor" id="editor-label">Scratch editor</label>
+            <textarea id="code-editor" placeholder="Write your code here..." spellcheck="false"></textarea>
+            <p id="status" role="status" aria-live="polite">Open a folder to save files. Preview works without a folder.</p>
         </div>
         <div id="preview">
             <h2>Live Preview</h2>
-            <iframe id="live-preview"></iframe>
+            <iframe id="live-preview" title="Live preview" sandbox="allow-scripts"></iframe>
         </div>
     </div>
     <script>
         let currentFileHandle = null;
         let folderHandle = null;
+        let selection = 0;
+        let pendingWrites = Promise.resolve();
         const fileList = document.getElementById('file-list');
         const codeEditor = document.getElementById('code-editor');
+        const editorLabel = document.getElementById('editor-label');
         const livePreview = document.getElementById('live-preview');
+        const status = document.getElementById('status');
         const newFileButton = document.getElementById('new-file');
         const deleteFileButton = document.getElementById('delete-file');
         const openFolderButton = document.getElementById('open-folder');
 
-        openFolderButton.addEventListener('click', async () => {
-            folderHandle = await window.showDirectoryPicker();
-            await loadFiles(folderHandle);
-        });
+        function showError(action, error) {
+            console.error(action, error);
+            status.textContent = `${action}: ${error.message || 'Unknown error'}`;
+        }
 
-        newFileButton.addEventListener('click', async () => {
-            const fileName = prompt("Enter file name (with extension):");
-            if (fileName) {
-                const newFileHandle = await folderHandle.getFileHandle(fileName, { create: true });
-                currentFileHandle = newFileHandle;
-                await saveFile(newFileHandle, '');
-                loadFile(newFileHandle);
-                updateFileList();
+        async function loadFiles(folder) {
+            const names = [];
+            for await (const entry of folder.values()) {
+                if (entry.kind === 'file') names.push(entry.name);
             }
-        });
-
-        deleteFileButton.addEventListener('click', async () => {
-            if (currentFileHandle) {
-                await currentFileHandle.remove();
-                currentFileHandle = null;
-                codeEditor.value = '';
-                updateFileList();
-            }
-        });
-
-        fileList.addEventListener('click', async (event) => {
-            if (event.target.tagName === 'LI') {
-                const fileName = event.target.textContent;
-                const fileHandle = await folderHandle.getFileHandle(fileName);
-                loadFile(fileHandle);
-            }
-        });
-
-        codeEditor.addEventListener('input', async () => {
-            if (currentFileHandle) {
-                await saveFile(currentFileHandle, codeEditor.value);
-                updatePreview();
-            }
-        });
-
-        async function loadFiles(folderHandle) {
-            fileList.innerHTML = '';
-            for await (const entry of folderHandle.values()) {
-                if (entry.kind === 'file') {
-                    const li = document.createElement('li');
-                    li.textContent = entry.name;
-                    fileList.appendChild(li);
-                }
+            if (folder !== folderHandle) return;
+            names.sort((a, b) => a.localeCompare(b));
+            fileList.replaceChildren();
+            for (const name of names) {
+                const li = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = name;
+                button.addEventListener('click', async () => {
+                    try {
+                        await pendingWrites;
+                        if (folder !== folderHandle) return;
+                        await loadFile(await folder.getFileHandle(name));
+                    } catch (error) { showError('Could not open file', error); }
+                });
+                li.append(button);
+                fileList.append(li);
             }
         }
 
-        async function loadFile(fileHandle) {
-            currentFileHandle = fileHandle;
-            const file = await fileHandle.getFile();
+        async function loadFile(handle) {
+            const request = ++selection;
+            const file = await handle.getFile();
             const content = await file.text();
+            if (request !== selection) return;
+            currentFileHandle = handle;
             codeEditor.value = content;
+            editorLabel.textContent = handle.name;
+            deleteFileButton.disabled = false;
+            status.textContent = `Editing ${handle.name}. Changes save automatically.`;
             updatePreview();
         }
 
-        async function saveFile(fileHandle, content) {
-            const writable = await fileHandle.createWritable();
-            await writable.write(content);
-            await writable.close();
-        }
+        openFolderButton.addEventListener('click', async () => {
+            if (typeof window.showDirectoryPicker !== 'function') {
+                status.textContent = 'Folder access requires a supported browser and a secure connection.';
+                return;
+            }
+            try {
+                const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+                await pendingWrites;
+                selection++;
+                folderHandle = folder;
+                currentFileHandle = null;
+                newFileButton.disabled = false;
+                deleteFileButton.disabled = true;
+                editorLabel.textContent = 'Scratch editor';
+                status.textContent = `Opened ${folder.name}. Choose or create a file.`;
+                await loadFiles(folder);
+            } catch (error) {
+                if (error.name !== 'AbortError') showError('Could not open folder', error);
+            }
+        });
+
+        newFileButton.addEventListener('click', async () => {
+            if (!folderHandle) return;
+            const name = prompt('Enter a new file name (with extension):')?.trim();
+            if (!name) return;
+            const folder = folderHandle;
+            try {
+                await pendingWrites;
+                try {
+                    await folder.getFileHandle(name);
+                    status.textContent = 'A file with that name already exists. Open it from the list instead.';
+                    return;
+                } catch (error) {
+                    if (error.name !== 'NotFoundError') throw error;
+                }
+                const handle = await folder.getFileHandle(name, { create: true });
+                if (folder !== folderHandle) return;
+                await loadFiles(folder);
+                await loadFile(handle);
+            } catch (error) { showError('Could not create file', error); }
+        });
+
+        deleteFileButton.addEventListener('click', async () => {
+            if (!folderHandle || !currentFileHandle) return;
+            const folder = folderHandle, handle = currentFileHandle;
+            if (!confirm(`Delete ${handle.name}? This cannot be undone.`)) return;
+            deleteFileButton.disabled = true;
+            codeEditor.disabled = true;
+            try {
+                await pendingWrites;
+                await folder.removeEntry(handle.name);
+                if (folder !== folderHandle) return;
+                if (currentFileHandle === handle) {
+                    selection++;
+                    currentFileHandle = null;
+                    codeEditor.value = '';
+                    editorLabel.textContent = 'Scratch editor';
+                    deleteFileButton.disabled = true;
+                    updatePreview();
+                }
+                await loadFiles(folder);
+                status.textContent = `Deleted ${handle.name}.`;
+            } catch (error) {
+                showError('Could not delete file', error);
+            } finally {
+                codeEditor.disabled = false;
+                deleteFileButton.disabled = !currentFileHandle;
+            }
+        });
+
+        codeEditor.addEventListener('input', () => {
+            updatePreview();
+            const handle = currentFileHandle;
+            if (!handle) return;
+            const content = codeEditor.value;
+            const write = pendingWrites.then(async () => {
+                const writable = await handle.createWritable();
+                await writable.write(content);
+                await writable.close();
+            });
+            pendingWrites = write.catch(error => { showError(`Could not save ${handle.name}`, error); });
+        });
 
         function updatePreview() {
-            const content = codeEditor.value;
-            livePreview.srcdoc = content;
+            livePreview.srcdoc = codeEditor.value;
         }
     </script>
 </body>
