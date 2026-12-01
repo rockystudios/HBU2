@@ -1,796 +1,430 @@
-<!DOCTYPE html> <!-- the world bigger and also make it so there are no walls and it just takes you to the other side so its like its inf also make it so you choose your name and your plane color also make npcs have random colrs and add a map somewhere that shows you and all npcs also add more game mods like normal and red v blue which has teams and super where you can shoot insane range and more stuff also add power ups like speed busts shields and 5 more -->
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BitPlanes II: World War 2</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #14171a; color: #e8e2d5;
-      font-family: 'Courier New', Courier, monospace;
-      display: flex; flex-direction: column; align-items: center;
-      justify-content: center; min-height: 100vh; overflow: hidden;
-    }
-    #header {
-      width: 960px; display: flex; justify-content: space-between;
-      align-items: center; padding: 8px 14px; background: #23282d;
-      border: 2px solid #4a525a; border-bottom: none;
-    }
-    h1 { font-size: 18px; color: #f2b705; letter-spacing: 1.5px; }
-    .controls { font-size: 11px; color: #b8c0c8; }
-    canvas {
-      border: 2px solid #4a525a; background: #5b8fb9;
-      cursor: crosshair; box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
-    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14171a; color: #e8e2d5; font-family: "Courier New", monospace; }
+    main { width: min(100%, 1100px); padding: 12px; }
+    header { background: #23282d; border: 2px solid #4a525a; border-bottom: 0; padding: 10px 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 19px; color: #f2b705; letter-spacing: 1px; }
+    header span { color: #b8c0c8; font-size: 11px; line-height: 1.5; }
+    .stage { position: relative; }
+    canvas { display: block; width: 100%; height: auto; border: 2px solid #4a525a; background: #5b8fb9; box-shadow: 0 12px 35px #0009; }
+    #setup { position: absolute; inset: 2px; display: grid; place-items: center; background: #101820c9; overflow: auto; }
+    #setup[hidden] { display: none; }
+    form { width: min(420px, 94%); max-height: 100%; overflow: auto; padding: 20px; background: #23282d; border: 2px solid #f2b705; box-shadow: 0 8px 30px #0009; }
+    h2 { color: #f2b705; margin: 0 0 8px; }
+    p { font-size: 12px; line-height: 1.5; color: #c9d2d7; }
+    label { display: block; margin-top: 12px; font-size: 12px; font-weight: bold; }
+    input, select, button { font: inherit; }
+    input[type="text"], select { width: 100%; margin-top: 5px; padding: 8px; background: #14191d; color: white; border: 1px solid #69737b; }
+    input[type="color"] { display: block; width: 100%; height: 36px; margin-top: 5px; background: #14191d; border: 1px solid #69737b; }
+    button { width: 100%; padding: 10px; margin-top: 16px; background: #f2b705; border: 0; font-weight: bold; cursor: pointer; }
+    button:hover { background: #ffce35; }
+    .footer { margin: 8px 0 0; font-size: 11px; color: #aab5bc; line-height: 1.5; }
   </style>
 </head>
 <body>
-  <div id="header">
-    <h1>✈ BITPLANES II: SIDE VIEW</h1>
-    <div class="controls">
-      [W/S or ↑/↓] Thrust | [A/D or ←/→] Pitch | [SHIFT] Boost | [SPACE] Gun | [R] Arrow | [B] Bomb | [E] Reload
+<main>
+  <header>
+    <h1>✈ BITPLANES II</h1>
+    <span>W/S or ↑/↓ THRUST · A/D or ←/→ PITCH · SHIFT BOOST · SPACE GUN · R ARROW · B BOMB · E RELOAD</span>
+  </header>
+  <div class="stage">
+    <canvas id="gameCanvas" width="1060" height="650" aria-label="BitPlanes game"></canvas>
+    <div id="setup">
+      <form id="pilotForm">
+        <h2>READY FOR TAKEOFF?</h2>
+        <p>Fly through any edge to appear on the other side. Collect glowing power-ups and keep an eye on your radar.</p>
+        <label for="pilotName">PILOT NAME</label>
+        <input id="pilotName" type="text" maxlength="16" value="YOU" autocomplete="off">
+        <label for="pilotColor">PLANE COLOR</label>
+        <input id="pilotColor" type="color" value="#52b788">
+        <label for="gameMode">GAME MODE</label>
+        <select id="gameMode">
+          <option value="normal">Normal — free-for-all</option>
+          <option value="teams">Red vs Blue — team dogfight</option>
+          <option value="super">Super — long-range, rapid-fire combat</option>
+        </select>
+        <label for="pilotTeam" id="teamLabel" hidden>YOUR TEAM
+          <select id="pilotTeam"><option value="blue">Blue</option><option value="red">Red</option></select>
+        </label>
+        <button type="submit">START GAME</button>
+      </form>
     </div>
   </div>
-  <canvas id="gameCanvas" width="960" height="620"></canvas>
-  <script>
-    const canvas = document.getElementById("gameCanvas");
-    const ctx = canvas.getContext("2d");
-    const WORLD_W = 3200;
-    const WORLD_H = 1400;
-    const GROUND_Y = WORLD_H - 90;
-    const NPC_NAMES = [
-      "Red Baronet", "Sky Weasel", "Iron Falcon", "Cloud Hopper", "Rusty Prop",
-      "Mad Jack", "Night Owl", "Dust Devil", "Ace Pip", "Copper Wing"
-    ];
+  <p class="footer">Mouse: hold to aim and fire. M: change game settings. Power-ups: speed, shield, repair, rapid fire, damage, ammo and fuel. Team colors appear as outlines and radar dots.</p>
+</main>
+<script>
+"use strict";
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const setup = document.getElementById("setup");
+const form = document.getElementById("pilotForm");
+const modeInput = document.getElementById("gameMode");
+const teamLabel = document.getElementById("teamLabel");
+const W = 7200, H = 3600, TAU = Math.PI * 2;
+const NPC_NAMES = ["Red Baronet", "Sky Weasel", "Iron Falcon", "Cloud Hopper", "Rusty Prop", "Mad Jack", "Night Owl", "Dust Devil", "Ace Pip", "Copper Wing", "Storm Crow", "Blue Comet", "Silver Fox", "Wild Goose", "Ghost Wing", "Lucky Bolt"];
+const COLORS = ["#f07167", "#f6bd60", "#84a59d", "#9b5de5", "#f15bb5", "#00bbf9", "#fee440", "#ef8354", "#90be6d", "#b8c0ff", "#ff8fab", "#ffd166"];
+const POWERUPS = {
+  speed:  { color: "#ff9f1c", symbol: "S", name: "SPEED", duration: 600 },
+  shield: { color: "#64dfff", symbol: "⛨", name: "SHIELD", duration: 480 },
+  repair: { color: "#70e097", symbol: "+", name: "REPAIR" },
+  rapid:  { color: "#ffe066", symbol: "R", name: "RAPID FIRE", duration: 600 },
+  damage: { color: "#ff6b6b", symbol: "D", name: "DOUBLE DAMAGE", duration: 600 },
+  ammo:   { color: "#d1a3ff", symbol: "A", name: "AMMO" },
+  fuel:   { color: "#ffffff", symbol: "F", name: "FUEL" }
+};
+const powerTypes = Object.keys(POWERUPS);
+const keys = Object.create(null);
+const mouse = { x: 530, y: 325, down: false };
+let player, planes = [], bullets = [], arrows = [], bombs = [], pickups = [], particles = [], clouds = [];
+let mode = "normal", running = false, previousTime = 0, accumulator = 0, cameraShake = 0, message = "", messageTime = 0;
+let audio = null;
+const wrap = (v, size) => ((v % size) + size) % size;
+const delta = (a, b, size) => wrap(a - b + size / 2, size) - size / 2;
+const distance = (a, b) => Math.hypot(delta(a.x, b.x, W), delta(a.y, b.y, H));
+const angleDiff = a => Math.atan2(Math.sin(a), Math.cos(a));
+const random = (min, max) => min + Math.random() * (max - min);
+const choose = array => array[Math.floor(Math.random() * array.length)];
+const screenX = x => canvas.width / 2 + delta(x, player.x, W);
+const screenY = y => canvas.height / 2 + delta(y, player.y, H);
+const teamColor = team => team === "red" ? "#ff5864" : "#62b8ff";
+const enemyOf = (a, b) => a.id !== b.id && (mode !== "teams" || a.team !== b.team);
 
-    let audioCtx = null;
-    function playSound(type) {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
+function sound(type) {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  if (!audio) audio = new AudioContext();
+  if (audio.state === "suspended") audio.resume();
+  const now = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
+  const spec = { shoot: [280, 70, .07, .06], arrow: [650, 200, .12, .07], bomb: [300, 75, .2, .08], boom: [110, 22, .35, .15], pickup: [500, 900, .15, .06], reload: [420, 620, .12, .04] }[type];
+  if (!spec) return;
+  osc.type = type === "shoot" ? "sawtooth" : "triangle";
+  osc.frequency.setValueAtTime(spec[0], now);
+  osc.frequency.exponentialRampToValueAtTime(spec[1], now + spec[2]);
+  gain.gain.setValueAtTime(spec[3], now);
+  gain.gain.exponentialRampToValueAtTime(.001, now + spec[2]);
+  osc.connect(gain); gain.connect(audio.destination);
+  osc.start(now); osc.stop(now + spec[2]);
+}
+function makePlane(id, name, color, team) {
+  return {
+    id, name, color, team, x: random(0, W), y: random(0, H), angle: random(-Math.PI, Math.PI),
+    speed: id === "player" ? 4 : random(3.8, 5.3), hp: 100, maxHp: 100, fuel: 100,
+    ammo: 30, maxAmmo: 30, reload: 0, fire: 0, arrow: 0, bomb: 0,
+    kills: 0, deaths: 0, respawn: 0, effects: {}, prop: random(0, 10)
+  };
+}
+function spawnPickup(type) {
+  pickups.push({ type: type || choose(powerTypes), x: random(0, W), y: random(0, H), phase: random(0, TAU) });
+}
+function startGame() {
+  mode = modeInput.value;
+  const name = document.getElementById("pilotName").value.trim().slice(0, 16) || "YOU";
+  const team = document.getElementById("pilotTeam").value;
+  player = makePlane("player", name, document.getElementById("pilotColor").value, team);
+  planes = [player];
+  NPC_NAMES.forEach((npcName, i) => planes.push(makePlane("npc" + i, npcName, choose(COLORS), i % 2 ? "red" : "blue")));
+  bullets = []; arrows = []; bombs = []; pickups = []; particles = [];
+  clouds = Array.from({ length: 100 }, () => ({ x: random(0, W), y: random(0, H), radius: random(35, 100), alpha: random(.08, .2) }));
+  powerTypes.forEach(type => { for (let i = 0; i < 4; i++) spawnPickup(type); });
+  Object.keys(keys).forEach(key => delete keys[key]);
+  mouse.down = false; cameraShake = 0; message = ""; messageTime = 0;
+  setup.hidden = true; running = true; previousTime = 0; accumulator = 0;
+}
+modeInput.addEventListener("change", () => { teamLabel.hidden = modeInput.value !== "teams"; });
+form.addEventListener("submit", e => { e.preventDefault(); startGame(); });
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (!running) return;
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift"].includes(k)) e.preventDefault();
+  if (k === "m" && !e.repeat) {
+    running = false; mouse.down = false; setup.hidden = false; return;
+  }
+  keys[k] = true;
+  if (!e.repeat && player.hp > 0) {
+    if (k === "e") startReload(player);
+    if (k === "r") fireArrow();
+    if (k === "b") dropBomb();
+  }
+});
+window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+window.addEventListener("blur", () => { Object.keys(keys).forEach(k => delete keys[k]); mouse.down = false; });
+canvas.addEventListener("mousemove", e => {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) * canvas.width / r.width;
+  mouse.y = (e.clientY - r.top) * canvas.height / r.height;
+});
+canvas.addEventListener("mousedown", e => { if (running && e.button === 0) mouse.down = true; });
+window.addEventListener("mouseup", () => { mouse.down = false; });
 
-      if (type === "shoot") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(280, now);
-        osc.frequency.exponentialRampToValueAtTime(70, now + 0.08);
-        gain.gain.setValueAtTime(0.07, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        osc.start(now); osc.stop(now + 0.08);
-      } else if (type === "arrow") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(650, now);
-        osc.frequency.exponentialRampToValueAtTime(240, now + 0.14);
-        gain.gain.setValueAtTime(0.09, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now); osc.stop(now + 0.14);
-      } else if (type === "bomb") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(340, now);
-        osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-        osc.start(now); osc.stop(now + 0.25);
-      } else if (type === "boom") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(110, now);
-        osc.frequency.exponentialRampToValueAtTime(22, now + 0.5);
-        gain.gain.setValueAtTime(0.24, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-        osc.start(now); osc.stop(now + 0.5);
-      } else if (type === "reload") {
-        osc.type = "square";
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.setValueAtTime(620, now + 0.07);
-        gain.gain.setValueAtTime(0.05, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now); osc.stop(now + 0.14);
+function startReload(p) {
+  if (!p.reload && p.ammo < p.maxAmmo) {
+    p.reload = mode === "super" ? 35 : 75;
+    if (p === player) sound("reload");
+  }
+}
+function fireGun(p) {
+  if (p.hp <= 0 || p.reload || p.fire > 0) return;
+  if (p.ammo <= 0) { startReload(p); return; }
+  p.ammo--;
+  p.fire = p.effects.rapid ? 3 : mode === "super" ? 4 : p === player ? 7 : 20;
+  const a = p.angle + random(-.03, .03), speed = mode === "super" ? 22 : p === player ? 15 : 11;
+  bullets.push({ x: wrap(p.x + Math.cos(a) * 25, W), y: wrap(p.y + Math.sin(a) * 25, H), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, owner: p.id, damage: (p === player ? 20 : 10) * (p.effects.damage ? 2 : 1), life: mode === "super" ? 250 : 75 });
+  if (p === player) sound("shoot");
+  if (!p.ammo) startReload(p);
+}
+function fireArrow() {
+  if (player.arrow > 0) return;
+  player.arrow = mode === "super" ? 45 : 90;
+  arrows.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * 18, vy: Math.sin(player.angle) * 18, owner: player.id, life: mode === "super" ? 240 : 95, hit: new Set() });
+  sound("arrow");
+}
+function dropBomb() {
+  if (player.bomb > 0) return;
+  player.bomb = mode === "super" ? 65 : 130;
+  bombs.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * player.speed * .7, vy: Math.sin(player.angle) * player.speed * .7 + 1, owner: player.id, life: 90 });
+  sound("bomb");
+}
+function burst(x, y, color, count = 15) {
+  for (let i = 0; i < count; i++) {
+    const a = random(0, TAU), speed = random(.5, 5);
+    particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color, life: random(15, 35), max: 35, size: random(2, 5) });
+  }
+}
+function damage(target, amount, owner) {
+  if (target.hp <= 0 || target.effects.shield) return;
+  target.hp = Math.max(0, target.hp - amount);
+  if (target === player) cameraShake = 6;
+  burst(target.x, target.y, "#ffe066", 4);
+  if (target.hp === 0) {
+    target.deaths++; target.respawn = 180; target.effects = {};
+    const killer = planes.find(p => p.id === owner);
+    if (killer && killer !== target) killer.kills++;
+    burst(target.x, target.y, "#ff9f1c", 30);
+    if (distance(player, target) < 800) { sound("boom"); cameraShake = 14; }
+  }
+}
+function respawn(p) {
+  p.x = random(0, W); p.y = random(0, H); p.angle = random(-Math.PI, Math.PI);
+  p.speed = 4; p.hp = p.maxHp; p.fuel = 100; p.ammo = p.maxAmmo;
+  p.reload = 0; p.fire = 0; p.arrow = 0; p.bomb = 0; p.effects = { shield: 120 };
+}
+function collect(p, pickup) {
+  const type = pickup.type, spec = POWERUPS[type];
+  if (spec.duration) p.effects[type] = spec.duration;
+  if (type === "repair") p.hp = Math.min(p.maxHp, p.hp + 45);
+  if (type === "ammo") { p.ammo = p.maxAmmo; p.reload = 0; p.arrow = 0; p.bomb = 0; }
+  if (type === "fuel") p.fuel = 100;
+  burst(pickup.x, pickup.y, spec.color);
+  if (p === player) { message = spec.name + " PICKED UP"; messageTime = 120; sound("pickup"); }
+}
+function updatePlane(p) {
+  if (p.hp <= 0) { if (--p.respawn <= 0) respawn(p); return; }
+  p.prop += .7;
+  for (const effect of Object.keys(p.effects)) if (--p.effects[effect] <= 0) delete p.effects[effect];
+  if (p.fire > 0) p.fire--;
+  if (p.arrow > 0) p.arrow--;
+  if (p.bomb > 0) p.bomb--;
+  if (p.reload > 0 && --p.reload === 0) { p.ammo = p.maxAmmo; if (p === player) sound("reload"); }
+  const maxSpeed = (p.effects.speed ? 10 : 7.5) + (mode === "super" ? 1 : 0);
+  if (p === player) {
+    const boost = keys.shift && p.fuel > 0;
+    if (keys.w || keys.arrowup) p.speed += .15;
+    if (keys.s || keys.arrowdown) p.speed -= .15;
+    if (boost) { p.speed += .3; p.fuel = Math.max(0, p.fuel - .55); }
+    else p.fuel = Math.min(100, p.fuel + .15);
+    if (keys.a || keys.arrowleft) p.angle -= .055;
+    if (keys.d || keys.arrowright) p.angle += .055;
+    if (mouse.down) {
+      const desired = Math.atan2(mouse.y - canvas.height / 2, mouse.x - canvas.width / 2);
+      p.angle += angleDiff(desired - p.angle) * .08;
+    }
+    p.speed = Math.max(1.2, Math.min(maxSpeed + (boost ? 3 : 0), p.speed));
+    if (keys[" "] || mouse.down) fireGun(p);
+  } else {
+    let target = null, nearest = Infinity;
+    for (const other of planes) {
+      if (other.hp <= 0 || !enemyOf(p, other)) continue;
+      const d = distance(p, other);
+      if (d < nearest) { nearest = d; target = other; }
+    }
+    if (target) {
+      const dx = delta(target.x, p.x, W), dy = delta(target.y, p.y, H);
+      const diff = angleDiff(Math.atan2(dy, dx) - p.angle);
+      p.angle += Math.max(-.04, Math.min(.04, diff));
+      if (nearest < (mode === "super" ? 1800 : 650) && Math.abs(diff) < .20) fireGun(p);
+    }
+    p.speed += ((p.effects.speed ? 7 : 4.8) - p.speed) * .02;
+  }
+  p.angle = angleDiff(p.angle);
+  p.x = wrap(p.x + Math.cos(p.angle) * p.speed, W);
+  p.y = wrap(p.y + Math.sin(p.angle) * p.speed, H);
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    if (distance(p, pickups[i]) < 28) { collect(p, pickups[i]); pickups.splice(i, 1); spawnPickup(); }
+  }
+}
+function update() {
+  planes.forEach(updatePlane);
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i], owner = planes.find(p => p.id === b.owner);
+    b.x = wrap(b.x + b.vx, W); b.y = wrap(b.y + b.vy, H); b.life--;
+    const target = planes.find(p => p.hp > 0 && owner && enemyOf(owner, p) && distance(b, p) < 20);
+    if (target) { damage(target, b.damage, b.owner); bullets.splice(i, 1); }
+    else if (b.life <= 0) bullets.splice(i, 1);
+  }
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const a = arrows[i], owner = planes.find(p => p.id === a.owner);
+    a.x = wrap(a.x + a.vx, W); a.y = wrap(a.y + a.vy, H); a.life--;
+    for (const p of planes) {
+      if (p.hp > 0 && owner && enemyOf(owner, p) && !a.hit.has(p.id) && distance(a, p) < 24) {
+        a.hit.add(p.id); damage(p, owner.effects.damage ? 200 : 100, a.owner);
       }
     }
-
-    const keys = {};
-    const mouse = { x: canvas.width / 2, y: canvas.height / 2, down: false };
-    const camera = { x: 0, y: 0, shake: 0 };
-
-    const player = {
-      name: "YOU", x: 260, y: GROUND_Y - 14, angle: 0,
-      speed: 0, minSpeed: 0, maxSpeed: 7.5, boostSpeed: 10.5,
-      hp: 100, maxHp: 100, fuel: 100,
-      ammo: 30, maxAmmo: 30, reloading: false, reloadTimer: 0, reloadDuration: 75,
-      arrowReload: 0, arrowMaxReload: 90,
-      bombReload: 0, bombMaxReload: 130,
-      fireCooldown: 0, kills: 0, deaths: 0, respawnTimer: 0, onGround: true
-    };
-    const bullets = [];
-    const arrows = [];
-    const bombs = [];
-    const enemies = [];
-    const particles = [];
-    const shockwaves = [];
-    const clouds = [];
-    const crates = [];
-    const statsBoard = [];
-
-    for (let i = 0; i < 35; i++) {
-      clouds.push({
-        x: Math.random() * WORLD_W,
-        y: 80 + Math.random() * (GROUND_Y - 320),
-        r: 40 + Math.random() * 80,
-        speed: 0.15 + Math.random() * 0.25,
-        alpha: 0.18 + Math.random() * 0.2
-      });
+    if (a.life <= 0) arrows.splice(i, 1);
+  }
+  for (let i = bombs.length - 1; i >= 0; i--) {
+    const b = bombs[i], owner = planes.find(p => p.id === b.owner);
+    b.x = wrap(b.x + b.vx, W); b.y = wrap(b.y + b.vy, H); b.vy += .08; b.life--;
+    if (b.life <= 0 || planes.some(p => p.hp > 0 && owner && enemyOf(owner, p) && distance(b, p) < 25)) {
+      burst(b.x, b.y, "#ff9f1c", 32);
+      if (distance(player, b) < 800) { sound("boom"); cameraShake = 12; }
+      for (const p of planes) if (p.hp > 0 && owner && (p === owner || enemyOf(owner, p)) && distance(b, p) < 120) damage(p, 100, b.owner);
+      bombs.splice(i, 1);
     }
-
-    function syncStats(entry) {
-      const existing = statsBoard.find((s) => s.id === entry.id);
-      if (existing) {
-        existing.kills = entry.kills;
-        existing.deaths = entry.deaths;
-      } else {
-        statsBoard.push({
-          id: entry.id, name: entry.name,
-          kills: entry.kills, deaths: entry.deaths, isPlayer: !!entry.isPlayer
-        });
-      }
-    }
-    syncStats({ id: "player", name: player.name, kills: 0, deaths: 0, isPlayer: true });
-
-    function createBigBoom(x, y, scale = 1) {
-      playSound("boom");
-      camera.shake = Math.min(25, camera.shake + 14 * scale);
-      shockwaves.push({ x, y, r: 8, maxR: 120 * scale, alpha: 0.9 });
-      const colors = ["#ffffff", "#fff275", "#ff9f1c", "#e71d36", "#333333"];
-      for (let i = 0; i < 36 * scale; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = (1 + Math.random() * 6.5) * scale;
-        particles.push({
-          x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-          size: (3 + Math.random() * 7) * scale,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          life: 25 + Math.random() * 28, maxLife: 53
-        });
-      }
-    }
-
-    function spawnSmoke(x, y, color = "rgba(220,220,220,0.45)", size = 4) {
-      particles.push({
-        x, y, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6,
-        size, color, life: 18, maxLife: 18
-      });
-    }
-
-    function killPlayer(killerId = null) {
-      if (player.hp <= 0) return;
-      player.hp = 0;
-      player.deaths++;
-      player.respawnTimer = 0;
-      syncStats(player);
-      if (killerId) {
-        const killerNpc = enemies.find((n) => n.id === killerId) || statsBoard.find((s) => s.id === killerId);
-        if (killerNpc) {
-          killerNpc.kills++;
-          syncStats(killerNpc);
-        }
-      }
-      createBigBoom(player.x, player.y, 1.7);
-    }
-
-    function destroyEnemy(index, killerId = null) {
-      const targetNpc = enemies[index];
-      createBigBoom(targetNpc.x, targetNpc.y, 1.2);
-      targetNpc.deaths++;
-      syncStats(targetNpc);
-      if (killerId === "player") {
-        player.kills++;
-        syncStats(player);
-      } else if (killerId) {
-        const killerNpc = enemies.find((n) => n.id === killerId) || statsBoard.find((s) => s.id === killerId);
-        if (killerNpc) {
-          killerNpc.kills++;
-          syncStats(killerNpc);
-        }
-      }
-      const deadIndex = targetNpc.index;
-      enemies.splice(index, 1);
-      spawnEnemy(deadIndex);
-      if (Math.random() < 0.45) spawnCrate();
-    }
-
-    function spawnEnemy(index) {
-      const name = NPC_NAMES[index % NPC_NAMES.length];
-      const id = "npc_" + index;
-      const startLeft = index % 2 === 0;
-      const x = startLeft ? 180 + Math.random() * 400 : WORLD_W - 580 + Math.random() * 400;
-      const npc = {
-        id, name, index, x, y: GROUND_Y - 14,
-        angle: startLeft ? 0 : Math.PI,
-        speed: 3.8 + Math.random() * 1.2,
-        hp: 30, maxHp: 30,
-        cooldown: 45 + Math.random() * 45,
-        propPhase: Math.random() * 10,
-        kills: 0, deaths: 0
-      };
-      const prev = statsBoard.find((s) => s.id === id);
-      if (prev) { npc.kills = prev.kills; npc.deaths = prev.deaths; }
-      syncStats(npc);
-      enemies.push(npc);
-    }
-
-    function spawnCrate() {
-      if (crates.length >= 5) return;
-      crates.push({
-        x: 200 + Math.random() * (WORLD_W - 400),
-        y: 180 + Math.random() * (GROUND_Y - 260),
-        bob: Math.random() * Math.PI * 2
-      });
-    }
-
-    for (let i = 0; i < NPC_NAMES.length; i++) spawnEnemy(i);
-    for (let i = 0; i < 4; i++) spawnCrate();
-    function startReload() {
-      if (!player.reloading && player.ammo < player.maxAmmo) {
-        player.reloading = true;
-        player.reloadTimer = player.reloadDuration;
-        playSound("reload");
-      }
-    }
-
-    function fireWeapon() {
-      if (player.hp <= 0 || player.reloading || player.fireCooldown > 0) return;
-      if (player.ammo <= 0) { startReload(); return; }
-      player.ammo--;
-      player.fireCooldown = 7;
-      playSound("shoot");
-      const spread = (Math.random() - 0.5) * 0.06;
-      const fireAngle = player.angle + spread;
-      bullets.push({
-        x: player.x + Math.cos(player.angle) * 24,
-        y: player.y + Math.sin(player.angle) * 24,
-        vx: Math.cos(fireAngle) * 15,
-        vy: Math.sin(fireAngle) * 15,
-        ownerId: "player", isPlayer: true, life: 75
-      });
-      if (player.ammo === 0) startReload();
-    }
-
-    function fireArrow() {
-      if (player.hp <= 0 || player.arrowReload > 0) return;
-      player.arrowReload = player.arrowMaxReload;
-      playSound("arrow");
-      arrows.push({
-        x: player.x + Math.cos(player.angle) * 26,
-        y: player.y + Math.sin(player.angle) * 26,
-        vx: Math.cos(player.angle) * 18,
-        vy: Math.sin(player.angle) * 18,
-        angle: player.angle,
-        life: 95
-      });
-    }
-
-    function dropBomb() {
-      if (player.hp <= 0 || player.onGround || player.bombReload > 0) return;
-      player.bombReload = player.bombMaxReload;
-      playSound("bomb");
-      bombs.push({
-        x: player.x,
-        y: player.y + 10,
-        vx: Math.cos(player.angle) * player.speed * 0.85,
-        vy: Math.max(1, Math.sin(player.angle) * player.speed + 1.5),
-        life: 180
-      });
-    }
-
-    function respawnPlayer() {
-      player.x = 260; player.y = GROUND_Y - 14;
-      player.angle = 0; player.speed = 0;
-      player.hp = player.maxHp; player.fuel = 100;
-      player.ammo = player.maxAmmo; player.reloading = false;
-      player.arrowReload = 0; player.bombReload = 0;
-      player.respawnTimer = 0; player.onGround = true;
-      syncStats(player);
-    }
-
-    window.addEventListener("keydown", (e) => {
-      const k = e.key.toLowerCase();
-      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
-      keys[k] = true;
-      if (k === "e") startReload();
-      if (k === "r") fireArrow();
-      if (k === "b") dropBomb();
-    });
-    window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
-    canvas.addEventListener("mousemove", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - rect.left;
-      mouse.y = e.clientY - rect.top;
-    });
-    canvas.addEventListener("mousedown", () => { mouse.down = true; });
-    window.addEventListener("mouseup", () => { mouse.down = false; });
-
-    function normalizeAngle(a) {
-      while (a < -Math.PI) a += Math.PI * 2;
-      while (a > Math.PI) a -= Math.PI * 2;
-      return a;
-    }
-
-    function updatePlayer() {
-      if (player.hp <= 0) {
-        player.respawnTimer--;
-        if (player.respawnTimer <= 0) respawnPlayer();
-        return;
-      }
-
-      if (player.arrowReload > 0) player.arrowReload--;
-      if (player.bombReload > 0) player.bombReload--;
-
-      const boosting = keys["shift"] && player.fuel > 0;
-      if (keys["w"] || keys["arrowup"]) player.speed += 0.15;
-      if (keys["s"] || keys["arrowdown"]) player.speed -= 0.15;
-      if (!keys["w"] && !keys["arrowup"] && !keys["s"] && !keys["arrowdown"] && !boosting) {
-        player.speed = Math.max(0, player.speed - 0.03);
-      }
-
-      if (boosting) {
-        player.speed = Math.min(player.boostSpeed, player.speed + 0.35);
-        player.fuel = Math.max(0, player.fuel - 0.55);
-        spawnSmoke(
-          player.x - Math.cos(player.angle) * 22,
-          player.y - Math.sin(player.angle) * 22,
-          "rgba(255, 180, 60, 0.75)", 6
-        );
-      } else {
-        player.speed = Math.max(player.minSpeed, Math.min(player.maxSpeed, player.speed));
-        player.fuel = Math.min(100, player.fuel + 0.15);
-      }
-
-      if (keys["a"] || keys["arrowleft"]) player.angle -= 0.055;
-      if (keys["d"] || keys["arrowright"]) player.angle += 0.055;
-      if (mouse.down && !player.onGround) {
-        const targetAngle = Math.atan2(mouse.y + camera.y - player.y, mouse.x + camera.x - player.x);
-        const diff = normalizeAngle(targetAngle - player.angle);
-        player.angle += diff * 0.08;
-      }
-
-      // Stall & falling physics when not moving fast enough in the air
-      const minFlySpeed = 2.6;
-      const stalling = !player.onGround && player.speed < minFlySpeed;
-      if (stalling) {
-        const stallFactor = (minFlySpeed - player.speed) / minFlySpeed;
-        const noseDown = Math.cos(player.angle) >= 0 ? Math.PI / 2 : Math.PI / 2;
-        const diff = normalizeAngle(noseDown - player.angle);
-        player.angle += diff * 0.04 * stallFactor;
-      }
-      player.angle = normalizeAngle(player.angle);
-
-      const lift = Math.max(0, (player.speed - minFlySpeed) * 0.22);
-      const gravity = stalling ? 0.42 : 0.22;
-      const vx = Math.cos(player.angle) * player.speed;
-      const vy = Math.sin(player.angle) * player.speed + gravity - (player.angle < 0 ? lift * 0.65 : lift * 0.25);
-
-      player.x += vx;
-      player.y += vy;
-
-      // Ground collision & crash check
-      if (player.y >= GROUND_Y - 14) {
-        player.y = GROUND_Y - 14;
-        const steepNose = Math.sin(player.angle) > 0.28;
-        const offRunway = player.x < 110 || player.x > 830;
-        if (!player.onGround && (steepNose || offRunway || vy > 3.2)) {
-          killPlayer(null);
-          return;
-        }
-        player.angle *= 0.6;
-        player.onGround = true;
-      } else {
-        player.onGround = false;
-      }
-
-      player.x = Math.max(30, Math.min(WORLD_W - 30, player.x));
-      player.y = Math.max(40, player.y);
-
-      if (player.hp < 50 && Math.random() < 0.4) {
-        spawnSmoke(player.x, player.y, "rgba(50,50,50,0.6)", 6);
-      }
-
-      if (player.fireCooldown > 0) player.fireCooldown--;
-      if (player.reloading) {
-        player.reloadTimer--;
-        if (player.reloadTimer <= 0) {
-          player.reloading = false;
-          player.ammo = player.maxAmmo;
-          playSound("reload");
-        }
-      }
-      if (keys[" "] || mouse.down) fireWeapon();
-    }
-    function pickNpcTarget(npc) {
-      const candidates = [];
-      if (player.hp > 0 && !player.onGround) candidates.push(player);
-      for (const other of enemies) {
-        if (other.id !== npc.id && other.hp > 0) candidates.push(other);
-      }
-      if (candidates.length === 0) return null;
-      candidates.sort((a, b) => Math.hypot(a.x - npc.x, a.y - npc.y) - Math.hypot(b.x - npc.x, b.y - npc.y));
-      return candidates[0];
-    }
-
-    function detonateBomb(x, y) {
-      createBigBoom(x, y, 1.5);
-      const blastRadius = 115;
-      for (let j = enemies.length - 1; j >= 0; j--) {
-        const e = enemies[j];
-        if (Math.hypot(e.x - x, e.y - y) <= blastRadius) {
-          destroyEnemy(j, "player");
-        }
-      }
-      if (player.hp > 0 && Math.hypot(player.x - x, player.y - y) <= blastRadius * 0.75) {
-        killPlayer(null);
-      }
-    }
-
-    function updateEntities() {
-      // Update Enemies & Plane-to-Plane Collisions
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        e.propPhase += 0.7;
-        const target = pickNpcTarget(e);
-        let diff = 0;
-
-        if (target) {
-          const targetAng = Math.atan2(target.y - e.y, target.x - e.x);
-          diff = normalizeAngle(targetAng - e.angle);
-          e.angle += Math.sign(diff) * Math.min(Math.abs(diff), 0.045);
-        } else {
-          e.angle += 0.015;
-        }
-        e.angle = normalizeAngle(e.angle);
-
-        e.x += Math.cos(e.angle) * e.speed;
-        e.y += Math.sin(e.angle) * e.speed + 0.12;
-
-        if (e.y > GROUND_Y - 14) { e.y = GROUND_Y - 14; e.angle = -0.35; }
-        if (e.y < 60) { e.y = 60; e.angle = 0.35; }
-        if (e.x < 50) e.angle = 0;
-        if (e.x > WORLD_W - 50) e.angle = Math.PI;
-
-        if (e.hp < 20 && Math.random() < 0.35) {
-          spawnSmoke(e.x, e.y, "rgba(40,40,40,0.65)", 5);
-        }
-
-        // Crash check: Player vs Enemy plane
-        if (player.hp > 0 && Math.hypot(player.x - e.x, player.y - e.y) < 30) {
-          destroyEnemy(i, "player");
-          killPlayer(e.id);
-          continue;
-        }
-
-        e.cooldown--;
-        if (e.cooldown <= 0 && target && Math.hypot(target.x - e.x, target.y - e.y) < 650 && Math.abs(diff) < 0.38) {
-          bullets.push({
-            x: e.x + Math.cos(e.angle) * 20,
-            y: e.y + Math.sin(e.angle) * 20,
-            vx: Math.cos(e.angle) * 10.5,
-            vy: Math.sin(e.angle) * 10.5,
-            ownerId: e.id, isPlayer: false, life: 70
-          });
-          e.cooldown = 60 + Math.random() * 40;
-        }
-      }
-
-      // Update Bullets
-      for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
-        b.x += b.vx;
-        b.y += b.vy;
-        b.life--;
-        let hit = false;
-
-        for (let j = enemies.length - 1; j >= 0; j--) {
-          const targetNpc = enemies[j];
-          if (targetNpc.id === b.ownerId) continue;
-          if (Math.hypot(b.x - targetNpc.x, b.y - targetNpc.y) < 22) {
-            targetNpc.hp -= 10;
-            hit = true;
-            spawnSmoke(b.x, b.y, "#ffcc00", 5);
-            if (targetNpc.hp <= 0) destroyEnemy(j, b.ownerId);
-            break;
-          }
-        }
-
-        if (!hit && b.ownerId !== "player" && player.hp > 0 && Math.hypot(b.x - player.x, b.y - player.y) < 20) {
-          player.hp = Math.max(0, player.hp - 8);
-          camera.shake = 6;
-          hit = true;
-          if (player.hp === 0) killPlayer(b.ownerId);
-        }
-
-        if (hit || b.life <= 0 || b.y >= GROUND_Y) bullets.splice(i, 1);
-      }
-
-      // Update Arrows (High-damage, piercing)
-      for (let i = arrows.length - 1; i >= 0; i--) {
-        const ar = arrows[i];
-        ar.vy += 0.08;
-        ar.x += ar.vx;
-        ar.y += ar.vy;
-        ar.angle = Math.atan2(ar.vy, ar.vx);
-        ar.life--;
-        spawnSmoke(ar.x, ar.y, "rgba(144, 224, 239, 0.5)", 2.5);
-
-        for (let j = enemies.length - 1; j >= 0; j--) {
-          const targetNpc = enemies[j];
-          if (Math.hypot(ar.x - targetNpc.x, ar.y - targetNpc.y) < 24) {
-            destroyEnemy(j, "player");
-          }
-        }
-        if (ar.life <= 0 || ar.y >= GROUND_Y) arrows.splice(i, 1);
-      }
-
-      // Update Bombs
-      for (let i = bombs.length - 1; i >= 0; i--) {
-        const bm = bombs[i];
-        bm.vy += 0.28;
-        bm.x += bm.vx;
-        bm.y += bm.vy;
-        bm.life--;
-        let exploded = false;
-
-        for (let j = enemies.length - 1; j >= 0; j--) {
-          if (Math.hypot(bm.x - enemies[j].x, bm.y - enemies[j].y) < 28) {
-            exploded = true;
-            break;
-          }
-        }
-        if (exploded || bm.y >= GROUND_Y || bm.life <= 0) {
-          detonateBomb(bm.x, Math.min(bm.y, GROUND_Y));
-          bombs.splice(i, 1);
-        }
-      }
-
-      // Update Crates
-      for (let i = crates.length - 1; i >= 0; i--) {
-        crates[i].bob += 0.06;
-        if (player.hp > 0 && Math.hypot(player.x - crates[i].x, player.y - crates[i].y) < 34) {
-          player.hp = Math.min(player.maxHp, player.hp + 30);
-          player.fuel = 100;
-          player.ammo = player.maxAmmo;
-          player.reloading = false;
-          player.arrowReload = 0;
-          player.bombReload = 0;
-          playSound("reload");
-          crates.splice(i, 1);
-        }
-      }
-    }
-    function drawSidePlane(x, y, angle, bodyColor, wingColor, propPhase, label) {
-      ctx.save();
-      ctx.translate(x - camera.x, y - camera.y);
-      const facingLeft = Math.cos(angle) < 0;
-      ctx.rotate(angle);
-      if (facingLeft) ctx.scale(1, -1);
-
-      ctx.fillStyle = wingColor;
-      ctx.beginPath();
-      ctx.moveTo(-22, -2); ctx.lineTo(-14, -14); ctx.lineTo(-8, -2);
-      ctx.closePath(); ctx.fill();
-      ctx.fillRect(-5, -4, 11, 8);
-
-      ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 6.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#a8dadc";
-      ctx.fillRect(-3, -7, 8, 4);
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      const propLen = Math.sin(propPhase) * 11;
-      ctx.beginPath();
-      ctx.moveTo(23, -propLen); ctx.lineTo(23, propLen);
-      ctx.stroke();
-      ctx.restore();
-
-      if (label) {
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 11px Courier New";
-        ctx.textAlign = "center";
-        ctx.fillText(label, x - camera.x, y - camera.y - 18);
-        ctx.textAlign = "left";
-      }
-    }
-
-    function drawLeaderboard() {
-      const sorted = [...statsBoard].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-      const boxW = 240;
-      const boxH = 34 + sorted.length * 17;
-      const bx = canvas.width - boxW - 14;
-      const by = 14;
-
-      ctx.fillStyle = "rgba(18, 22, 26, 0.84)";
-      ctx.fillRect(bx, by, boxW, boxH);
-      ctx.strokeStyle = "#f2b705";
-      ctx.strokeRect(bx, by, boxW, boxH);
-
-      ctx.fillStyle = "#f2b705";
-      ctx.font = "bold 12px Courier New";
-      ctx.fillText("LEADERBOARD K / D", bx + 10, by + 18);
-
-      ctx.font = "11px Courier New";
-      sorted.forEach((row, idx) => {
-        const ry = by + 34 + idx * 17;
-        ctx.fillStyle = row.isPlayer ? "#4cc9f0" : "#e8e2d5";
-        const nameCut = row.name.padEnd(14, " ").slice(0, 14);
-        ctx.fillText(`${idx + 1}. ${nameCut} ${String(row.kills).padStart(2)} / ${String(row.deaths).padStart(2)}`, bx + 10, ry);
-      });
-    }
-
-    function drawHUD() {
-      ctx.fillStyle = "rgba(20, 24, 28, 0.82)";
-      ctx.fillRect(14, 14, 245, 152);
-      ctx.strokeStyle = "#6c757d";
-      ctx.strokeRect(14, 14, 245, 152);
-
-      ctx.fillStyle = "#e8e2d5";
-      ctx.font = "bold 13px Courier New";
-      ctx.fillText(`ARMOR: ${player.hp}%`, 24, 34);
-      ctx.fillStyle = "#3a3f44";
-      ctx.fillRect(24, 40, 220, 10);
-      ctx.fillStyle = player.hp > 35 ? "#52b788" : "#e63946";
-      ctx.fillRect(24, 40, (player.hp / player.maxHp) * 220, 10);
-
-      ctx.fillStyle = "#e8e2d5";
-      ctx.fillText(`BOOST FUEL`, 24, 68);
-      ctx.fillStyle = "#3a3f44";
-      ctx.fillRect(24, 74, 220, 8);
-      ctx.fillStyle = "#f4a261";
-      ctx.fillRect(24, 74, (player.fuel / 100) * 220, 8);
-
-      ctx.fillStyle = player.reloading ? "#f2b705" : "#e8e2d5";
-      const ammoText = player.reloading ? "GUN: RELOADING..." : `GUN: ${player.ammo} / ${player.maxAmmo}`;
-      ctx.fillText(ammoText, 24, 102);
-
-      ctx.fillStyle = player.arrowReload > 0 ? "#adb5bd" : "#4cc9f0";
-      ctx.fillText(player.arrowReload > 0 ? `ARROW [R]: ${Math.ceil(player.arrowReload / 60)}s` : "ARROW [R]: READY", 24, 120);
-
-      ctx.fillStyle = player.bombReload > 0 ? "#adb5bd" : "#ff9f1c";
-      ctx.fillText(player.bombReload > 0 ? `BOMB  [B]: ${Math.ceil(player.bombReload / 60)}s` : "BOMB  [B]: READY", 24, 138);
-
-      const alt = Math.max(0, Math.round((GROUND_Y - 14 - player.y) / 10));
-      const stallWarn = !player.onGround && player.speed < 2.6 ? " [STALL!]" : "";
-      ctx.fillStyle = stallWarn ? "#e63946" : "#90e0ef";
-      ctx.fillText(`ALT:${alt}m SPD:${player.speed.toFixed(1)}${stallWarn}`, 24, 156);
-
-      drawLeaderboard();
-
-      if (player.hp <= 0) {
-        ctx.fillStyle = "rgba(10, 12, 15, 0.72)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#e63946";
-        ctx.font = "bold 44px Courier New";
-        ctx.textAlign = "center";
-        ctx.fillText("CRASHED / SHOT DOWN!", canvas.width / 2, canvas.height / 2 - 15);
-        ctx.fillStyle = "#f2b705";
-        ctx.font = "20px Courier New";
-        ctx.fillText(`Respawning in ${Math.ceil(player.respawnTimer / 60)}s...`, canvas.width / 2, canvas.height / 2 + 25);
-        ctx.textAlign = "left";
-      }
-    }
-
-    function gameLoop() {
-      updatePlayer();
-      updateEntities();
-
-      const focusX = player.hp > 0 ? player.x : WORLD_W / 2;
-      const focusY = player.hp > 0 ? player.y : GROUND_Y - 220;
-      camera.x = Math.max(0, Math.min(WORLD_W - canvas.width, focusX - canvas.width / 2));
-      camera.y = Math.max(0, Math.min(WORLD_H - canvas.height, focusY - canvas.height / 2));
-      if (camera.shake > 0.2) {
-        camera.x += (Math.random() - 0.5) * camera.shake;
-        camera.y += (Math.random() - 0.5) * camera.shake;
-        camera.shake *= 0.88;
-      }
-
-      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      grad.addColorStop(0, "#3a6ea5");
-      grad.addColorStop(1, "#9ecae1");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      clouds.forEach((c) => {
-        c.x = (c.x + c.speed) % WORLD_W;
-        ctx.fillStyle = `rgba(255, 255, 255, ${c.alpha})`;
-        ctx.beginPath();
-        ctx.arc(c.x - camera.x, c.y - camera.y, c.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      ctx.fillStyle = "#3c6e47";
-      ctx.fillRect(0, GROUND_Y - camera.y, canvas.width, WORLD_H - GROUND_Y + 200);
-      ctx.fillStyle = "#495057";
-      ctx.fillRect(120 - camera.x, GROUND_Y - 4 - camera.y, 700, 8);
-      ctx.fillStyle = "#f2b705";
-      for (let rx = 140; rx < 780; rx += 50) {
-        ctx.fillRect(rx - camera.x, GROUND_Y - 1 - camera.y, 24, 2);
-      }
-
-      crates.forEach((c) => {
-        const cy = c.y + Math.sin(c.bob) * 5 - camera.y;
-        ctx.fillStyle = "#38b000";
-        ctx.fillRect(c.x - camera.x - 10, cy - 10, 20, 20);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(c.x - camera.x - 2, cy - 7, 4, 14);
-        ctx.fillRect(c.x - camera.x - 7, cy - 2, 14, 4);
-      });
-
-      bullets.forEach((b) => {
-        ctx.strokeStyle = b.isPlayer ? "#ffe66d" : "#ff595e";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(b.x - camera.x, b.y - camera.y);
-        ctx.lineTo(b.x - b.vx * 1.4 - camera.x, b.y - b.vy * 1.4 - camera.y);
-        ctx.stroke();
-      });
-
-      arrows.forEach((ar) => {
-        ctx.save();
-        ctx.translate(ar.x - camera.x, ar.y - camera.y);
-        ctx.rotate(ar.angle);
-        ctx.strokeStyle = "#d4a373";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(-16, 0); ctx.lineTo(14, 0);
-        ctx.stroke();
-        ctx.fillStyle = "#e0fbfc";
-        ctx.beginPath();
-        ctx.moveTo(18, 0); ctx.lineTo(10, -5); ctx.lineTo(10, 5);
-        ctx.closePath(); ctx.fill();
-        ctx.restore();
-      });
-
-      bombs.forEach((bm) => {
-        ctx.fillStyle = "#212529";
-        ctx.beginPath();
-        ctx.ellipse(bm.x - camera.x, bm.y - camera.y, 8, 5, Math.atan2(bm.vy, bm.vx), 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      enemies.forEach((e) => drawSidePlane(e.x, e.y, e.angle, "#4a4e69", "#9a031e", e.propPhase, e.name));
-      if (player.hp > 0) {
-        drawSidePlane(player.x, player.y, player.angle, "#386641", "#6a994e", performance.now() * 0.05, "YOU");
-      }
-
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const s = shockwaves[i];
-        s.r += 5; s.alpha -= 0.035;
-        ctx.strokeStyle = `rgba(255, 230, 150, ${s.alpha})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(s.x - camera.x, s.y - camera.y, s.r, 0, Math.PI * 2);
-        ctx.stroke();
-        if (s.alpha <= 0) shockwaves.splice(i, 1);
-      }
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx; p.y += p.vy; p.life--;
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x - camera.x, p.y - camera.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        if (p.life <= 0) particles.splice(i, 1);
-      }
-
-      drawHUD();
-      requestAnimationFrame(gameLoop);
-    }
-    gameLoop();
-  </script>
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x = wrap(p.x + p.vx, W); p.y = wrap(p.y + p.vy, H);
+    if (--p.life <= 0) particles.splice(i, 1);
+  }
+  pickups.forEach(p => { p.phase += .06; });
+  if (messageTime > 0) messageTime--;
+  cameraShake *= .88;
+}
+function planeDrawing(p) {
+  const x = screenX(p.x), y = screenY(p.y);
+  if (x < -70 || x > canvas.width + 70 || y < -70 || y > canvas.height + 70) return;
+  ctx.save(); ctx.translate(x, y);
+  if (p.effects.shield) {
+    ctx.strokeStyle = "#75e4ff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.stroke();
+  }
+  ctx.rotate(p.angle);
+  if (Math.cos(p.angle) < 0) ctx.scale(1, -1);
+  ctx.fillStyle = mode === "teams" ? teamColor(p.team) : "#364451";
+  ctx.beginPath(); ctx.moveTo(-22, -2); ctx.lineTo(-14, -15); ctx.lineTo(-7, -2); ctx.closePath(); ctx.fill();
+  ctx.fillRect(-6, -5, 12, 10);
+  ctx.fillStyle = p.color; ctx.beginPath(); ctx.ellipse(0, 0, 22, 7, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = "#b8e4ee"; ctx.fillRect(-3, -7, 8, 4);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(23, -Math.sin(p.prop) * 11); ctx.lineTo(23, Math.sin(p.prop) * 11); ctx.stroke();
+  ctx.restore();
+  ctx.font = "bold 11px Courier New"; ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+  ctx.fillText(p.name, x, y - 22); ctx.textAlign = "left";
+}
+function panel(x, y, w, h) {
+  ctx.fillStyle = "rgba(18,22,26,.85)"; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#6c757d"; ctx.strokeRect(x, y, w, h);
+}
+function drawRadar() {
+  const x = canvas.width - 218, y = canvas.height - 126, w = 204, h = 112;
+  panel(x, y, w, h);
+  ctx.fillStyle = "#f2b705"; ctx.font = "bold 11px Courier New"; ctx.fillText("RADAR", x + 7, y + 14);
+  const mapX = x + 8, mapY = y + 21, mapW = w - 16, mapH = h - 28;
+  ctx.strokeStyle = "#5c7480"; ctx.strokeRect(mapX, mapY, mapW, mapH);
+  for (const p of planes) {
+    if (p.hp <= 0) continue;
+    ctx.fillStyle = p === player ? "#fff" : mode === "teams" ? teamColor(p.team) : p.color;
+    ctx.beginPath(); ctx.arc(mapX + p.x / W * mapW, mapY + p.y / H * mapH, p === player ? 3.5 : 2.5, 0, TAU); ctx.fill();
+  }
+}
+function drawHUD() {
+  panel(14, 14, 225, 160);
+  ctx.font = "bold 12px Courier New"; ctx.fillStyle = "#e8e2d5";
+  ctx.fillText(`ARMOR: ${player.hp}%`, 24, 34);
+  ctx.fillStyle = "#3a3f44"; ctx.fillRect(24, 40, 205, 9);
+  ctx.fillStyle = player.hp > 35 ? "#52b788" : "#e63946"; ctx.fillRect(24, 40, 205 * player.hp / 100, 9);
+  ctx.fillStyle = "#e8e2d5"; ctx.fillText("BOOST FUEL", 24, 67);
+  ctx.fillStyle = "#3a3f44"; ctx.fillRect(24, 73, 205, 8);
+  ctx.fillStyle = "#f4a261"; ctx.fillRect(24, 73, 205 * player.fuel / 100, 8);
+  ctx.fillStyle = "#e8e2d5"; ctx.fillText(player.reload ? "GUN: RELOADING..." : `GUN: ${player.ammo} / ${player.maxAmmo}`, 24, 101);
+  ctx.fillStyle = "#79dafa"; ctx.fillText(player.arrow ? `ARROW [R]: ${Math.ceil(player.arrow / 60)}s` : "ARROW [R]: READY", 24, 120);
+  ctx.fillStyle = "#ffb25c"; ctx.fillText(player.bomb ? `BOMB  [B]: ${Math.ceil(player.bomb / 60)}s` : "BOMB  [B]: READY", 24, 139);
+  ctx.fillStyle = "#e8e2d5"; ctx.fillText(`SPEED: ${player.speed.toFixed(1)}  K/D: ${player.kills}/${player.deaths}`, 24, 159);
+  const sorted = [...planes].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  panel(canvas.width - 222, 14, 208, 174);
+  ctx.fillStyle = "#f2b705"; ctx.fillText("LEADERBOARD  K / D", canvas.width - 212, 33);
+  ctx.font = "11px Courier New";
+  sorted.slice(0, 8).forEach((p, i) => {
+    ctx.fillStyle = p === player ? "#fff" : mode === "teams" ? teamColor(p.team) : "#d9dfe1";
+    ctx.fillText(`${p.name.slice(0, 13).padEnd(13)} ${String(p.kills).padStart(2)} / ${p.deaths}`, canvas.width - 212, 51 + i * 17);
+  });
+  if (mode === "teams") {
+    const red = planes.filter(p => p.team === "red").reduce((n, p) => n + p.kills, 0);
+    const blue = planes.filter(p => p.team === "blue").reduce((n, p) => n + p.kills, 0);
+    ctx.font = "bold 14px Courier New"; ctx.textAlign = "center";
+    ctx.fillStyle = "#ff7580"; ctx.fillText(`RED ${red}`, canvas.width / 2 - 60, 26);
+    ctx.fillStyle = "#80c9ff"; ctx.fillText(`BLUE ${blue}`, canvas.width / 2 + 60, 26);
+    ctx.textAlign = "left";
+  }
+  const active = Object.entries(player.effects).map(([type, time]) => `${POWERUPS[type].name} ${Math.ceil(time / 60)}s`);
+  if (active.length) { ctx.font = "bold 12px Courier New"; ctx.fillStyle = "#fff"; ctx.fillText(active.join("  ·  "), 15, canvas.height - 18); }
+  if (messageTime > 0) { ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "bold 16px Courier New"; ctx.fillText(message, canvas.width / 2, 54); ctx.textAlign = "left"; }
+  drawRadar();
+  if (player.hp <= 0) {
+    ctx.fillStyle = "rgba(10,12,15,.55)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = "center"; ctx.fillStyle = "#ff5964"; ctx.font = "bold 38px Courier New";
+    ctx.fillText("SHOT DOWN!", canvas.width / 2, canvas.height / 2 - 10);
+    ctx.fillStyle = "#f2b705"; ctx.font = "18px Courier New";
+    ctx.fillText(`Respawning in ${Math.ceil(player.respawn / 60)}s...`, canvas.width / 2, canvas.height / 2 + 25); ctx.textAlign = "left";
+  }
+}
+function draw() {
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, "#3a6ea5"); grad.addColorStop(1, "#9ecae1");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  if (cameraShake > .2) ctx.translate(random(-cameraShake / 2, cameraShake / 2), random(-cameraShake / 2, cameraShake / 2));
+  for (const c of clouds) {
+    ctx.fillStyle = `rgba(255,255,255,${c.alpha})`; ctx.beginPath(); ctx.arc(screenX(c.x), screenY(c.y), c.radius, 0, TAU); ctx.fill();
+  }
+  for (const p of pickups) {
+    const x = screenX(p.x), y = screenY(p.y) + Math.sin(p.phase) * 4, spec = POWERUPS[p.type];
+    ctx.fillStyle = spec.color; ctx.fillRect(x - 11, y - 11, 22, 22);
+    ctx.strokeStyle = "#fff"; ctx.strokeRect(x - 11, y - 11, 22, 22);
+    ctx.fillStyle = "#17212a"; ctx.font = "bold 15px Courier New"; ctx.textAlign = "center"; ctx.fillText(spec.symbol, x, y + 5);
+  }
+  ctx.textAlign = "left";
+  for (const b of bullets) {
+    ctx.strokeStyle = b.owner === "player" ? "#ffe66d" : "#ff6666"; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(screenX(b.x), screenY(b.y)); ctx.lineTo(screenX(b.x) - b.vx, screenY(b.y) - b.vy); ctx.stroke();
+  }
+  for (const a of arrows) {
+    ctx.strokeStyle = "#e0fbfc"; ctx.lineWidth = 4; ctx.beginPath();
+    ctx.moveTo(screenX(a.x), screenY(a.y)); ctx.lineTo(screenX(a.x) - a.vx, screenY(a.y) - a.vy); ctx.stroke();
+  }
+  for (const b of bombs) { ctx.fillStyle = "#212529"; ctx.beginPath(); ctx.arc(screenX(b.x), screenY(b.y), 7, 0, TAU); ctx.fill(); }
+  planes.filter(p => p.hp > 0).forEach(planeDrawing);
+  for (const p of particles) {
+    ctx.globalAlpha = Math.min(1, p.life / p.max); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(screenX(p.x), screenY(p.y), p.size, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.restore(); drawHUD();
+}
+function frame(time) {
+  if (running) {
+    if (!previousTime) previousTime = time;
+    accumulator += Math.min(100, time - previousTime);
+    previousTime = time;
+    while (accumulator >= 1000 / 60) { update(); accumulator -= 1000 / 60; }
+    draw();
+  } else previousTime = 0;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
 </body>
 </html>
