@@ -2757,7 +2757,9 @@
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
-        const message = (body && body.message) || `Request failed (${response.status}).`;
+        const message = (typeof body?.message === "string" && body.message)
+          || (typeof body?.error === "string" && body.error)
+          || `Request failed (${response.status}).`;
         if (/wrong username or password/i.test(message) && account && args && args.p_username === account.username && args.p_password === account.password) signOutEverywhere();
         const error = new Error(message);
         error.status = response.status;
