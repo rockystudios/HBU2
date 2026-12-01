@@ -1,0 +1,44 @@
+name: Diagnose Supabase database
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PGCONNECT_TIMEOUT: 15
+      PGSSLMODE: require
+    steps:
+      - name: Check database connection and required objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL is not available to this workflow."
+            exit 1
+          fi
+          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN READ ONLY;
+          SELECT 'database reachable' AS status;
+          SELECT name, to_regclass('public.' || name) IS NOT NULL AS installed
+          FROM (VALUES ('accounts'), ('messages'), ('hbu_edge_rate_buckets'), ('hbu_write_events'), ('password_resets')) AS objects(name);
+          SELECT signature, to_regprocedure(signature) IS NOT NULL AS installed
+          FROM (VALUES
+            ('public.hbu_edge_rate_limit(text,text,integer,integer)'),
+            ('public.hbu_reset_pending(text)'),
+            ('public.hbu_login(text,text)'),
+            ('public.hbu_wallet(text,text)'),
+            ('public.hbu_social_feed(text,text,text,text,bigint)')
+          ) AS functions(signature);
+          SELECT CASE
+            WHEN to_regprocedure('public.hbu_edge_rate_limit(text,text,integer,integer)') IS NULL THEN NULL
+            ELSE has_function_privilege('service_role', 'public.hbu_edge_rate_limit(text,text,integer,integer)', 'EXECUTE')
+          END AS service_role_can_execute_rate_limiter;
+          ROLLBACK;
+          SQL
