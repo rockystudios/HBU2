@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Editor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+        }
+        #editor-container {
+            display: flex;
+            width: 100%;
+        }
+        #file-explorer {
+            width: 200px;
+            background: #f4f4f4;
+            padding: 10px;
+            border-right: 1px solid #ccc;
+        }
+        #editor {
+            flex: 1;
+            padding: 10px;
+        }
+        #code-editor {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #ccc;
+            font-family: monospace;
+        }
+        #preview {
+            width: 100%;
+            height: 300px;
+            border-top: 1px solid #ccc;
+            padding: 10px;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="editor-container">
+        <div id="file-explorer">
+            <h2>File Explorer</h2>
+            <button id="open-folder">Open Folder</button>
+            <button id="new-file">New File</button>
+            <button id="delete-file">Delete File</button>
+            <ul id="file-list"></ul>
+        </div>
+        <div id="editor">
+            <textarea id="code-editor" placeholder="Write your code here..."></textarea>
+        </div>
+        <div id="preview">
+            <h2>Live Preview</h2>
+            <iframe id="live-preview"></iframe>
+        </div>
+    </div>
+    <script>
+        let currentFileHandle = null;
+        let folderHandle = null;
+        const fileList = document.getElementById('file-list');
+        const codeEditor = document.getElementById('code-editor');
+        const livePreview = document.getElementById('live-preview');
+        const newFileButton = document.getElementById('new-file');
+        const deleteFileButton = document.getElementById('delete-file');
+        const openFolderButton = document.getElementById('open-folder');
+
+        openFolderButton.addEventListener('click', async () => {
+            folderHandle = await window.showDirectoryPicker();
+            await loadFiles(folderHandle);
+        });
+
+        newFileButton.addEventListener('click', async () => {
+            const fileName = prompt("Enter file name (with extension):");
+            if (fileName) {
+                const newFileHandle = await folderHandle.getFileHandle(fileName, { create: true });
+                currentFileHandle = newFileHandle;
+                await saveFile(newFileHandle, '');
+                loadFile(newFileHandle);
+                updateFileList();
+            }
+        });
+
+        deleteFileButton.addEventListener('click', async () => {
+            if (currentFileHandle) {
+                await currentFileHandle.remove();
+                currentFileHandle = null;
+                codeEditor.value = '';
+                updateFileList();
+            }
+        });
+
+        fileList.addEventListener('click', async (event) => {
+            if (event.target.tagName === 'LI') {
+                const fileName = event.target.textContent;
+                const fileHandle = await folderHandle.getFileHandle(fileName);
+                loadFile(fileHandle);
+            }
+        });
+
+        codeEditor.addEventListener('input', async () => {
+            if (currentFileHandle) {
+                await saveFile(currentFileHandle, codeEditor.value);
+                updatePreview();
+            }
+        });
+
+        async function loadFiles(folderHandle) {
+            fileList.innerHTML = '';
+            for await (const entry of folderHandle.values()) {
+                if (entry.kind === 'file') {
+                    const li = document.createElement('li');
+                    li.textContent = entry.name;
+                    fileList.appendChild(li);
+                }
+            }
+        }
+
+        async function loadFile(fileHandle) {
+            currentFileHandle = fileHandle;
+            const file = await fileHandle.getFile();
+            const content = await file.text();
+            codeEditor.value = content;
+            updatePreview();
+        }
+
+        async function saveFile(fileHandle, content) {
+            const writable = await fileHandle.createWritable();
+            await writable.write(content);
+            await writable.close();
+        }
+
+        function updatePreview() {
+            const content = codeEditor.value;
+            livePreview.srcdoc = content;
+        }
+    </script>
+</body>
+</html>
