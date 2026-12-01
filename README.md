@@ -11,10 +11,10 @@ The app uses the same HBU2 sign-in as the rest of the site; there is no separate
 
 1. Confirm `supabase/accounts-and-dms.sql` has already been run. The app authenticates through the existing `public.hbu_login(text,text)` function.
 2. Run `supabase/hbu-survival.sql` once in the Supabase SQL Editor.
-3. Merge this PR. The existing GitHub Actions workflow deploys the updated Cloudflare Worker after the Worker source reaches `main`.
+3. Ensure the Supabase-hosted `hbu-gateway` Edge Function is deployed and configured with the gateway token.
 4. Open HBU2, choose the **Survival** category on the home screen, open **HBU Survival**, and press **Play**. The connection pill should show **Multiplayer** when the database and gateway are ready.
 
-Player positions and cloud saves sync through the existing HBU2 Cloudflare gateway every 2.5 seconds. The shared world stores collected-resource IDs, campfires, walls, and world time/day. Players are considered offline after 20 seconds without a sync. Closing the app saves locally and sends a best-effort leave update; the server's presence timeout handles unexpected disconnects. No WebSocket or new browser secret is required. The app uses the public Supabase publishable key already present in HBU2's frontend. Account passwords are sent only to the existing gateway-backed account-checking RPC over HTTPS and are not written to the game's local save.
+Player positions and cloud saves sync through the Supabase-hosted HBU2 gateway every 2.5 seconds. The shared world stores collected-resource IDs, campfires, walls, and world time/day. Players are considered offline after 20 seconds without a sync. Closing the app saves locally and sends a best-effort leave update; the server's presence timeout handles unexpected disconnects. No WebSocket or new browser secret is required. The app uses the public Supabase publishable key already present in HBU2's frontend. Account passwords are sent only to the existing gateway-backed account-checking RPC over HTTPS and are not written to the game's local save.
 
 This is a multiplayer prototype, not a cheat-proof competitive game: a modified client can still alter its own inventory or character stats. Server-side code authenticates the HBU2 account, bounds stored values, merges shared-world changes, and prevents direct table access by browser roles, but it does not validate every gameplay action as an authoritative game server would.
 
@@ -74,6 +74,6 @@ Run `supabase/message-archives.sql` in the Supabase SQL editor after deploying t
 
 ## Login troubleshooting
 
-Login and signup use the `send-message` Edge Function. Open `connection-test.html` on the deployed site to test the current account service and both chat gateways from an affected browser. It makes one login attempt with a randomly generated nonexistent username and never uses a real account. Browser request failures may indicate a network, CORS, or blocking issue rather than a specific server failure.
+Login and signup use the `send-message` Edge Function. Open `connection-test.html` on the deployed site to test the account service and Supabase-hosted chat gateway from an affected browser. It makes one login attempt with a randomly generated nonexistent username and never uses a real account. Browser request failures may indicate a network, CORS, or blocking issue rather than a specific server failure.
 
 If login reports that it cannot check password reset status, inspect the `send-message` Edge Function logs and Supabase project health, including the Data API and `hbu_reset_pending` RPC. Confirm project `xvkjvuxhawlljakfkllu` is active and its URL and publishable key are current. The Edge Function must be redeployed for changes to its code or logging to take effect; frontend deployment alone does not update it.
