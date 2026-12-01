@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>HBU Proxy</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/bootstrap-init.js"></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <form id="browse">
+      <label for="address">Website address</label>
+      <input id="address" type="url" placeholder="https://example.com" required>
+      <button id="go" type="submit" disabled>Go</button>
+    </form>
+    <p id="status" role="status" aria-live="polite">Starting proxy...</p>
+  </header>
+  <iframe id="site" title="Proxied website"></iframe>
+</body>
+</html>

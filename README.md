@@ -1,6 +1,18 @@
 # Note: This website will ALWAYS continue even though some dumb ah hackers who know don't what they are doing tried to hack us XD!
 
 # HBU2
+## Proxy browser
+
+The **Proxy** app connects to a separately hosted browsing proxy; GitHub Pages cannot run the server. Enter the server's HTTPS origin in the app and press Connect. The address is saved on the current device. Closing the app unloads the proxy frame. Browsing traffic, including any credentials entered into websites, passes through the proxy operator; only use a server you trust. Some sites may not work, and browsers that block third-party storage or service workers may require opening the proxy server directly instead of embedding it.
+
+The Node server is in `proxy/`. For a local trial, install Node.js 22 or newer and run `cd proxy && npm ci && npm start`, then visit `http://localhost:3030/`. It needs internet access to npm at startup and to the sites being browsed. Scramjet's bootstrap downloads its client components at startup, so those components can update independently of the lockfile. Local-only HTTP is supported for testing; use a separate HTTPS origin for production.
+
+**Do not expose the server directly to the internet.** It listens only on `127.0.0.1` and has no built-in authentication or per-user isolation. For remote use, put it behind an HTTPS reverse proxy or private VPN that authenticates and authorizes every HTTP request **and WebSocket upgrade**, applies rate and connection limits, and forwards `/wisp/` WebSocket upgrades. Set `PROXY_ORIGIN=https://your-proxy-host` to the exact public origin, and `PORT` if needed. Permit HBU2 to embed the proxy in your reverse proxy's frame policy; authentication and third-party cookie restrictions may prevent embedding. Use a dedicated origin, never the HBU2 or another trusted app's origin. Multiple users may share proxy-origin browser storage; do not use it for sensitive accounts.
+
+The proxy can initiate arbitrary network connections. Even with the library's private-address filtering, deploy it in an isolated environment with network egress rules blocking loopback, private, link-local, metadata and internal networks (IPv4 and IPv6), and restrict outbound ports. Do not rely on URL validation, origin checks, or DNS filtering alone for SSRF protection. Do not put database credentials or other secrets on the proxy host. No hosting or access control is provisioned by this repository.
+
+The proxy uses [Scramjet and proxy-bootstrap](https://github.com/MercuryWorkshop/scramjet) and [wisp-js](https://github.com/MercuryWorkshop/wisp-js), licensed under AGPL-3.0. Operators must meet the applicable license obligations, including providing corresponding source to network users; retain and provide the exact versions and any modifications used in their deployment. See upstream repositories and installed package licenses for details.
+
 ## HBU Survival App
 
 HBU Survival is a standalone HbuOS app on the home screen under the **Survival** category. It is not listed in the Arcade game library. Open the **HBU Survival** app icon to launch the 3D Greenwild survival world inside its own HbuOS app window.

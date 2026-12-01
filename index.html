@@ -973,6 +973,10 @@
           <span class="app-glyph app-icon-browser" aria-hidden="true"></span>
           <span class="app-label">Browser</span>
         </button>
+        <button class="app-icon" type="button" data-app="proxy">
+          <span class="app-glyph app-icon-browser" aria-hidden="true">🌐</span>
+          <span class="app-label">Proxy</span>
+        </button>
         <button class="app-icon" type="button" data-app="paint">
           <span class="app-glyph app-icon-paint" aria-hidden="true"></span>
           <span class="app-label">Paint</span>
@@ -1513,6 +1517,25 @@
       </div>
       <div class="win-body">
         <iframe class="browser-frame" id="browser-frame" title="Browser" allow="autoplay; fullscreen; gamepad; clipboard-write"></iframe>
+      </div>
+      <span class="win-resize" aria-hidden="true"></span>
+    </section>
+    <section class="app-window" id="win-proxy" data-app="proxy" role="dialog" aria-label="Proxy" hidden>
+      <div class="win-titlebar">
+        <span class="win-title"><span aria-hidden="true">🌐</span> Proxy</span>
+        <span class="win-controls">
+          <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
+          <button class="win-btn win-close" type="button" aria-label="Close Proxy" title="Close">✕</button>
+        </span>
+      </div>
+      <div class="win-body" style="display:flex;flex-direction:column">
+        <form id="proxy-config" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px">
+          <label for="proxy-origin">Proxy server</label>
+          <input id="proxy-origin" type="url" placeholder="https://proxy.example.com" required style="flex:1;min-width:180px">
+          <button type="submit">Connect</button>
+          <span id="proxy-config-status" role="status" style="width:100%">Enter the URL of your separately hosted proxy server.</span>
+        </form>
+        <iframe class="browser-frame" id="proxy-frame" title="Proxy browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" style="flex:1;min-height:0"></iframe>
       </div>
       <span class="win-resize" aria-hidden="true"></span>
     </section>
@@ -5872,7 +5895,7 @@
     updateUsageSummary();
 
     const windowEls = Object.fromEntries([...document.querySelectorAll(".app-window")].map(el => [el.dataset.app, el]));
-    const windowSizes = { arcade: [940, 640], survival: [1280, 860], chat: [960, 640], settings: [760, 620], rewards: [820, 620], profiles: [520, 520], leaderboard: [520, 600], friends: [480, 560], notes: [520, 520], calculator: [400, 560], clock: [480, 640], themes: [560, 480], browser: [900, 640], paint: [720, 600], casino: [520, 620], quests: [520, 640], links: [620, 620], pet: [480, 640], clicker: [460, 680], achievements: [680, 620], requests: [620, 620], logs: [520, 560], social: [620, 700], creator: [1100, 700], store: [720, 620], owner: [560, 680], voice: [680, 640] };
+    const windowSizes = { arcade: [940, 640], survival: [1280, 860], chat: [960, 640], settings: [760, 620], rewards: [820, 620], profiles: [520, 520], leaderboard: [520, 600], friends: [480, 560], notes: [520, 520], calculator: [400, 560], clock: [480, 640], themes: [560, 480], browser: [900, 640], proxy: [900, 640], paint: [720, 600], casino: [520, 620], quests: [520, 640], links: [620, 620], pet: [480, 640], clicker: [460, 680], achievements: [680, 620], requests: [620, 620], logs: [520, 560], social: [620, 700], creator: [1100, 700], store: [720, 620], owner: [560, 680], voice: [680, 640] };
     const mobileQuery = window.matchMedia("(max-width: 700px)");
     let windowZ = 10;
     let windowCount = 0;
@@ -6271,6 +6294,7 @@
       store: { open: () => loadStore() },
       casino: { open: () => { renderCasino(); refreshWallet(); } },
       browser: { open: () => { const frame = document.querySelector("#browser-frame"); if (!frame.src) frame.src = BROWSER_URL; } },
+      proxy: { open: () => { if (document.querySelector("#proxy-origin").value) connectProxy(); } },
       paint: { open: () => setupPaint() },
       owner: { open: () => { loadLogs(); loadOwnerResets(); loadOwnerRoles(); loadMessageArchives(); loadOwnerAdRequests(); loadOwnerPresence(); startOwnerPresenceMonitor(); if (document.querySelector("#owner-accounts").open) loadOwnerAccounts(); } },
       gamehub: { open: () => { const frame = document.querySelector("#gamehub"); if (!frame.src) frame.src = gamehub_URL; } },
@@ -6298,6 +6322,7 @@
         ownerPresenceTimer = null;
       }
       if (name === "voice" && voiceState.room) void voiceFinish();
+      if (name === "proxy") document.querySelector("#proxy-frame").removeAttribute("src");
       if (name.startsWith("ua-")) win.querySelector("iframe").srcdoc = "";
       if (name === "arcade") {
         stopGame();
@@ -6509,6 +6534,29 @@
 
 
     const BROWSER_URL = "https://ownerbysaugatryt.b-cdn.net/#goog_rewarded";
+    const proxyOriginInput = document.querySelector("#proxy-origin");
+    const proxyConfigStatus = document.querySelector("#proxy-config-status");
+    proxyOriginInput.value = readLocal("hbu-proxy-origin", "");
+    function connectProxy() {
+      try {
+        const url = new URL(proxyOriginInput.value.trim());
+        const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+        if ((url.protocol !== "https:" && !localHttp) || url.username || url.password ||
+            url.pathname !== "/" || url.search || url.hash || url.origin === location.origin) {
+          throw new Error("Use a separate HTTPS origin, without a path or credentials.");
+        }
+        proxyOriginInput.value = url.origin;
+        const saved = writeLocal("hbu-proxy-origin", url.origin);
+        proxyConfigStatus.textContent = saved ? "Connecting. The proxy server must be running and allow embedding." : "Connecting; server address could not be saved.";
+        document.querySelector("#proxy-frame").src = url.origin + "/";
+      } catch (error) {
+        proxyConfigStatus.textContent = error instanceof TypeError ? "Enter a complete proxy server URL." : error.message;
+      }
+    }
+    document.querySelector("#proxy-config").addEventListener("submit", event => {
+      event.preventDefault();
+      connectProxy();
+    });
     const gamehub_URL = "https://rockystudios.github.io/HBU2/games/games.html";
 
     let paintReady = false;
@@ -6675,7 +6723,7 @@
       games: ["arcade", "rewards", "leaderboard", "quests", "casino", "pet", "clicker", "achievements", "requests", "gamehub"],
       survival: ["survival"],
       social: ["chat", "voice", "profiles", "friends", "social"],
-      tools: ["settings", "notes", "calculator", "clock", "themes", "browser", "paint", "creator", "store", "links", "logs", "owner"]
+      tools: ["settings", "notes", "calculator", "clock", "themes", "browser", "proxy", "paint", "creator", "store", "links", "logs", "owner"]
     };
     function layoutAppGrid() {
       const icons = [...appGrid.querySelectorAll(":scope > .app-icon")];
@@ -8859,7 +8907,7 @@
     tickClock();
     window.setInterval(tickClock, 15000);
 
-    const appByHash = { "#games": "arcade", "#messages": "chat", "#settings": "settings", "#rewards": "rewards", "#profiles": "profiles", "#leaderboard": "leaderboard", "#friends": "friends", "#notes": "notes", "#calculator": "calculator", "#clock": "clock", "#themes": "themes", "#browser": "browser", "#paint": "paint", "#casino": "casino", "#quests": "quests", "#links": "links", "#pet": "pet", "#clicker": "clicker", "#achievements": "achievements", "#requests": "requests", "#social": "social", "#logs": "logs", "#creator": "creator", "#store": "store", "#owner": "owner", "#gamehub": "gamehub"};
+    const appByHash = { "#games": "arcade", "#messages": "chat", "#settings": "settings", "#rewards": "rewards", "#profiles": "profiles", "#leaderboard": "leaderboard", "#friends": "friends", "#notes": "notes", "#calculator": "calculator", "#clock": "clock", "#themes": "themes", "#browser": "browser", "#proxy": "proxy", "#paint": "paint", "#casino": "casino", "#quests": "quests", "#links": "links", "#pet": "pet", "#clicker": "clicker", "#achievements": "achievements", "#requests": "requests", "#social": "social", "#logs": "logs", "#creator": "creator", "#store": "store", "#owner": "owner", "#gamehub": "gamehub"};
 
     const ideaDialog = document.querySelector("#idea-dialog");
     const ideaNo = document.querySelector("#idea-no");
