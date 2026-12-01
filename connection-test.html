@@ -16,7 +16,7 @@
 <body>
   <main>
     <h1>HbuOS connection test</h1>
-    <p>This checks the account service and chat gateways from this browser. It uses a randomly generated, nonexistent account for one login attempt; it never asks for your credentials or creates an account.</p>
+    <p>This checks the account service and chat gateway from this browser. It uses a randomly generated, nonexistent account for one login attempt; it never asks for your credentials or creates an account.</p>
     <button id="run" type="button">Run connection test</button>
     <p>When it finishes, copy the results below and send them to HbuOS support.</p>
     <pre id="results" aria-live="polite">Ready to test.</pre>
@@ -24,7 +24,6 @@
   </main>
   <script>
     const project = "https://xvkjvuxhawlljakfkllu.supabase.co";
-    const worker = "https://hbu2.schooogle.workers.dev";
     const key = "sb_publishable_uyxd5lS77wdXpD56QF_lgg_zaujLjZZ";
     const button = document.querySelector("#run");
     const output = document.querySelector("#results");
@@ -40,13 +39,13 @@
       return value;
     }
 
-    async function check(name, url, options = {}, expected, includeKey = true) {
+    async function check(name, url, options = {}, expected) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 30000);
       try {
         const response = await fetch(url, {
           ...options,
-          headers: { ...(includeKey ? { apikey: key } : {}), "X-HBU-Device-ID": getDeviceId(), ...options.headers },
+          headers: { apikey: key, "X-HBU-Device-ID": getDeviceId(), ...options.headers },
           signal: controller.signal,
           cache: "no-store"
         });
@@ -78,9 +77,7 @@
             post({ action: "login", username, password: "connection-test-only", device_id: getDeviceId() }),
             (response, data) => !response.ok && /wrong username or password/i.test(data?.error || data?.message || "")),
           check("Supabase chat gateway", `${project}/functions/v1/hbu-gateway/rest/v1/messages?select=id,user,message,text_color,created_at&receiver=eq.everyone&order=created_at.desc&limit=1`,
-            {}, (response, data) => response.ok && Array.isArray(data)),
-          check("Cloudflare gateway", `${worker}/rest/v1/`,
-            {}, (response, data) => response.status === 401 && /missing.*api key/i.test(data?.error || ""), false)
+            {}, (response, data) => response.ok && Array.isArray(data))
         ]);
         output.textContent = results.join("\n");
       } finally {

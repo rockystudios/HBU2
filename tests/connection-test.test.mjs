@@ -20,7 +20,7 @@ async function runDiagnostic(loginResponse) {
       requests.push({ url, options });
       if (url.endsWith("/functions/v1/send-message")) return loginResponse;
       if (url.includes("/hbu-gateway/")) return new Response("[]", { status: 200 });
-      throw new TypeError("Network unavailable");
+      throw new Error(`Unexpected request: ${url}`);
     }
   });
   vm.runInContext(script, context);
@@ -32,7 +32,7 @@ test("diagnostic checks the real login and chat routes independently", async () 
   const result = await runDiagnostic(new Response('{"error":"Wrong username or password"}', { status: 400 }));
   assert.match(result.output, /Account service login: OK/);
   assert.match(result.output, /Supabase chat gateway: OK/);
-  assert.match(result.output, /Cloudflare gateway: Browser could not complete/);
+  assert.equal(result.requests.length, 2);
   const login = result.requests.find(request => request.url.endsWith("/functions/v1/send-message"));
   const body = JSON.parse(login.options.body);
   assert.equal(body.action, "login");
