@@ -81,3 +81,7 @@ If login reports that it cannot check password reset status, inspect the `send-m
 ## Owner AI
 
 The Rocky account can use Owner AI in the Owner app. It uses the same server-side `OPENAI_API_KEY` and model as App Creator, without using App Creator credits. It supports basic Markdown and copyable fenced code blocks. Recent conversation is sent to the AI provider with each request and is cleared on sign-out or with Clear conversation. Deploy the updated `send-message` Edge Function to enable it.
+
+## Camera
+
+Open Camera from the home screen and select **Start camera**, then allow browser permission. Take a photo and download it as a PNG; photos are not uploaded or saved automatically. The camera stops when its window is closed or the page is hidden. Camera access requires HTTPS (or localhost), a camera, and browser support.
