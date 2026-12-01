@@ -95,6 +95,16 @@ The emoji picker includes [Twemoji](https://github.com/twitter/twemoji) graphics
 
 Use **Show apps** to filter by category, and **Manage pins** to pin favorite apps to the front or view only pinned apps. Pins are saved in this browser on this device. Player-made apps appear in the Player apps category when installed; unavailable apps stay hidden.
 
+## Desktop tools
+
+- **Calendar** saves events on this device and shows reminders while HBU is open. Missed reminders appear when it is next opened; no background or system notification is sent when the page is closed.
+- **Music** plays audio files selected from your device without uploading them. The playlist is temporary and closing the app stops playback.
+- **Weather** searches cities and retrieves current conditions from Open-Meteo. The selected location is stored locally; the city search and forecast requests are sent to Open-Meteo and require an internet connection.
+- **Files** imports copies into the browser's IndexedDB storage (up to 20 MB per file) and can download or delete them. It cannot browse your device's filesystem or downloads folder. Download Notes exports the existing Notes app content as a text file.
+- **Desktop** offers wallpaper presets and optional clock, next-event, and weather widgets. Choose Theme to follow the selected HBU theme.
+
+These settings and files are device-local, not synchronized with an HBU account. Clearing site data removes them; browser storage quotas and private browsing may prevent saving. Export important files and notes separately.
+
 ## Paint
 
 Paint includes separate brush and eraser size controls, a fill tool for connected areas, and Pick color to sample the canvas. Undo and redo retain up to 15 drawing, fill, or clear actions while the page is open. Save PNG downloads the canvas.
