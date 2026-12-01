@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BitPlanes II: Aces of 1944</title>
+  <title>BitPlanes II: Side-View Aces</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -18,7 +18,7 @@
       overflow: hidden;
     }
     #header {
-      width: 900px;
+      width: 960px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -27,8 +27,8 @@
       border: 2px solid #4a525a;
       border-bottom: none;
     }
-    h1 { font-size: 20px; color: #f2b705; letter-spacing: 2px; }
-    .controls { font-size: 12px; color: #b8c0c8; }
+    h1 { font-size: 19px; color: #f2b705; letter-spacing: 2px; }
+    .controls { font-size: 11px; color: #b8c0c8; }
     canvas {
       border: 2px solid #4a525a;
       background: #5b8fb9;
@@ -39,21 +39,26 @@
 </head>
 <body>
   <div id="header">
-    <h1>✈ BITPLANES II: 1944</h1>
+    <h1>✈ BITPLANES II: SIDE VIEW</h1>
     <div class="controls">
-      [W/S] Throttle | [A/D] Turn | [SHIFT] Boost | [SPACE/CLICK] Fire | [R] Reload
+      [W/S] Thrust | [A/D or ↑/↓] Pitch | [SHIFT] Boost | [SPACE/CLICK] Fire | [R] Reload
     </div>
   </div>
-  <canvas id="gameCanvas" width="900" height="620"></canvas>
-
+  <canvas id="gameCanvas" width="960" height="620"></canvas>
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    const WORLD_W = 2800;
-    const WORLD_H = 2800;
+    const WORLD_W = 3200;
+    const WORLD_H = 1400;
+    const GROUND_Y = WORLD_H - 90;
 
-    // Synthesized Retro WWII Sound Effects (No external files needed)
+    const NPC_NAMES = [
+      "Red Baronet", "Sky Weasel", "Iron Falcon", "Cloud Hopper",
+      "Rusty Prop", "Mad Jack", "Night Owl", "Dust Devil",
+      "Ace Pip", "Copper Wing"
+    ];
+
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playSound(type) {
       if (audioCtx.state === "suspended") audioCtx.resume();
@@ -62,43 +67,41 @@
       const gain = audioCtx.createGain();
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-
       if (type === "shoot") {
         osc.type = "sawtooth";
         osc.frequency.setValueAtTime(280, now);
         osc.frequency.exponentialRampToValueAtTime(70, now + 0.08);
-        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.setValueAtTime(0.07, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        osc.start(now);
-        osc.stop(now + 0.08);
+        osc.start(now); osc.stop(now + 0.08);
       } else if (type === "boom") {
         osc.type = "triangle";
         osc.frequency.setValueAtTime(110, now);
-        osc.frequency.exponentialRampToValueAtTime(22, now + 0.55);
-        gain.gain.setValueAtTime(0.28, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-        osc.start(now);
-        osc.stop(now + 0.55);
+        osc.frequency.exponentialRampToValueAtTime(22, now + 0.5);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc.start(now); osc.stop(now + 0.5);
       } else if (type === "reload") {
         osc.type = "square";
         osc.frequency.setValueAtTime(420, now);
         osc.frequency.setValueAtTime(620, now + 0.07);
-        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.setValueAtTime(0.05, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now);
-        osc.stop(now + 0.14);
+        osc.start(now); osc.stop(now + 0.14);
       }
     }
+
     const keys = {};
     const mouse = { x: canvas.width / 2, y: canvas.height / 2, down: false };
     const camera = { x: 0, y: 0, shake: 0 };
 
     const player = {
-      x: WORLD_W / 2,
-      y: WORLD_H / 2,
+      name: "YOU",
+      x: 260,
+      y: GROUND_Y - 14,
       angle: 0,
-      speed: 4.5,
-      minSpeed: 2.0,
+      speed: 0,
+      minSpeed: 0,
       maxSpeed: 7.5,
       boostSpeed: 10.5,
       hp: 100,
@@ -111,7 +114,9 @@
       reloadDuration: 75,
       fireCooldown: 0,
       kills: 0,
-      score: 0
+      deaths: 0,
+      respawnTimer: 0,
+      onGround: true
     };
 
     const bullets = [];
@@ -120,39 +125,51 @@
     const shockwaves = [];
     const clouds = [];
     const crates = [];
+    const statsBoard = [];
 
-    // Generate atmospheric cloud layers
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 35; i++) {
       clouds.push({
         x: Math.random() * WORLD_W,
-        y: Math.random() * WORLD_H,
-        r: 45 + Math.random() * 95,
+        y: 80 + Math.random() * (GROUND_Y - 320),
+        r: 40 + Math.random() * 80,
         speed: 0.15 + Math.random() * 0.25,
-        alpha: 0.18 + Math.random() * 0.22
+        alpha: 0.18 + Math.random() * 0.2
       });
     }
+    function syncStats(entry) {
+      const existing = statsBoard.find((s) => s.id === entry.id);
+      if (existing) {
+        existing.kills = entry.kills;
+        existing.deaths = entry.deaths;
+      } else {
+        statsBoard.push({
+          id: entry.id,
+          name: entry.name,
+          kills: entry.kills,
+          deaths: entry.deaths,
+          isPlayer: !!entry.isPlayer
+        });
+      }
+    }
+
+    syncStats({ id: "player", name: player.name, kills: 0, deaths: 0, isPlayer: true });
 
     function createBigBoom(x, y, scale = 1) {
       playSound("boom");
       camera.shake = Math.min(25, camera.shake + 14 * scale);
-
-      // Expanding shockwave ring
-      shockwaves.push({ x, y, r: 8, maxR: 130 * scale, alpha: 0.9 });
-
-      // Fiery core & debris particles
+      shockwaves.push({ x, y, r: 8, maxR: 120 * scale, alpha: 0.9 });
       const colors = ["#ffffff", "#fff275", "#ff9f1c", "#e71d36", "#333333"];
-      for (let i = 0; i < 42 * scale; i++) {
+      for (let i = 0; i < 36 * scale; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = (1 + Math.random() * 7) * scale;
+        const spd = (1 + Math.random() * 6.5) * scale;
         particles.push({
-          x,
-          y,
+          x, y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          size: (3 + Math.random() * 8) * scale,
+          size: (3 + Math.random() * 7) * scale,
           color: colors[Math.floor(Math.random() * colors.length)],
-          life: 25 + Math.random() * 30,
-          maxLife: 55
+          life: 25 + Math.random() * 28,
+          maxLife: 53
         });
       }
     }
@@ -162,40 +179,49 @@
         x, y,
         vx: (Math.random() - 0.5) * 0.6,
         vy: (Math.random() - 0.5) * 0.6,
-        size,
-        color,
-        life: 18,
-        maxLife: 18
+        size, color, life: 18, maxLife: 18
       });
     }
-    function spawnEnemy() {
-      let x, y;
-      do {
-        x = 100 + Math.random() * (WORLD_W - 200);
-        y = 100 + Math.random() * (WORLD_H - 200);
-      } while (Math.hypot(x - player.x, y - player.y) < 550);
 
-      enemies.push({
-        x, y,
-        angle: Math.random() * Math.PI * 2,
-        speed: 3.6 + Math.random() * 1.4,
+    function spawnEnemy(index) {
+      const name = NPC_NAMES[index % NPC_NAMES.length];
+      const id = "npc_" + index;
+      const startLeft = index % 2 === 0;
+      const x = startLeft ? 180 + Math.random() * 400 : WORLD_W - 580 + Math.random() * 400;
+      const npc = {
+        id,
+        name,
+        index,
+        x,
+        y: GROUND_Y - 14,
+        angle: startLeft ? 0 : Math.PI,
+        speed: 3.8 + Math.random() * 1.2,
         hp: 30,
         maxHp: 30,
-        cooldown: 50 + Math.random() * 50,
-        propPhase: Math.random() * 10
-      });
+        cooldown: 45 + Math.random() * 45,
+        propPhase: Math.random() * 10,
+        kills: 0,
+        deaths: 0
+      };
+      const prev = statsBoard.find((s) => s.id === id);
+      if (prev) {
+        npc.kills = prev.kills;
+        npc.deaths = prev.deaths;
+      }
+      syncStats(npc);
+      enemies.push(npc);
     }
 
     function spawnCrate() {
       if (crates.length >= 5) return;
       crates.push({
-        x: 150 + Math.random() * (WORLD_W - 300),
-        y: 150 + Math.random() * (WORLD_H - 300),
+        x: 200 + Math.random() * (WORLD_W - 400),
+        y: 180 + Math.random() * (GROUND_Y - 260),
         bob: Math.random() * Math.PI * 2
       });
     }
 
-    for (let i = 0; i < 10; i++) spawnEnemy();
+    for (let i = 0; i < NPC_NAMES.length; i++) spawnEnemy(i);
     for (let i = 0; i < 4; i++) spawnCrate();
 
     function startReload() {
@@ -208,40 +234,44 @@
 
     function fireWeapon() {
       if (player.hp <= 0 || player.reloading || player.fireCooldown > 0) return;
-      if (player.ammo <= 0) {
-        startReload();
-        return;
-      }
-
+      if (player.ammo <= 0) { startReload(); return; }
       player.ammo--;
       player.fireCooldown = 7;
       playSound("shoot");
-
       const spread = (Math.random() - 0.5) * 0.06;
       const fireAngle = player.angle + spread;
       const noseX = player.x + Math.cos(player.angle) * 24;
       const noseY = player.y + Math.sin(player.angle) * 24;
-
       bullets.push({
-        x: noseX,
-        y: noseY,
+        x: noseX, y: noseY,
         vx: Math.cos(fireAngle) * 15,
         vy: Math.sin(fireAngle) * 15,
+        ownerId: "player",
         isPlayer: true,
         life: 75
       });
-
       if (player.ammo === 0) startReload();
     }
 
-    // Input Listeners
+    function respawnPlayer() {
+      player.x = 260;
+      player.y = GROUND_Y - 14;
+      player.angle = 0;
+      player.speed = 0;
+      player.hp = player.maxHp;
+      player.fuel = 100;
+      player.ammo = player.maxAmmo;
+      player.reloading = false;
+      player.respawnTimer = 0;
+      player.onGround = true;
+      syncStats(player);
+    }
+
     window.addEventListener("keydown", (e) => {
       keys[e.key.toLowerCase()] = true;
       if (e.key.toLowerCase() === "r") startReload();
     });
-    window.addEventListener("keyup", (e) => {
-      keys[e.key.toLowerCase()] = false;
-    });
+    window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
     canvas.addEventListener("mousemove", (e) => {
       const rect = canvas.getBoundingClientRect();
       mouse.x = e.clientX - rect.left;
@@ -249,14 +279,22 @@
     });
     canvas.addEventListener("mousedown", () => { mouse.down = true; });
     window.addEventListener("mouseup", () => { mouse.down = false; });
+    function normalizeAngle(a) {
+      while (a < -Math.PI) a += Math.PI * 2;
+      while (a > Math.PI) a -= Math.PI * 2;
+      return a;
+    }
+
     function updatePlayer() {
-      if (player.hp <= 0) return;
+      if (player.hp <= 0) {
+        player.respawnTimer--;
+        if (player.respawnTimer <= 0) respawnPlayer();
+        return;
+      }
 
-      // Throttle & Boost controls
       const boosting = keys["shift"] && player.fuel > 0;
-      if (keys["w"] || keys["arrowup"]) player.speed += 0.12;
-      if (keys["s"] || keys["arrowdown"]) player.speed -= 0.12;
-
+      if (keys["w"]) player.speed += 0.14;
+      if (keys["s"]) player.speed -= 0.14;
       if (boosting) {
         player.speed = Math.min(player.boostSpeed, player.speed + 0.35);
         player.fuel = Math.max(0, player.fuel - 0.55);
@@ -271,35 +309,46 @@
         player.fuel = Math.min(100, player.fuel + 0.15);
       }
 
-      // Turning (Keyboard A/D or smooth Mouse Aim)
-      if (keys["a"] || keys["arrowleft"]) player.angle -= 0.055;
-      if (keys["d"] || keys["arrowright"]) player.angle += 0.055;
-      if (mouse.down) {
-        const targetAngle = Math.atan2(
-          mouse.y + camera.y - player.y,
-          mouse.x + camera.x - player.x
-        );
-        let diff = targetAngle - player.angle;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        player.angle += diff * 0.09;
+      if (keys["a"] || keys["arrowup"]) player.angle -= 0.055;
+      if (keys["d"] || keys["arrowdown"]) player.angle += 0.055;
+      if (mouse.down && !player.onGround) {
+        const targetAngle = Math.atan2(mouse.y + camera.y - player.y, mouse.x + camera.x - player.x);
+        const diff = normalizeAngle(targetAngle - player.angle);
+        player.angle += diff * 0.08;
+      }
+      player.angle = normalizeAngle(player.angle);
+
+      // Side-view gravity & takeoff lift
+      const lift = Math.max(0, (player.speed - 2.5) * 0.18);
+      const gravity = 0.24;
+      const vx = Math.cos(player.angle) * player.speed;
+      const vy = Math.sin(player.angle) * player.speed + gravity - (player.angle < 0 ? lift * 0.6 : 0);
+
+      player.x += vx;
+      player.y += vy;
+
+      if (player.y >= GROUND_Y - 14) {
+        player.y = GROUND_Y - 14;
+        if (player.speed < 3.6 && Math.sin(player.angle) > 0.35) {
+          player.hp = 0;
+          player.deaths++;
+          player.respawnTimer = 150;
+          syncStats(player);
+          createBigBoom(player.x, player.y, 1.6);
+          return;
+        }
+        player.angle *= 0.6;
+        player.onGround = true;
+      } else {
+        player.onGround = false;
       }
 
-      // Apply velocity + subtle gravity pull when flying slow
-      const stallDrop = player.speed < 3.0 ? (3.0 - player.speed) * 0.9 : 0;
-      player.x += Math.cos(player.angle) * player.speed;
-      player.y += Math.sin(player.angle) * player.speed + stallDrop;
+      player.x = Math.max(30, Math.min(WORLD_W - 30, player.x));
+      player.y = Math.max(40, player.y);
 
-      // Keep inside world boundaries
-      player.x = Math.max(25, Math.min(WORLD_W - 25, player.x));
-      player.y = Math.max(25, Math.min(WORLD_H - 25, player.y));
-
-      // Damaged plane smoke trail
       if (player.hp < 50 && Math.random() < 0.4) {
         spawnSmoke(player.x, player.y, "rgba(50,50,50,0.6)", 6);
       }
-
-      // Reload & Fire timers
       if (player.fireCooldown > 0) player.fireCooldown--;
       if (player.reloading) {
         player.reloadTimer--;
@@ -312,40 +361,58 @@
       if (keys[" "] || mouse.down) fireWeapon();
     }
 
+    function pickNpcTarget(npc) {
+      const candidates = [];
+      if (player.hp > 0 && !player.onGround) candidates.push(player);
+      for (const other of enemies) {
+        if (other.id !== npc.id && other.hp > 0) candidates.push(other);
+      }
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => Math.hypot(a.x - npc.x, a.y - npc.y) - Math.hypot(b.x - npc.x, b.y - npc.y));
+      return candidates[0];
+    }
+
     function updateEntities() {
-      // Update Enemies
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         e.propPhase += 0.7;
-        const targetAng = Math.atan2(player.y - e.y, player.x - e.x);
-        let diff = targetAng - e.angle;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        e.angle += Math.sign(diff) * Math.min(Math.abs(diff), 0.042);
-
+        const target = pickNpcTarget(e);
+        let diff = 0;
+        if (target) {
+          const targetAng = Math.atan2(target.y - e.y, target.x - e.x);
+          diff = normalizeAngle(targetAng - e.angle);
+          e.angle += Math.sign(diff) * Math.min(Math.abs(diff), 0.045);
+        } else {
+          e.angle += 0.015;
+        }
+        e.angle = normalizeAngle(e.angle);
         e.x += Math.cos(e.angle) * e.speed;
-        e.y += Math.sin(e.angle) * e.speed;
+        e.y += Math.sin(e.angle) * e.speed + 0.12;
+
+        if (e.y > GROUND_Y - 14) { e.y = GROUND_Y - 14; e.angle = -0.35; }
+        if (e.y < 60) { e.y = 60; e.angle = 0.35; }
+        if (e.x < 50) e.angle = 0;
+        if (e.x > WORLD_W - 50) e.angle = Math.PI;
 
         if (e.hp < 20 && Math.random() < 0.35) {
           spawnSmoke(e.x, e.y, "rgba(40,40,40,0.65)", 5);
         }
 
-        const dist = Math.hypot(player.x - e.x, player.y - e.y);
         e.cooldown--;
-        if (e.cooldown <= 0 && dist < 680 && Math.abs(diff) < 0.35 && player.hp > 0) {
+        if (e.cooldown <= 0 && target && Math.hypot(target.x - e.x, target.y - e.y) < 650 && Math.abs(diff) < 0.38) {
           bullets.push({
             x: e.x + Math.cos(e.angle) * 20,
             y: e.y + Math.sin(e.angle) * 20,
-            vx: Math.cos(e.angle) * 10,
-            vy: Math.sin(e.angle) * 10,
+            vx: Math.cos(e.angle) * 10.5,
+            vy: Math.sin(e.angle) * 10.5,
+            ownerId: e.id,
             isPlayer: false,
             life: 70
           });
-          e.cooldown = 65 + Math.random() * 40;
+          e.cooldown = 60 + Math.random() * 40;
         }
       }
 
-      // Update Bullets
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         b.x += b.vx;
@@ -353,37 +420,59 @@
         b.life--;
         let hit = false;
 
-        if (b.isPlayer) {
-          for (let j = enemies.length - 1; j >= 0; j--) {
-            if (Math.hypot(b.x - enemies[j].x, b.y - enemies[j].y) < 22) {
-              enemies[j].hp -= 10;
-              hit = true;
-              spawnSmoke(b.x, b.y, "#ffcc00", 5);
-              if (enemies[j].hp <= 0) {
-                createBigBoom(enemies[j].x, enemies[j].y, 1.25);
-                enemies.splice(j, 1);
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const targetNpc = enemies[j];
+          if (targetNpc.id === b.ownerId) continue;
+          if (Math.hypot(b.x - targetNpc.x, b.y - targetNpc.y) < 22) {
+            targetNpc.hp -= 10;
+            hit = true;
+            spawnSmoke(b.x, b.y, "#ffcc00", 5);
+            if (targetNpc.hp <= 0) {
+              createBigBoom(targetNpc.x, targetNpc.y, 1.2);
+              targetNpc.deaths++;
+              syncStats(targetNpc);
+              if (b.ownerId === "player") {
                 player.kills++;
-                player.score += 250;
-                spawnEnemy();
-                if (Math.random() < 0.45) spawnCrate();
+                syncStats(player);
+              } else {
+                const killerNpc = enemies.find((n) => n.id === b.ownerId) || statsBoard.find((s) => s.id === b.ownerId);
+                if (killerNpc) {
+                  killerNpc.kills++;
+                  syncStats(killerNpc);
+                }
               }
-              break;
+              const deadIndex = targetNpc.index;
+              enemies.splice(j, 1);
+              spawnEnemy(deadIndex);
+              if (Math.random() < 0.45) spawnCrate();
             }
+            break;
           }
-        } else if (player.hp > 0 && Math.hypot(b.x - player.x, b.y - player.y) < 20) {
+        }
+
+        if (!hit && b.ownerId !== "player" && player.hp > 0 && Math.hypot(b.x - player.x, b.y - player.y) < 20) {
           player.hp = Math.max(0, player.hp - 8);
           camera.shake = 6;
           hit = true;
-          if (player.hp === 0) createBigBoom(player.x, player.y, 1.8);
+          if (player.hp === 0) {
+            player.deaths++;
+            player.respawnTimer = 150;
+            syncStats(player);
+            const killerNpc = enemies.find((n) => n.id === b.ownerId) || statsBoard.find((s) => s.id === b.ownerId);
+            if (killerNpc) {
+              killerNpc.kills++;
+              syncStats(killerNpc);
+            }
+            createBigBoom(player.x, player.y, 1.7);
+          }
         }
 
-        if (hit || b.life <= 0) bullets.splice(i, 1);
+        if (hit || b.life <= 0 || b.y >= GROUND_Y) bullets.splice(i, 1);
       }
 
-      // Update Supply Crates
       for (let i = crates.length - 1; i >= 0; i--) {
         crates[i].bob += 0.06;
-        if (Math.hypot(player.x - crates[i].x, player.y - crates[i].y) < 34) {
+        if (player.hp > 0 && Math.hypot(player.x - crates[i].x, player.y - crates[i].y) < 34) {
           player.hp = Math.min(player.maxHp, player.hp + 30);
           player.fuel = 100;
           player.ammo = player.maxAmmo;
@@ -393,27 +482,35 @@
         }
       }
     }
-    function drawWarplane(x, y, angle, bodyColor, wingColor, propPhase) {
+    function drawSidePlane(x, y, angle, bodyColor, wingColor, propPhase, label) {
       ctx.save();
       ctx.translate(x - camera.x, y - camera.y);
+      const facingLeft = Math.cos(angle) < 0;
       ctx.rotate(angle);
+      if (facingLeft) ctx.scale(1, -1);
 
-      // Wings & Tailplane
+      // Tail fin & main wing in side profile
       ctx.fillStyle = wingColor;
-      ctx.fillRect(-6, -24, 12, 48);
-      ctx.fillRect(-20, -10, 7, 20);
+      ctx.beginPath();
+      ctx.moveTo(-22, -2);
+      ctx.lineTo(-14, -14);
+      ctx.lineTo(-8, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillRect(-5, -4, 11, 8);
 
       // Fuselage
       ctx.fillStyle = bodyColor;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 22, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cockpit Canopy
+      // Canopy
       ctx.fillStyle = "#a8dadc";
-      ctx.fillRect(-4, -3, 8, 6);
+      ctx.fillRect(-3, -7, 8, 4);
 
-      // Spinning Propeller
+      // Propeller
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
       const propLen = Math.sin(propPhase) * 11;
@@ -423,75 +520,82 @@
       ctx.stroke();
 
       ctx.restore();
+
+      if (label) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 11px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText(label, x - camera.x, y - camera.y - 18);
+        ctx.textAlign = "left";
+      }
+    }
+
+    function drawLeaderboard() {
+      const sorted = [...statsBoard].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+      const boxW = 240;
+      const boxH = 34 + sorted.length * 17;
+      const bx = canvas.width - boxW - 14;
+      const by = 14;
+
+      ctx.fillStyle = "rgba(18, 22, 26, 0.84)";
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = "#f2b705";
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.fillStyle = "#f2b705";
+      ctx.font = "bold 12px Courier New";
+      ctx.fillText("LEADERBOARD     K / D", bx + 10, by + 18);
+
+      ctx.font = "11px Courier New";
+      sorted.forEach((row, idx) => {
+        const ry = by + 34 + idx * 17;
+        ctx.fillStyle = row.isPlayer ? "#4cc9f0" : "#e8e2d5";
+        const nameCut = row.name.padEnd(14, " ").slice(0, 14);
+        ctx.fillText(`${idx + 1}. ${nameCut} ${String(row.kills).padStart(2)} / ${String(row.deaths).padStart(2)}`, bx + 10, ry);
+      });
     }
 
     function drawHUD() {
-      // Top-left Status Bars
-      ctx.fillStyle = "rgba(20, 24, 28, 0.78)";
-      ctx.fillRect(14, 14, 230, 108);
+      ctx.fillStyle = "rgba(20, 24, 28, 0.82)";
+      ctx.fillRect(14, 14, 235, 114);
       ctx.strokeStyle = "#6c757d";
-      ctx.strokeRect(14, 14, 230, 108);
+      ctx.strokeRect(14, 14, 235, 114);
 
-      // HP Bar
       ctx.fillStyle = "#e8e2d5";
       ctx.font = "bold 13px Courier New";
       ctx.fillText(`ARMOR: ${player.hp}%`, 24, 34);
       ctx.fillStyle = "#3a3f44";
-      ctx.fillRect(24, 40, 205, 10);
+      ctx.fillRect(24, 40, 210, 10);
       ctx.fillStyle = player.hp > 35 ? "#52b788" : "#e63946";
-      ctx.fillRect(24, 40, (player.hp / player.maxHp) * 205, 10);
+      ctx.fillRect(24, 40, (player.hp / player.maxHp) * 210, 10);
 
-      // Fuel / Boost Bar
       ctx.fillStyle = "#e8e2d5";
       ctx.fillText(`BOOST FUEL`, 24, 68);
       ctx.fillStyle = "#3a3f44";
-      ctx.fillRect(24, 74, 205, 8);
+      ctx.fillRect(24, 74, 210, 8);
       ctx.fillStyle = "#f4a261";
-      ctx.fillRect(24, 74, (player.fuel / 100) * 205, 8);
+      ctx.fillRect(24, 74, (player.fuel / 100) * 210, 8);
 
-      // Ammo & Reload Bar
       ctx.fillStyle = player.reloading ? "#f2b705" : "#e8e2d5";
-      const ammoText = player.reloading
-        ? "RELOADING..."
-        : `AMMO: ${player.ammo} / ${player.maxAmmo}`;
-      ctx.fillText(ammoText, 24, 106);
+      const ammoText = player.reloading ? "RELOADING..." : `AMMO: ${player.ammo} / ${player.maxAmmo}`;
+      ctx.fillText(ammoText, 24, 104);
 
-      // Kills & Score
-      ctx.fillStyle = "#f2b705";
-      ctx.font = "bold 18px Courier New";
-      ctx.fillText(`KILLS: ${player.kills}  |  SCORE: ${player.score}`, 265, 36);
+      const alt = Math.max(0, Math.round((GROUND_Y - 14 - player.y) / 10));
+      ctx.fillStyle = "#90e0ef";
+      ctx.fillText(`ALT: ${alt}m  SPD: ${player.speed.toFixed(1)}`, 24, 120);
 
-      // Top-right WWII Radar Minimap
-      const mapSize = 135;
-      const mapX = canvas.width - mapSize - 16;
-      const mapY = 16;
-      ctx.fillStyle = "rgba(16, 36, 24, 0.82)";
-      ctx.fillRect(mapX, mapY, mapSize, mapSize);
-      ctx.strokeStyle = "#52b788";
-      ctx.strokeRect(mapX, mapY, mapSize, mapSize);
+      drawLeaderboard();
 
-      // Player & Enemy Radar Blips
-      ctx.fillStyle = "#4cc9f0";
-      ctx.fillRect(mapX + (player.x / WORLD_W) * mapSize - 2, mapY + (player.y / WORLD_H) * mapSize - 2, 4, 4);
-
-      ctx.fillStyle = "#ff4d6d";
-      enemies.forEach((e) => {
-        ctx.fillRect(mapX + (e.x / WORLD_W) * mapSize - 2, mapY + (e.y / WORLD_H) * mapSize - 2, 4, 4);
-      });
-
-      // Game Over Overlay
       if (player.hp <= 0) {
-        ctx.fillStyle = "rgba(10, 12, 15, 0.78)";
+        ctx.fillStyle = "rgba(10, 12, 15, 0.72)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = "#e63946";
-        ctx.font = "bold 46px Courier New";
+        ctx.font = "bold 44px Courier New";
         ctx.textAlign = "center";
-        ctx.fillText("SHOT DOWN!", canvas.width / 2, canvas.height / 2 - 20);
-        ctx.fillStyle = "#e8e2d5";
-        ctx.font = "20px Courier New";
-        ctx.fillText(`Confirmed Kills: ${player.kills}  |  Score: ${player.score}`, canvas.width / 2, canvas.height / 2 + 24);
+        ctx.fillText("SHOT DOWN!", canvas.width / 2, canvas.height / 2 - 15);
         ctx.fillStyle = "#f2b705";
-        ctx.fillText("Press [F5] or Refresh to Fly Again", canvas.width / 2, canvas.height / 2 + 64);
+        ctx.font = "20px Courier New";
+        ctx.fillText(`Respawning in ${Math.ceil(player.respawnTimer / 60)}s...`, canvas.width / 2, canvas.height / 2 + 25);
         ctx.textAlign = "left";
       }
     }
@@ -500,23 +604,23 @@
       updatePlayer();
       updateEntities();
 
-      // Update Camera + Screen Shake
-      camera.x = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
-      camera.y = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
+      const focusX = player.hp > 0 ? player.x : WORLD_W / 2;
+      const focusY = player.hp > 0 ? player.y : GROUND_Y - 220;
+      camera.x = Math.max(0, Math.min(WORLD_W - canvas.width, focusX - canvas.width / 2));
+      camera.y = Math.max(0, Math.min(WORLD_H - canvas.height, focusY - canvas.height / 2));
+
       if (camera.shake > 0.2) {
         camera.x += (Math.random() - 0.5) * camera.shake;
         camera.y += (Math.random() - 0.5) * camera.shake;
         camera.shake *= 0.88;
       }
 
-      // Sky & Sea Horizon Gradient
       const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
       grad.addColorStop(0, "#3a6ea5");
-      grad.addColorStop(1, "#7eb6d9");
+      grad.addColorStop(1, "#9ecae1");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Draw Clouds
       clouds.forEach((c) => {
         c.x = (c.x + c.speed) % WORLD_W;
         ctx.fillStyle = `rgba(255, 255, 255, ${c.alpha})`;
@@ -525,7 +629,16 @@
         ctx.fill();
       });
 
-      // Draw Repair Crates
+      // Side-view ground & runway strip
+      ctx.fillStyle = "#3c6e47";
+      ctx.fillRect(0, GROUND_Y - camera.y, canvas.width, WORLD_H - GROUND_Y + 200);
+      ctx.fillStyle = "#495057";
+      ctx.fillRect(120 - camera.x, GROUND_Y - 4 - camera.y, 700, 8);
+      ctx.fillStyle = "#f2b705";
+      for (let rx = 140; rx < 780; rx += 50) {
+        ctx.fillRect(rx - camera.x, GROUND_Y - 1 - camera.y, 24, 2);
+      }
+
       crates.forEach((c) => {
         const cy = c.y + Math.sin(c.bob) * 5 - camera.y;
         ctx.fillStyle = "#38b000";
@@ -535,7 +648,6 @@
         ctx.fillRect(c.x - camera.x - 7, cy - 2, 14, 4);
       });
 
-      // Draw Bullets (Tracer Rounds)
       bullets.forEach((b) => {
         ctx.strokeStyle = b.isPlayer ? "#ffe66d" : "#ff595e";
         ctx.lineWidth = 3;
@@ -545,13 +657,11 @@
         ctx.stroke();
       });
 
-      // Draw Planes
-      enemies.forEach((e) => drawWarplane(e.x, e.y, e.angle, "#4a4e69", "#9a031e", e.propPhase));
+      enemies.forEach((e) => drawSidePlane(e.x, e.y, e.angle, "#4a4e69", "#9a031e", e.propPhase, e.name));
       if (player.hp > 0) {
-        drawWarplane(player.x, player.y, player.angle, "#386641", "#6a994e", performance.now() * 0.05);
+        drawSidePlane(player.x, player.y, player.angle, "#386641", "#6a994e", performance.now() * 0.05, "YOU");
       }
 
-      // Draw Explosions & Shockwaves
       for (let i = shockwaves.length - 1; i >= 0; i--) {
         const s = shockwaves[i];
         s.r += 5;
