@@ -8,7 +8,8 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function game() {
   const labels = [];
-  const context2d = new Proxy({ fillText: text => labels.push(text) }, {
+  const ellipses = [];
+  const context2d = new Proxy({ fillText: text => labels.push(text), ellipse: (...args) => ellipses.push(args) }, {
     get(target, key) { return key in target ? target[key] : () => {}; },
     set(target, key, value) { target[key] = value; return true; }
   });
@@ -24,7 +25,7 @@ function game() {
     Math, Set, console
   });
   vm.runInContext(script, context);
-  return { run: code => vm.runInContext(code, context), labels };
+  return { run: code => vm.runInContext(code, context), labels, ellipses };
 }
 
 test("player starts and respawns on the runway and can take off", () => {
@@ -45,4 +46,22 @@ test("leaderboard includes the player's true rank outside the top eight", () => 
   const { run, labels } = game();
   run("startGame(); planes.slice(1).forEach((p, i) => { p.kills = 20 - i; }); drawHUD()");
   assert.ok(labels.some(label => /^17 Pilot\s+0 \/ 0$/.test(label)));
+});
+
+test("planes use the original silhouette while retaining the chosen body color", () => {
+  const { run, ellipses } = game();
+  run("startGame(); planeDrawing(player)");
+  assert.ok(ellipses.some(args => args[2] === 22 && args[3] === 6.5));
+  assert.equal(run("player.color"), "#123456");
+});
+
+test("explosions create and expire original multicolored particles and shockwaves", () => {
+  const { run } = game();
+  run("startGame(); explosion(player.x, player.y, 1.5)");
+  assert.equal(run("shockwaves.length"), 1);
+  assert.equal(run("particles.length"), 54);
+  assert.equal(run("particles.every(p => ['#ffffff', '#fff275', '#ff9f1c', '#e71d36', '#333333'].includes(p.color))"), true);
+  run("planes = []; for (let i = 0; i < 60; i++) update()");
+  assert.equal(run("shockwaves.length"), 0);
+  assert.equal(run("particles.length"), 0);
 });
