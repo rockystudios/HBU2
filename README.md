@@ -1,6 +1,57 @@
 # Note: This website will ALWAYS continue even though some dumb ah hackers who know don't what they are doing tried to hack us XD!
 
 # HBU2
+## Proxy browser
+
+The **Proxy** app connects to a separately hosted browsing proxy; GitHub Pages cannot run the server. Enter the server's HTTPS origin in the app and press Connect. The address is saved on the current device. Closing the app unloads the proxy frame. Browsing traffic, including any credentials entered into websites, passes through the proxy operator; only use a server you trust. Some sites may not work, and browsers that block third-party storage or service workers may require opening the proxy server directly instead of embedding it.
+
+The Node server is in `proxy/`. For a local trial, install Node.js 22 or newer and run `cd proxy && npm ci && npm start`, then visit `http://localhost:3030/`. It needs internet access to npm at startup and to the sites being browsed. Scramjet's bootstrap downloads its client components at startup, so those components can update independently of the lockfile. Local-only HTTP is supported for testing; use a separate HTTPS origin for production.
+
+**Do not expose the server directly to the internet.** It listens only on `127.0.0.1` and has no built-in authentication or per-user isolation. For remote use, put it behind an HTTPS reverse proxy or private VPN that authenticates and authorizes every HTTP request **and WebSocket upgrade**, applies rate and connection limits, and forwards `/wisp/` WebSocket upgrades. Set `PROXY_ORIGIN=https://your-proxy-host` to the exact public origin, and `PORT` if needed. Permit HBU2 to embed the proxy in your reverse proxy's frame policy; authentication and third-party cookie restrictions may prevent embedding. Use a dedicated origin, never the HBU2 or another trusted app's origin. Multiple users may share proxy-origin browser storage; do not use it for sensitive accounts.
+
+The proxy can initiate arbitrary network connections. Even with the library's private-address filtering, deploy it in an isolated environment with network egress rules blocking loopback, private, link-local, metadata and internal networks (IPv4 and IPv6), and restrict outbound ports. Do not rely on URL validation, origin checks, or DNS filtering alone for SSRF protection. Do not put database credentials or other secrets on the proxy host. No hosting or access control is provisioned by this repository.
+
+The proxy uses [Scramjet and proxy-bootstrap](https://github.com/MercuryWorkshop/scramjet) and [wisp-js](https://github.com/MercuryWorkshop/wisp-js), licensed under AGPL-3.0. Operators must meet the applicable license obligations, including providing corresponding source to network users; retain and provide the exact versions and any modifications used in their deployment. See upstream repositories and installed package licenses for details.
+
+### Example: private HTTPS deployment with nginx
+
+This example needs a server you control, a dedicated hostname with a TLS certificate, nginx, and `htpasswd`. First isolate the Node process and enforce the egress restrictions above; ensure the ingress proxy can still reach its loopback listener. Install the Node dependencies with `npm ci` in `proxy/`, then run `PROXY_ORIGIN=https://proxy.example.com PORT=3030 npm start` under a process manager. Replace `proxy.example.com` everywhere below. Create `/etc/nginx/hbu-proxy.htpasswd` with `sudo htpasswd -c /etc/nginx/hbu-proxy.htpasswd your-username` and keep that file outside the repository. Never place passwords in HBU2 or this configuration.
+
+Put these limits in nginx's `http` block:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=hbu_proxy_requests:10m rate=20r/s;
+limit_conn_zone $binary_remote_addr zone=hbu_proxy_connections:10m;
+```
+
+Add a TLS server block with your actual certificate paths:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name proxy.example.com;
+    ssl_certificate /etc/letsencrypt/live/proxy.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/proxy.example.com/privkey.pem;
+
+    auth_basic "Private HBU proxy";
+    auth_basic_user_file /etc/nginx/hbu-proxy.htpasswd;
+    limit_req zone=hbu_proxy_requests burst=60;
+    limit_conn hbu_proxy_connections 30;
+    add_header Content-Security-Policy "frame-ancestors 'self' https://rockystudios.github.io" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:3030;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+    }
+}
+```
+
+Validate with `sudo nginx -t` before reloading nginx. Visit `https://proxy.example.com/` directly and sign in first, then enter that origin in HBU2's Proxy app. Test authentication on both ordinary requests and `/wisp/`, and check that unauthorized clients cannot reach the Node listener or bypass nginx. Depending on browser third-party authentication rules, the embedded app may still need the standalone proxy page. This example does not provision the host, TLS certificate, process manager, firewall, or egress isolation.
+
 ## HBU Survival App
 
 HBU Survival is a standalone HbuOS app on the home screen under the **Survival** category. It is not listed in the Arcade game library. Open the **HBU Survival** app icon to launch the 3D Greenwild survival world inside its own HbuOS app window.
