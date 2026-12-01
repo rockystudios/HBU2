@@ -1482,6 +1482,34 @@ async function appAi(name: string, body: Record<string, unknown>) {
   }
 }
 
+async function ownerAi(name: string, body: Record<string, unknown>) {
+  if (name.toLowerCase() !== "rocky") throw new UserError("Owner only.", 403);
+  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  if (!prompt || prompt.length > 4000) throw new UserError("Enter a prompt of 1-4000 characters.");
+  const history = body.history ?? [];
+  if (!Array.isArray(history) || history.length > 8) throw new UserError("Invalid conversation history.");
+  const messages: { role: string; content: string }[] = [];
+  for (const item of history) {
+    if (!item || typeof item !== "object" || !["user", "assistant"].includes(item.role) ||
+        typeof item.content !== "string" || item.content.length > 16000) {
+      throw new UserError("Invalid conversation history.");
+    }
+    messages.push({ role: item.role, content: item.content });
+  }
+  try {
+    const reply = await openai([
+      { role: "system", content: "You are a helpful assistant. Use Markdown when useful, and put code in fenced code blocks." },
+      ...messages,
+      { role: "user", content: prompt },
+    ], false, 3500);
+    if (!reply.trim()) throw new Error("AI returned an empty response.");
+    return json({ reply: reply.slice(0, 16000) });
+  } catch (error) {
+    console.error("owner_ai failed", error);
+    throw new UserError("The AI is unavailable right now. Please try again.", 503);
+  }
+}
+
 const ALTCHA_HMAC_SECRET = Deno.env.get("ALTCHA_HMAC_SECRET") ?? "";
 const signupHits = new Map<string, number[]>();
 async function signupChallenge() {
@@ -1669,7 +1697,7 @@ async function handleRequest(req: Request): Promise<Response> {
     if (action === "login") return await loginAccount(req, body);
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
     const isAdSubmit = action === "submit_ad";
-    const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "delete_message");
+    const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
     if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && typeof message !== "string")) {
       throw new UserError("Missing username, password or message.");
     }
@@ -1738,6 +1766,11 @@ async function handleRequest(req: Request): Promise<Response> {
     }
     if (action === "app_ai") {
       await requireRateLimit(`account:${realName.toLowerCase()}`, "app_ai", 10, 60);
+    }
+    if (action === "owner_ai") {
+      if (realName.toLowerCase() !== "rocky") throw new UserError("Owner only.", 403);
+      await requireRateLimit(`account:${realName.toLowerCase()}`, "owner_ai", 10, 60);
+      return await ownerAi(realName, body);
     }
     if (isAdminAction) {
       await requireRateLimit(`account:${realName.toLowerCase()}`, "admin_action", 120, 60);
