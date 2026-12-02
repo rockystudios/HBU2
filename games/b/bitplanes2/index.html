@@ -131,7 +131,7 @@ function placePlayerOnRunway(p) {
   p.angle = 0; p.speed = 0; p.onGround = true;
 }
 function makeTank(x) {
-  return { x: x === undefined ? random(0, W) : x, hp: TANK_HP, dir: Math.random() < .5 ? -1 : 1, fire: random(40, 120), aim: -Math.PI / 2, respawn: 0 };
+  return { x: x === undefined ? random(0, W) : x, hp: TANK_HP, dir: Math.random() < .5 ? -1 : 1, fire: Math.floor(random(40, 120)), aim: -Math.PI / 2, respawn: 0 };
 }
 const tankHitPoint = t => ({ x: t.x, y: RUNWAY.y - 14 * TANK_SCALE });
 function damageTank(t, amount, owner) {
@@ -160,7 +160,7 @@ function updateTank(t) {
     t.dir = dx >= 0 ? 1 : -1;
     t.aim = Math.atan2(dy, dx);
     if (Math.abs(dx) > 260) t.x = wrap(t.x + t.dir * 1.1, W);
-    if (!t.fire && range < 900) {
+    if (t.fire <= 0 && range < 900) {
       t.fire = 80;
       shells.push({ x: t.x + Math.cos(t.aim) * 28 * TANK_SCALE, y: RUNWAY.y - 24 * TANK_SCALE + Math.sin(t.aim) * 28 * TANK_SCALE, vx: Math.cos(t.aim) * 9, vy: Math.sin(t.aim) * 9, life: 120 });
     }
