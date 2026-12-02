@@ -125,6 +125,8 @@ Run `supabase/whats-new.sql` once in the Supabase SQL editor. The HBU What's New
 
 The Owner app can monitor selected usernames and refresh their online status every 30 seconds. Online means HBU received a presence ping within the last two minutes. The selected username list is saved in the owner's current browser. This uses the existing `hbu_presence` table from `supabase/device-security.sql` and requires the updated `send-message` Edge Function.
 
+The chat's active count uses the same presence data and counts signed-in accounts that pinged in the last two minutes, not guests or individual tabs. Install `supabase/device-security.sql`, run `supabase/presence-service-role.sql` on existing installations, and deploy the updated `send-message` Edge Function. If the count says unavailable, check the Edge Function logs, database connectivity, and presence migration rather than interpreting it as zero users.
+
 ## Nameplates
 
 New setups receive all nameplates from `supabase/coins.sql`. For an existing setup, run `supabase/new-nameplates.sql` once in the Supabase SQL editor to add ten more plates; it preserves existing plates and ownership. No Edge Function update is needed.

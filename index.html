@@ -840,6 +840,7 @@
 
     .active-users-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:12px; white-space:nowrap; } .chat-bar > .active-users-pill { flex: 0 0 auto; margin-right: auto; }
     .active-users-pill::before { content:""; width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 8px #4ade80; }
+    .active-users-pill:not([data-presence="available"])::before { background:#a1a1aa; box-shadow:none; }
     .chat-text-color { width:34px; height:34px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); cursor:pointer; }
     .soc-comments { display:grid; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
     .soc-comment-list { display:grid; gap:7px; }
@@ -1205,7 +1206,7 @@
           <div id="chat-room" hidden>
             <div class="chat-bar">
               <span>Signed in as <strong id="chat-user"></strong></span>
-              <span class="active-users-pill" id="active-users-pill" title="People active in the last 2 minutes" aria-live="polite">0 active</span>
+              <span class="active-users-pill" id="active-users-pill" title="People active in the last 2 minutes" aria-live="polite">Checking active users…</span>
               <span class="chat-bar-actions">
                 <button class="icon-button" id="admin-toggle" type="button" aria-pressed="true" hidden>🛡 Admin board ▾</button>
                 <span class="view-menu">
@@ -2761,16 +2762,35 @@
 
     async function hbuPresencePing() {
       if (!account) return;
+      const currentAccount = account;
+      const requestId = ++presenceRequestId;
+      const pill = document.querySelector("#active-users-pill");
       try {
-        const rows = await rpc("hbu_presence_ping", { p_username: account.username, p_password: account.password, p_device_id: hbuDeviceId() });
-        const count = Number(rows?.active_count ?? rows ?? 0);
-        const pill = document.querySelector("#active-users-pill");
-        if (pill && Number.isFinite(count)) pill.textContent = `${count} active`;
+        const response = await authFetch(`${supabaseAuthFunctionsUrl}/send-message`, {
+          method: "POST",
+          headers: { apikey: supabaseAnonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "presence_ping", username: currentAccount.username, password: currentAccount.password, device_id: hbuDeviceId() })
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || `Presence request failed (${response.status}).`);
+        if (!Number.isSafeInteger(result?.active_count) || result.active_count < 1) throw new Error("Presence service returned an invalid count.");
+        if (account !== currentAccount || requestId !== presenceRequestId) return;
+        if (pill) {
+          pill.textContent = `${result.active_count} active`;
+          pill.title = "People active in the last 2 minutes";
+          pill.dataset.presence = "available";
+        }
       } catch (error) {
-        // The migration is optional until applied; keep the rest of HBU usable.
-        console.debug("Active-user presence is not configured yet.", error);
+        if (account !== currentAccount || requestId !== presenceRequestId) return;
+        console.warn("Could not update active-user presence.", error);
+        if (pill) {
+          pill.textContent = "Active users unavailable";
+          pill.title = error?.message || "Could not check active users. Retrying shortly.";
+          pill.dataset.presence = "unavailable";
+        }
       }
     }
+    let presenceRequestId = 0;
     window.setInterval(hbuPresencePing, 45000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) void hbuPresencePing(); });
     let account = null;
@@ -4356,7 +4376,20 @@
       void loadSponsoredAd();
       if (account) {
         void checkWhatsNew();
+        const pill = document.querySelector("#active-users-pill");
+        if (pill) {
+          pill.textContent = "Checking active users…";
+          pill.title = "People active in the last 2 minutes";
+          pill.dataset.presence = "checking";
+        }
         void hbuPresencePing();
+      } else {
+        const pill = document.querySelector("#active-users-pill");
+        if (pill) {
+          pill.textContent = "Checking active users…";
+          pill.title = "People active in the last 2 minutes";
+          pill.dataset.presence = "checking";
+        }
       }
       chatJoin.hidden = Boolean(account);
       chatRoom.hidden = !account;
@@ -5117,7 +5150,6 @@
         if (typeof realName !== "string" || !realName) throw new Error("The account service returned an invalid username.");
         account = { username: realName, password };
         saveSession();
-        void hbuPresencePing();
         askNotificationPermission();
         authForm.reset();
         messageStatus.textContent = "";
