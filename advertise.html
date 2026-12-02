@@ -50,7 +50,7 @@
         </label>
         <label>Ad image
           <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required>
-          <span class="hint">PNG, JPG, WEBP, or GIF. Maximum file size: 650 KB. Your image will be shown in the 300 × 250 home-screen ad space.</span>
+          <span class="hint">PNG, JPG, WEBP, or GIF. Large images are optimized for the 300 × 250 ad space; large animated GIFs become a still image.</span>
         </label>
         <div class="preview-wrap"><img id="preview" alt="Ad image preview"><span class="hint" id="image-note">Your image preview will appear here.</span></div>
         <label>Link the ad should open
@@ -91,7 +91,9 @@
     const imageNote = document.querySelector("#image-note");
     const status = document.querySelector("#status");
     const submit = document.querySelector("#submit");
+    const MAX_AD_DATA_URL_LENGTH = 180000;
     let imageData = "";
+    let imageSelection = 0;
 
     function readImage(file) {
       return new Promise((resolve, reject) => {
@@ -102,11 +104,48 @@
       });
     }
 
+    async function prepareAdImage(file) {
+      if (file.size <= 130000) {
+        const data = await readImage(file);
+        if (data.length <= MAX_AD_DATA_URL_LENGTH) return data;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("Could not open that image."));
+          image.src = objectUrl;
+        });
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error("Could not open that image.");
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Your browser could not prepare the image.");
+        for (const width of [1200, 600, 300, 150]) {
+          const scale = Math.min(1, width / image.naturalWidth, (width * 5 / 6) / image.naturalHeight);
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          for (const quality of [0.85, 0.7, 0.5]) {
+            let data = canvas.toDataURL("image/webp", quality);
+            if (!data.startsWith("data:image/webp;")) data = canvas.toDataURL("image/jpeg", quality);
+            if (data.length <= MAX_AD_DATA_URL_LENGTH) return data;
+          }
+        }
+        throw new Error("Your browser could not optimize this image. Try another image.");
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
     imageInput.addEventListener("change", async () => {
+      const selection = ++imageSelection;
       imageData = "";
       preview.removeAttribute("src");
       preview.style.display = "none";
       imageNote.textContent = "Your image preview will appear here.";
+      submit.disabled = false;
+      status.textContent = "";
       const file = imageInput.files?.[0];
       if (!file) return;
       if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
@@ -114,19 +153,23 @@
         status.textContent = "Choose a PNG, JPG, WEBP, or GIF image.";
         return;
       }
-      if (file.size > 650 * 1024) {
-        imageInput.value = "";
-        status.textContent = "That image is too large. The maximum file size is 650 KB.";
-        return;
-      }
+      submit.disabled = true;
+      status.textContent = "Preparing your image…";
       try {
-        imageData = await readImage(file);
+        const data = await prepareAdImage(file);
+        if (selection !== imageSelection) return;
+        imageData = data;
         preview.src = imageData;
         preview.style.display = "block";
-        imageNote.textContent = file.name;
+        imageNote.textContent = file.name + (file.type === "image/gif" && !data.startsWith("data:image/gif;") ? " (optimized as a still image)" : "");
         status.textContent = "";
       } catch (error) {
-        status.textContent = error.message;
+        if (selection === imageSelection) {
+          imageInput.value = "";
+          status.textContent = error.message;
+        }
+      } finally {
+        if (selection === imageSelection) submit.disabled = false;
       }
     });
 
@@ -143,6 +186,7 @@
       try { destination = new URL(destinationText); } catch { status.textContent = "Enter a valid HTTPS link."; return; }
       if (destination.protocol !== "https:") { status.textContent = "The ad destination must start with https://."; return; }
       submit.disabled = true;
+      imageInput.disabled = true;
       status.classList.remove("success");
       status.textContent = "Sending your request…";
       try {
@@ -152,7 +196,7 @@
           body: JSON.stringify({ action: "submit_ad", username, password, device_id: deviceId, advertiser_name: advertiser, contact, image_data: imageData, target_url: destination.href, duration_days: duration })
         });
         const body = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(body?.error || body?.message || body?.hint || "The request could not be sent.");
+        if (!response.ok) throw new Error(body?.error || body?.message || body?.hint || (response.status === 413 ? "The request was too large to send. Try a different image." : "The request could not be sent."));
         document.querySelector("#ad-form").reset();
         document.querySelector("#account-password").value = "";
         imageData = "";
@@ -165,6 +209,7 @@
         status.textContent = error.message;
       } finally {
         submit.disabled = false;
+        imageInput.disabled = false;
       }
     });
   </script>
