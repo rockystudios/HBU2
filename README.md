@@ -1,6 +1,12 @@
 # Note: This website will ALWAYS continue even though some dumb ah hackers who know don't what they are doing tried to hack us XD!
 
 # HBU2
+## Combined Supabase SQL
+
+`supabase/all.sql` combines the scripts in `supabase/` into one transaction for an existing HBU2 database. The individual scripts remain available for targeted updates. Before using the combined file, take a recent backup and test it on a staging copy: it replaces functions and changes data, triggers, policies, and privileges. It requires the existing `public.accounts` and `public.messages` tables, Supabase roles, and an already enabled gateway lockdown with a configured token hash. It preserves the existing hash rather than replacing it with the value in `gateway-lockdown.sql`; verify that the hash and deployed gateway secret match. If those prerequisites are missing, the transaction aborts.
+
+Copy `supabase/all.sql` into the Supabase SQL Editor and run it only after review. The SQL does not deploy Edge Functions or configure their secrets; deploy the current functions separately. Regenerate the bundle with `node supabase/build-combined.mjs` after changing an individual SQL file, and run it with `--check` to verify it is up to date. New scripts require reviewing and adding their dependency order in the generator.
+
 ## Proxy browser
 
 The **Proxy** app connects to a separately hosted browsing proxy; GitHub Pages cannot run the server. Enter the server's HTTPS origin in the app and press Connect. The address is saved on the current device. Closing the app unloads the proxy frame. Browsing traffic, including any credentials entered into websites, passes through the proxy operator; only use a server you trust. Some sites may not work, and browsers that block third-party storage or service workers may require opening the proxy server directly instead of embedding it.
