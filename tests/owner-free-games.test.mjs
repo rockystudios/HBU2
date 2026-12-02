@@ -35,7 +35,8 @@ function storeFor(username, row) {
   });
   vm.runInContext(page.slice(start, end) + "\nthis.renderStore = renderStore;", context);
   context.renderStore([row]);
-  return { button: storeGrid.children[0].children[3].children[0], calls };
+  const buttons = storeGrid.children[0].children[3].children;
+  return { button: buttons[0], buttons, calls };
 }
 
 const paid = { id: 1, name: "Game", owner: "alice", price: 25, price_per: "day", installs: 0 };
@@ -46,6 +47,17 @@ test("Rocky installs games and legacy unclassified entries without a purchase", 
     assert.equal(button.textContent, "Install");
     await button.click();
     assert.deepEqual(calls, ["hbu_app_install"]);
+  }
+});
+
+test("only Rocky sees a Test button for games and legacy entries", () => {
+  for (const kind of [true, null]) {
+    const { buttons } = storeFor("rocky", { ...paid, is_game: kind });
+    assert.ok(buttons.some(button => button.textContent === "Test"));
+  }
+  for (const [user, kind] of [["alice2", true], ["rocky", false], ["rocky", undefined], [null, true]]) {
+    const { buttons } = storeFor(user, { ...paid, is_game: kind });
+    assert.ok(!buttons.some(button => button.textContent === "Test"));
   }
 });
 
