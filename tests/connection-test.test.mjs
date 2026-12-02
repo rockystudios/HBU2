@@ -19,6 +19,7 @@ async function runDiagnostic(loginResponse) {
     fetch: async (url, options) => {
       requests.push({ url, options });
       if (url.endsWith("/functions/v1/send-message")) return loginResponse;
+      if (url.endsWith("/rpc/hbu_requests_get")) return new Response('{"rows":[],"staff":false}', { status: 200 });
       if (url.includes("/hbu-gateway/")) return new Response("[]", { status: 200 });
       throw new Error(`Unexpected request: ${url}`);
     }
@@ -32,7 +33,8 @@ test("diagnostic checks the real login and chat routes independently", async () 
   const result = await runDiagnostic(new Response('{"error":"Wrong username or password"}', { status: 400 }));
   assert.match(result.output, /Account service login: OK/);
   assert.match(result.output, /Supabase chat gateway: OK/);
-  assert.equal(result.requests.length, 2);
+  assert.match(result.output, /Requests app RPC: OK/);
+  assert.equal(result.requests.length, 3);
   const login = result.requests.find(request => request.url.endsWith("/functions/v1/send-message"));
   const body = JSON.parse(login.options.body);
   assert.equal(body.action, "login");

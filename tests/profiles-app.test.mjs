@@ -36,6 +36,7 @@ test("profile searches display the latest result and handle missing users", asyn
   const context = {
     $: id => nodes[id], account, profileRequest: 0,
     walletAuth: () => ({}), loadPlates: async () => {}, loadAvatars: async () => {},
+    sqlAppError: error => error.message,
     plateByUser: { bob: "ocean" }, avatarByUser: { bob: "cat" },
     avatarNode: value => ({ avatar: value }),
     applyPlate: (entry, title, plate) => { entry.plate = plate; },

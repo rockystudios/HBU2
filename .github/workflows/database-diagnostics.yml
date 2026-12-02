@@ -15,6 +15,8 @@ jobs:
       PGCONNECT_TIMEOUT: 15
       PGSSLMODE: require
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
       - name: Check database connection and required objects
         shell: bash
         run: |
@@ -42,3 +44,6 @@ jobs:
           END AS service_role_can_execute_rate_limiter;
           ROLLBACK;
           SQL
+      - name: Check public app RPCs through the gateway
+        if: always()
+        run: node scripts/diagnose-app-rpcs.mjs

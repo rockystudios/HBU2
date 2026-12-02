@@ -145,6 +145,22 @@ Run `supabase/message-archives.sql` in the Supabase SQL editor after deploying t
 
 Login and signup use the `send-message` Edge Function. Open `connection-test.html` on the deployed site to test the account service and Supabase-hosted chat gateway from an affected browser. It makes one login attempt with a randomly generated nonexistent username and never uses a real account. Browser request failures may indicate a network, CORS, or blocking issue rather than a specific server failure.
 
+If SQL-backed apps report **HBU2 gateway authorization required**, the Supabase `hbu-gateway` function's `HBU_GATEWAY_TOKEN` does not match the database's stored hash (or the token is missing). Running app SQL again does not fix that. If you know the original 64-character hexadecimal gateway token, set it as the `HBU_GATEWAY_TOKEN` secret in Supabase Edge Functions and redeploy `hbu-gateway`; verify it matches the database. Do not share the token.
+
+If the token is lost, rotate it during a maintenance window: generate a new 64-character hexadecimal token locally with `openssl rand -hex 32`. Set that raw token as the Supabase Edge Function secret `HBU_GATEWAY_TOKEN`, and, if the Cloudflare gateway is still used, update its matching secret too. Calculate its SHA-256 hash locally by running the command below and pasting the token when prompted; it is not echoed. In the Supabase SQL Editor update **only the hash**, replacing the placeholder with the 64-character hash printed before the dash:
+
+```bash
+read -r -s -p "Gateway token: " HBU_GATEWAY_TOKEN; printf '\n'; printf '%s' "$HBU_GATEWAY_TOKEN" | sha256sum; unset HBU_GATEWAY_TOKEN
+```
+
+```sql
+update private.hbu_gateway_config
+set token_sha256 = 'YOUR_SHA256_HASH', updated_at = now()
+where singleton = true;
+```
+
+Confirm exactly one row was updated, redeploy `hbu-gateway`, and run `connection-test.html` again. Requests can fail between the secret and database updates. Do not paste the raw token into SQL or chat, and do not rerun `gateway-lockdown.sql` afterward: its fixed hash would overwrite the new one. `supabase/all.sql` preserves the configured hash.
+
 If login reports that it cannot check password reset status, inspect the `send-message` Edge Function logs and Supabase project health, including the Data API and `hbu_reset_pending` RPC. Confirm project `xvkjvuxhawlljakfkllu` is active and its URL and publishable key are current. The Edge Function must be redeployed for changes to its code or logging to take effect; frontend deployment alone does not update it.
 
 ## Owner AI

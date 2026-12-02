@@ -16,7 +16,7 @@
 <body>
   <main>
     <h1>HbuOS connection test</h1>
-    <p>This checks the account service and chat gateway from this browser. It uses a randomly generated, nonexistent account for one login attempt; it never asks for your credentials or creates an account.</p>
+    <p>This checks the account service, chat gateway, and a public app request from this browser. It uses a randomly generated, nonexistent account for one login attempt; it never asks for your credentials or creates an account.</p>
     <button id="run" type="button">Run connection test</button>
     <p>When it finishes, copy the results below and send them to HbuOS support.</p>
     <pre id="results" aria-live="polite">Ready to test.</pre>
@@ -77,7 +77,9 @@
             post({ action: "login", username, password: "connection-test-only", device_id: getDeviceId() }),
             (response, data) => !response.ok && /wrong username or password/i.test(data?.error || data?.message || "")),
           check("Supabase chat gateway", `${project}/functions/v1/hbu-gateway/rest/v1/messages?select=id,user,message,text_color,created_at&receiver=eq.everyone&order=created_at.desc&limit=1`,
-            {}, (response, data) => response.ok && Array.isArray(data))
+            {}, (response, data) => response.ok && Array.isArray(data)),
+          check("Requests app RPC", `${project}/functions/v1/hbu-gateway/rest/v1/rpc/hbu_requests_get`,
+            post({}), (response, data) => response.ok && Array.isArray(data?.rows))
         ]);
         output.textContent = results.join("\n");
       } finally {
