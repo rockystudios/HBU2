@@ -69,7 +69,7 @@ const teamLabel = document.getElementById("teamLabel");
 const W = 7200, H = 3600, TAU = Math.PI * 2;
 const RUNWAY = { x: 0, y: 1800, width: W, height: 80 };
 const SPAWN_X = 320;
-const TANK_COUNT = 8, TANK_HP = 60, TANK_KILL_VALUE = 2;
+const TANK_COUNT = 8, TANK_HP = 600, TANK_KILL_VALUE = 2, TANK_SCALE = 2.4, TANK_SHELL_DAMAGE = 50;
 const NPC_NAMES = ["Red Baronet", "Sky Weasel", "Iron Falcon", "Cloud Hopper", "Rusty Prop", "Mad Jack", "Night Owl", "Dust Devil", "Ace Pip", "Copper Wing", "Storm Crow", "Blue Comet", "Silver Fox", "Wild Goose", "Ghost Wing", "Lucky Bolt"];
 const COLORS = ["#f07167", "#f6bd60", "#84a59d", "#9b5de5", "#f15bb5", "#00bbf9", "#fee440", "#ef8354", "#90be6d", "#b8c0ff", "#ff8fab", "#ffd166"];
 const POWERUPS = {
@@ -132,11 +132,11 @@ function placePlayerOnRunway(p) {
 function makeTank(x) {
   return { x: x === undefined ? random(0, W) : x, hp: TANK_HP, dir: Math.random() < .5 ? -1 : 1, fire: random(40, 120), aim: -Math.PI / 2, respawn: 0 };
 }
-const tankHitPoint = t => ({ x: t.x, y: RUNWAY.y - 11 });
+const tankHitPoint = t => ({ x: t.x, y: RUNWAY.y - 14 * TANK_SCALE });
 function damageTank(t, amount, owner) {
   if (t.hp <= 0) return;
   t.hp = Math.max(0, t.hp - amount);
-  burst(t.x, RUNWAY.y - 11, "#ffe066", 4);
+  burst(t.x, RUNWAY.y - 14 * TANK_SCALE, "#ffe066", 4);
   if (t.hp > 0) return;
   t.respawn = 600;
   const killer = planes.find(p => p.id === owner);
@@ -144,7 +144,7 @@ function damageTank(t, amount, owner) {
     killer.kills += TANK_KILL_VALUE;
     if (killer === player) { message = `TANK DESTROYED +${TANK_KILL_VALUE} KILLS`; messageTime = 120; }
   }
-  explosion(t.x, RUNWAY.y - 11, 1.4);
+  explosion(t.x, RUNWAY.y - 14 * TANK_SCALE, 2);
   if (distance(player, tankHitPoint(t)) < 800) { sound("boom"); cameraShake = 10; }
 }
 function updateTank(t) {
@@ -153,7 +153,7 @@ function updateTank(t) {
     return;
   }
   if (t.fire > 0) t.fire--;
-  const dx = delta(player.x, t.x, W), dy = player.y - (RUNWAY.y - 24);
+  const dx = delta(player.x, t.x, W), dy = player.y - (RUNWAY.y - 24 * TANK_SCALE);
   const range = Math.hypot(dx, dy), live = player.hp > 0;
   if (live && range < 1100) {
     t.dir = dx >= 0 ? 1 : -1;
@@ -161,7 +161,7 @@ function updateTank(t) {
     if (Math.abs(dx) > 260) t.x = wrap(t.x + t.dir * 1.1, W);
     if (!t.fire && range < 900) {
       t.fire = 100;
-      shells.push({ x: t.x, y: RUNWAY.y - 24, vx: Math.cos(t.aim) * 7, vy: Math.sin(t.aim) * 7, life: 150 });
+      shells.push({ x: t.x + Math.cos(t.aim) * 28 * TANK_SCALE, y: RUNWAY.y - 24 * TANK_SCALE + Math.sin(t.aim) * 28 * TANK_SCALE, vx: Math.cos(t.aim) * 7, vy: Math.sin(t.aim) * 7, life: 150 });
     }
   } else t.x = wrap(t.x + t.dir * .6, W);
 }
@@ -353,7 +353,7 @@ function update() {
     const b = bullets[i], owner = planes.find(p => p.id === b.owner);
     b.x = wrap(b.x + b.vx, W); b.y = wrap(b.y + b.vy, H); b.life--;
     const target = planes.find(p => p.hp > 0 && owner && enemyOf(owner, p) && distance(b, p) < 20);
-    const tank = tanks.find(t => t.hp > 0 && distance(b, tankHitPoint(t)) < 28);
+    const tank = tanks.find(t => t.hp > 0 && distance(b, tankHitPoint(t)) < 24 * TANK_SCALE);
     if (target) { damage(target, b.damage, b.owner); bullets.splice(i, 1); }
     else if (tank) { damageTank(tank, b.damage, b.owner); bullets.splice(i, 1); }
     else if (b.life <= 0) bullets.splice(i, 1);
@@ -368,7 +368,7 @@ function update() {
       }
     }
     for (const t of tanks) {
-      if (t.hp > 0 && !a.hit.has(t) && distance(a, tankHitPoint(t)) < 30) {
+      if (t.hp > 0 && !a.hit.has(t) && distance(a, tankHitPoint(t)) < 24 * TANK_SCALE) {
         a.hit.add(t); damageTank(t, owner && owner.effects.damage ? 200 : 100, a.owner);
       }
     }
@@ -377,19 +377,19 @@ function update() {
   for (let i = bombs.length - 1; i >= 0; i--) {
     const b = bombs[i], owner = planes.find(p => p.id === b.owner);
     b.x = wrap(b.x + b.vx, W); b.y = wrap(b.y + b.vy, H); b.vy += .08; b.life--;
-    const onTank = tanks.some(t => t.hp > 0 && distance(b, tankHitPoint(t)) < 30);
+    const onTank = tanks.some(t => t.hp > 0 && distance(b, tankHitPoint(t)) < 24 * TANK_SCALE);
     if (b.life <= 0 || onTank || planes.some(p => p.hp > 0 && owner && enemyOf(owner, p) && distance(b, p) < 25)) {
       explosion(b.x, b.y, 1.5);
       if (distance(player, b) < 800) { sound("boom"); cameraShake = 12; }
       for (const p of planes) if (p.hp > 0 && owner && (p === owner || enemyOf(owner, p)) && distance(b, p) < 120) damage(p, 100, b.owner);
-      for (const t of tanks) if (t.hp > 0 && distance(b, tankHitPoint(t)) < 120) damageTank(t, 100, b.owner);
+      for (const t of tanks) if (t.hp > 0 && distance(b, tankHitPoint(t)) < 120 + 20 * TANK_SCALE) damageTank(t, 100, b.owner);
       bombs.splice(i, 1);
     }
   }
   for (let i = shells.length - 1; i >= 0; i--) {
     const s = shells[i];
     s.x = wrap(s.x + s.vx, W); s.y += s.vy; s.life--;
-    if (player.hp > 0 && distance(s, player) < 20) { damage(player, 12, "tank"); shells.splice(i, 1); }
+    if (player.hp > 0 && distance(s, player) < 20) { damage(player, TANK_SHELL_DAMAGE, "tank"); shells.splice(i, 1); }
     else if (s.life <= 0) shells.splice(i, 1);
   }
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -427,8 +427,8 @@ function planeDrawing(p) {
 }
 function drawTank(t) {
   const x = screenX(t.x), y = screenY(RUNWAY.y);
-  if (x < -60 || x > canvas.width + 60) return;
-  ctx.save(); ctx.translate(x, y);
+  if (x < -80 * TANK_SCALE || x > canvas.width + 80 * TANK_SCALE) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(TANK_SCALE, TANK_SCALE);
   ctx.fillStyle = "#222"; ctx.fillRect(-24, -12, 48, 12);
   ctx.fillStyle = "#555";
   for (let i = -18; i <= 18; i += 12) { ctx.beginPath(); ctx.arc(i, -6, 5, 0, TAU); ctx.fill(); }
@@ -436,8 +436,9 @@ function drawTank(t) {
   ctx.translate(0, -24); ctx.rotate(t.aim);
   ctx.fillStyle = "#3a4a2c"; ctx.fillRect(0, -3, 28, 6);
   ctx.restore();
-  ctx.fillStyle = "#222"; ctx.fillRect(x - 20, y - 40, 40, 5);
-  ctx.fillStyle = "#ff595e"; ctx.fillRect(x - 20, y - 40, 40 * t.hp / TANK_HP, 5);
+  const barY = y - 46 * TANK_SCALE;
+  ctx.fillStyle = "#222"; ctx.fillRect(x - 40, barY, 80, 7);
+  ctx.fillStyle = "#ff595e"; ctx.fillRect(x - 40, barY, 80 * t.hp / TANK_HP, 7);
 }
 function panel(x, y, w, h) {
   ctx.fillStyle = "rgba(18,22,26,.85)"; ctx.fillRect(x, y, w, h);
