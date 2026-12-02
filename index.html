@@ -2867,12 +2867,28 @@
       }
     }
 
+    function sqlAppError(error, label, migration) {
+      if (error?.code === "HBU_GATEWAY_REQUIRED") {
+        return "HBU gateway authorization failed. The administrator must check the gateway token in Supabase.";
+      }
+      if (error?.code === "PGRST202") {
+        return `${label} could not find a database function. Check ${migration} and reload the Supabase schema cache.`;
+      }
+      return `Could not load ${label}: ${error?.message || "Unknown error."}`;
+    }
+
     async function rpc(fn, args, fetchRequest = fetch) {
-      const response = await fetchRequest(`${supabaseRestUrl}/rpc/${fn}`, {
-        method: "POST",
-        headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
-        body: JSON.stringify(args)
-      });
+      let response;
+      try {
+        response = await fetchRequest(`${supabaseRestUrl}/rpc/${fn}`, {
+          method: "POST",
+          headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
+          body: JSON.stringify(args)
+        });
+      } catch (error) {
+        console.warn(`HBU RPC ${fn} could not reach the gateway.`, error);
+        throw new Error("Cannot reach the HBU service. Check your connection or use Test account connection.");
+      }
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         const message = (typeof body?.message === "string" && body.message)
@@ -2881,6 +2897,7 @@
         if (/wrong username or password/i.test(message) && account && args && args.p_username === account.username && args.p_password === account.password) signOutEverywhere();
         const error = new Error(message);
         error.status = response.status;
+        if (typeof body?.code === "string") error.code = body.code;
         throw error;
       }
       return body;
@@ -4259,12 +4276,7 @@
         delete spinNote.dataset.result;
       } catch (error) {
         wallet = null;
-        const walletSetupMissing =
-          error.status === 404 ||
-          /hbu_wallet|schema cache|could not find.*function|does not exist/i.test(error.message);
-        spinNote.textContent = walletSetupMissing
-          ? "Rewards are not set up yet (run supabase/coins.sql)."
-          : `Could not load rewards: ${error.message}`;
+        spinNote.textContent = sqlAppError(error, "rewards", "supabase/coins.sql");
       }
       renderWallet();
       loadPlates(true);
@@ -4322,8 +4334,8 @@
         await refreshWallet();
       } catch (error) {
         if (account !== current) return;
-        status.textContent = /hbu_transfer_coins|schema cache/i.test(error.message)
-          ? "Coin transfers aren't set up yet. Run supabase/profiles-and-transfers.sql."
+        status.textContent = error.code === "PGRST202"
+          ? sqlAppError(error, "coin transfers", "supabase/profiles-and-transfers.sql")
           : `Transfer failed or could not be confirmed: ${error.message} Check your balance before trying again.`;
       } finally {
         transferPending = false;
@@ -5373,7 +5385,7 @@
         if (!ownerList.children.length) ownerStatus.textContent = "No open resets.";
         else if (ownerStatus.textContent === "No open resets.") ownerStatus.textContent = "";
       } catch (error) {
-        ownerStatus.textContent = /schema cache|function/i.test(error.message) ? "Password resets are not set up yet (run supabase/password-reset.sql)." : error.message;
+        ownerStatus.textContent = sqlAppError(error, "password resets", "supabase/password-reset.sql");
       }
     }
     const accountsList = document.querySelector("#accounts-list");
@@ -5420,9 +5432,7 @@
         status.textContent = `Device ban applied to ${Number(count) || 0} registered device(s).`;
         event.target.reset();
       } catch (error) {
-        status.textContent = /function|schema cache/i.test(error.message)
-          ? "Device security is not installed yet. Run supabase/device-security.sql."
-          : error.message;
+        status.textContent = sqlAppError(error, "device security", "supabase/device-security.sql");
       } finally { submit.disabled = false; }
     });
 
@@ -7089,7 +7099,7 @@
         const c = await rpc("hbu_ai_credits", walletAuth());
         showAiCredits(c);
       } catch (error) {
-        el.textContent = "AI isn't set up yet (run supabase/app-creator.sql)";
+        el.textContent = sqlAppError(error, "AI credits", "supabase/app-creator.sql");
       }
     }
     function showAiCredits(c) {
@@ -7098,7 +7108,7 @@
 
     async function loadMyApps(selectId) {
       if (!account) { creatorMine = []; } else {
-        try { creatorMine = await rpc("hbu_app_mine", walletAuth()); } catch (error) { creatorMine = []; creatorNote("Apps aren't set up yet (run supabase/app-creator.sql)."); }
+        try { creatorMine = await rpc("hbu_app_mine", walletAuth()); } catch (error) { creatorMine = []; creatorNote(sqlAppError(error, "apps", "supabase/app-creator.sql")); }
       }
       creatorEls.select.replaceChildren(new Option("➕ New app", ""));
       for (const app of creatorMine) creatorEls.select.append(new Option(`${app.name}${app.published ? ` (v${app.version})` : " (draft)"}`, String(app.id)));
@@ -7400,7 +7410,7 @@
         const rows = await rpc("hbu_app_store", { p_search: q || null });
         renderStore(Array.isArray(rows) ? rows : []);
       } catch (error) {
-        storeNote.textContent = "The App Store isn't set up yet (run supabase/app-creator.sql).";
+        storeNote.textContent = sqlAppError(error, "the App Store", "supabase/app-creator.sql");
       }
     }
     function renderStore(rows) {
@@ -7516,7 +7526,7 @@
         logsList.replaceChildren(...list.map(row => logCard(row, false)));
         ownerLogList.replaceChildren(...(isOwner() ? list.map(row => logCard(row, true)) : []));
       } catch (error) {
-        note.textContent = "Logs aren't set up yet (run supabase/logs.sql).";
+        note.textContent = sqlAppError(error, "logs", "supabase/logs.sql");
       }
     }
     document.querySelector("#log-form").addEventListener("submit", async event => {
@@ -7778,7 +7788,7 @@
         linksNote.textContent = "";
         renderLinks(Array.isArray(rows) ? rows : []);
       } catch (error) {
-        linksNote.textContent = "Links are not set up yet (run supabase/links.sql).";
+        linksNote.textContent = sqlAppError(error, "links", "supabase/links.sql");
       }
     }
     document.querySelector("#links-form").addEventListener("submit", async event => {
@@ -7863,7 +7873,7 @@
         const data = await rpc("hbu_pet_get", walletAuth());
         if (account === current) renderPet(data);
       } catch (error) {
-        $("#pet-note").textContent = "Pets are not set up yet (run supabase/more-apps.sql).";
+        $("#pet-note").textContent = sqlAppError(error, "pets", "supabase/more-apps.sql");
       }
     }
     async function petAct(fn, args, cheer) {
@@ -7923,7 +7933,7 @@
         return s;
       } catch (error) {
         ck.pending += sent;
-        $("#ck-note").textContent = /schema cache|function/i.test(error.message) ? "Clicker is not set up yet (run supabase/more-apps.sql)." : error.message;
+        $("#ck-note").textContent = sqlAppError(error, "clicker", "supabase/more-apps.sql");
         return null;
       } finally {
         ck.busy = false;
@@ -7997,7 +8007,7 @@
         $("#ach-note").textContent = "";
         renderAchievements(result.list || []);
       } catch (error) {
-        if (!silent) $("#ach-note").textContent = "Trophies are not set up yet (run supabase/more-apps.sql).";
+        if (!silent) $("#ach-note").textContent = sqlAppError(error, "trophies", "supabase/more-apps.sql");
       }
     }
     window.setInterval(() => { if (account && !document.hidden) loadAchievements(true); }, 120000);
@@ -8062,7 +8072,7 @@
         $("#req-note-status").textContent = "";
         renderRequests(result.rows || [], Boolean(result.staff));
       } catch (error) {
-        $("#req-note-status").textContent = "Requests are not set up yet (run supabase/more-apps.sql).";
+        $("#req-note-status").textContent = sqlAppError(error, "requests", "supabase/more-apps.sql");
       }
     }
     $("#req-form").addEventListener("submit", async event => {
@@ -8124,9 +8134,7 @@
         $("#profiles-status").textContent = "";
       } catch (error) {
         if (request !== profileRequest || current !== account) return;
-        $("#profiles-status").textContent = /hbu_social_profile|schema cache/i.test(error.message)
-          ? "Profiles aren't set up yet. Run supabase/social.sql."
-          : error.message;
+        $("#profiles-status").textContent = sqlAppError(error, "profiles", "supabase/social.sql");
       }
     });
 
@@ -8258,7 +8266,7 @@
           commentList.replaceChildren();
           const message = document.createElement("p");
           message.className = "muted";
-          message.textContent = /function|schema cache/i.test(error.message) ? "Comments need the updated supabase/social.sql migration." : error.message;
+          message.textContent = sqlAppError(error, "comments", "supabase/social.sql");
           commentList.append(message);
         }
       }
@@ -8337,7 +8345,7 @@
         $("#soc-status").textContent = "";
         socDraw();
       } catch (error) {
-        if (request === soc.feedRequest && current === account) $("#soc-status").textContent = /function|schema cache/i.test(error.message) ? "HBU Social isn't set up yet (run supabase/social.sql)." : error.message;
+        if (request === soc.feedRequest && current === account) $("#soc-status").textContent = sqlAppError(error, "HBU Social", "supabase/social.sql");
       } finally {
         if (request === soc.feedRequest) soc.busy = false;
       }
@@ -8418,9 +8426,7 @@
         box.append(title, stats, followerLabel, followerList, row);
       } catch (error) {
         if (request !== soc.profileRequest || current !== account) return;
-        $("#soc-status").textContent = /hbu_profile_followers|schema cache/i.test(error.message)
-          ? "Profiles aren't set up yet. Run supabase/profiles-and-transfers.sql."
-          : error.message;
+        $("#soc-status").textContent = sqlAppError(error, "profiles", "supabase/profiles-and-transfers.sql");
         soc.user = null;
         box.hidden = true;
         $("#soc-tabs").hidden = false;
@@ -8578,7 +8584,7 @@
         questNote.textContent = "";
       } catch (error) {
         questRows = [];
-        questNote.textContent = "Quests are not set up yet (run supabase/quests.sql).";
+        questNote.textContent = sqlAppError(error, "quests", "supabase/quests.sql");
       }
       renderQuests();
     }
@@ -8767,15 +8773,10 @@
         setCasinoCoins(r.coins);
       } catch (error) {
         stageFor(gameAtStart);
-        const casinoSetupMissing =
-          error.status === 404 ||
-          /hbu_gamble|schema cache|could not find.*function|does not exist/i.test(error.message);
         casinoStage.querySelector("#casino-msg").textContent =
           /coins|Bet|Pick/i.test(error.message)
             ? error.message
-            : casinoSetupMissing
-              ? "Casino isn't set up yet (run supabase/gambling.sql)."
-              : `Casino request failed: ${error.message}`;
+            : sqlAppError(error, "casino", "supabase/gambling.sql");
       } finally {
         casinoBusy = false;
         document.querySelectorAll("#casino-actions button").forEach(b => { b.disabled = !account; });
@@ -8814,7 +8815,7 @@
         });
         lbNote.textContent = rows && rows.length ? "Spin the daily wheel to climb!" : "No one is on the board yet.";
       } catch (error) {
-        lbNote.textContent = "Leaderboard is not set up yet (run supabase/leaderboard.sql).";
+        lbNote.textContent = sqlAppError(error, "leaderboard", "supabase/leaderboard.sql");
       }
     }
     document.querySelector("#lb-refresh").addEventListener("click", loadLeaderboard);
