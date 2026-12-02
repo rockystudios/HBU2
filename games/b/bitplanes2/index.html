@@ -69,6 +69,7 @@ const teamLabel = document.getElementById("teamLabel");
 const W = 7200, H = 3600, TAU = Math.PI * 2;
 const RUNWAY = { x: 0, y: 1800, width: W, height: 80 };
 const SPAWN_X = 320;
+const AGGRO_RANGE = 1600;
 const TANK_COUNT = 8, TANK_HP = 600, TANK_KILL_VALUE = 2, TANK_SCALE = 2.4, TANK_SHELL_DAMAGE = 50;
 const NPC_NAMES = ["Red Baronet", "Sky Weasel", "Iron Falcon", "Cloud Hopper", "Rusty Prop", "Mad Jack", "Night Owl", "Dust Devil", "Ace Pip", "Copper Wing", "Storm Crow", "Blue Comet", "Silver Fox", "Wild Goose", "Ghost Wing", "Lucky Bolt"];
 const COLORS = ["#f07167", "#f6bd60", "#84a59d", "#9b5de5", "#f15bb5", "#00bbf9", "#fee440", "#ef8354", "#90be6d", "#b8c0ff", "#ff8fab", "#ffd166"];
@@ -157,11 +158,11 @@ function updateTank(t) {
   const range = Math.hypot(dx, dy), live = player.hp > 0;
   if (live && range < 1100) {
     t.dir = dx >= 0 ? 1 : -1;
-    t.aim = Math.atan2(Math.min(dy, -30), dx);
+    t.aim = Math.atan2(dy, dx);
     if (Math.abs(dx) > 260) t.x = wrap(t.x + t.dir * 1.1, W);
     if (!t.fire && range < 900) {
-      t.fire = 100;
-      shells.push({ x: t.x + Math.cos(t.aim) * 28 * TANK_SCALE, y: RUNWAY.y - 24 * TANK_SCALE + Math.sin(t.aim) * 28 * TANK_SCALE, vx: Math.cos(t.aim) * 7, vy: Math.sin(t.aim) * 7, life: 150 });
+      t.fire = 80;
+      shells.push({ x: t.x + Math.cos(t.aim) * 28 * TANK_SCALE, y: RUNWAY.y - 24 * TANK_SCALE + Math.sin(t.aim) * 28 * TANK_SCALE, vx: Math.cos(t.aim) * 9, vy: Math.sin(t.aim) * 9, life: 120 });
     }
   } else t.x = wrap(t.x + t.dir * .6, W);
 }
@@ -257,6 +258,7 @@ function explosion(x, y, scale) {
 function damage(target, amount, owner) {
   if (target.hp <= 0 || target.effects.shield) return;
   target.hp = Math.max(0, target.hp - amount);
+  if (target !== player && owner !== target.id && planes.some(p => p.id === owner)) target.aggro = owner;
   if (target === player) cameraShake = 6;
   burst(target.x, target.y, "#ffe066", 4);
   if (target.hp === 0) {
@@ -271,7 +273,7 @@ function respawn(p) {
   p.x = random(0, W); p.y = random(0, H); p.angle = random(-Math.PI, Math.PI);
   p.speed = 4; p.hp = p.maxHp; p.fuel = 100; p.ammo = p.maxAmmo;
   if (p === player) placePlayerOnRunway(p);
-  p.reload = 0; p.fire = 0; p.arrow = 0; p.bomb = 0; p.effects = { shield: 120 };
+  p.reload = 0; p.fire = 0; p.arrow = 0; p.bomb = 0; p.aggro = null; p.effects = { shield: 120 };
 }
 function collect(p, pickup) {
   const type = pickup.type, spec = POWERUPS[type];
@@ -314,10 +316,16 @@ function updatePlane(p) {
     if (keys[" "] || mouse.down) fireGun(p);
   } else {
     let target = null, nearest = Infinity;
-    for (const other of planes) {
-      if (other.hp <= 0 || !enemyOf(p, other)) continue;
-      const d = distance(p, other);
-      if (d < nearest) { nearest = d; target = other; }
+    if (mode === "teams") {
+      for (const other of planes) {
+        if (other.hp <= 0 || !enemyOf(p, other)) continue;
+        const d = distance(p, other);
+        if (d < nearest) { nearest = d; target = other; }
+      }
+    } else {
+      const attacker = p.aggro && planes.find(other => other.id === p.aggro);
+      if (attacker && attacker.hp > 0 && distance(p, attacker) < AGGRO_RANGE) { target = attacker; nearest = distance(p, attacker); }
+      else p.aggro = null;
     }
     if (target) {
       const dx = delta(target.x, p.x, W), dy = delta(target.y, p.y, H);
@@ -325,6 +333,7 @@ function updatePlane(p) {
       p.angle += Math.max(-.04, Math.min(.04, diff));
       if (nearest < (mode === "super" ? 1800 : 650) && Math.abs(diff) < .20) fireGun(p);
     }
+    else p.angle += Math.sin(tick / 90 + p.prop * 7) * .012;
     p.speed += ((p.effects.speed ? 7 : 4.8) - p.speed) * .02;
   }
   p.angle = angleDiff(p.angle);
@@ -389,8 +398,8 @@ function update() {
   for (let i = shells.length - 1; i >= 0; i--) {
     const s = shells[i];
     s.x = wrap(s.x + s.vx, W); s.y += s.vy; s.life--;
-    if (player.hp > 0 && distance(s, player) < 20) { damage(player, TANK_SHELL_DAMAGE, "tank"); shells.splice(i, 1); }
-    else if (s.life <= 0) shells.splice(i, 1);
+    if (player.hp > 0 && distance(s, player) < 26) { damage(player, TANK_SHELL_DAMAGE, "tank"); shells.splice(i, 1); }
+    else if (s.life <= 0 || s.y > RUNWAY.y) shells.splice(i, 1);
   }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
