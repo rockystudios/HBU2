@@ -122,3 +122,9 @@ test("planes only attack after being hit, and stop when far, dead, or hit by ano
   run("planes[1].aggro = 'player'; planes[1].x = (player.x + AGGRO_RANGE + 200) % W; updatePlane(planes[1])");
   assert.equal(run("planes[1].aggro"), null);
 });
+
+test("tanks with a fractional fire timer still fire at a nearby player", () => {
+  const { run } = game();
+  run("startGame(); planes = [player]; tanks = [makeTank(player.x + 500)]; tanks[0].fire = 40.37; let made = 0; for (let i = 0; i < 200; i++) { const n = shells.length; update(); if (shells.length > n) made++; }");
+  assert.equal(run("made > 0"), true);
+});
