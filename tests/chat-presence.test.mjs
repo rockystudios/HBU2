@@ -108,7 +108,7 @@ test("presence action returns the database count and surfaces RPC failures", asy
     if (ok) {
       assert.equal((await context.run()).active_count, 4);
     } else {
-      await assert.rejects(context.run(), error => error.status === 503 && /device-security.sql/.test(error.message));
+      await assert.rejects(context.run(), error => error.status === 503 && /all.sql/.test(error.message));
     }
     assert.equal(request.url, "https://example.test/rest/v1/rpc/hbu_presence_ping");
     assert.equal(request.body.p_username, "Rocky");

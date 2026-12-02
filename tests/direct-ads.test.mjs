@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { sqlSection } from "./sql-section.mjs";
 
 const root = new URL("../", import.meta.url);
 const [home, form, migration, edge] = await Promise.all([
   readFile(new URL("index.html", root), "utf8"),
   readFile(new URL("advertise.html", root), "utf8"),
-  readFile(new URL("supabase/advertising.sql", root), "utf8"),
+  sqlSection("advertising.sql"),
   readFile(new URL("supabase/functions/send-message/index.ts", root), "utf8"),
 ]);
 

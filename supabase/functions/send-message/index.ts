@@ -387,7 +387,7 @@ const ROLE_NAME = /^[a-z0-9_-]{2,20}$/;
 const ROLE_POLICY_VERSION = "2026-11-11-v1";
 let rolesCache: { at: number; defs: Map<string, RoleDef> } = { at: 0, defs: new Map() };
 
-// Before supabase/role-editor.sql is run, the roles come from each command's default list.
+// Before supabase/all.sql is run, the roles come from each command's default list.
 function defaultRoles(): RoleDef[] {
   const names = (role: string) => Object.entries(COMMANDS).filter(([, cmd]) => cmd.roles.includes(role)).map(([name]) => name);
   return [
@@ -882,7 +882,7 @@ const COMMANDS: Record<string, Cmd> = {
       if (!isAdmin(staff)) throw new UserError("Only the owner can use /rd.", 403);
       const rows = await db("messages?select=user,message,created_at,deleted_at,deleted_by&receiver=eq.everyone&deleted_at=not.is.null&order=deleted_at.desc&limit=20")
         .catch((error: Error) => {
-          if (/deleted_at|42703/i.test(String(error?.message))) throw new UserError("Deleted messages aren't set up yet. Run supabase/soft-delete.sql in the Supabase SQL editor.", 500);
+          if (/deleted_at|42703/i.test(String(error?.message))) throw new UserError("Deleted messages aren't set up yet. Run supabase/all.sql in the Supabase SQL editor.", 500);
           throw error;
         }) ?? [];
       if (!rows.length) return showLines(["🗑 No deleted messages yet."]);
@@ -1162,7 +1162,7 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
     const users = await db("hbu_presence?select=username,last_seen&last_seen=gte." + cutoff + "&order=last_seen.desc&limit=1000").catch((error) => {
       const message = String((error as Error).message ?? error);
       if (/hbu_presence|PGRST205|42P01/i.test(message)) {
-        throw new UserError("Presence tracking is not installed. Run supabase/device-security.sql in the Supabase SQL editor.", 500);
+        throw new UserError("Presence tracking is not installed. Run supabase/all.sql in the Supabase SQL editor.", 500);
       }
       throw error;
     });
@@ -1205,7 +1205,7 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
     } catch (error) {
       if (error instanceof UserError) throw error;
       if (/hbu_message_archives|hbu_archive_auto_delete|PGRST205|PGRST202|42P01/i.test(String((error as Error).message))) {
-        throw new UserError("Message archives are not set up. Run supabase/message-archives.sql in the SQL editor.", 503);
+        throw new UserError("Message archives are not set up. Run supabase/all.sql in the SQL editor.", 503);
       }
       throw error;
     }
@@ -1213,7 +1213,7 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
   if (action === "admin_owner_accounts") {
     const rows = await db("accounts?select=username,role,last_ip,last_seen&order=username.asc&limit=1000").catch((error) => {
       if (/last_ip|last_seen|42703/i.test(String(error?.message))) {
-        throw new UserError("IP tracking isn't set up yet. Run supabase/streaks-ips.sql in the Supabase SQL editor, then try again.", 500);
+        throw new UserError("IP tracking isn't set up yet. Run supabase/all.sql in the Supabase SQL editor, then try again.", 500);
       }
       throw error;
     });
@@ -1245,7 +1245,7 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
       return json({ ok: true, username: target.username, credits: state });
     } catch (error) {
       if (/hbu_ai_give|schema cache|42883|PGRST202/i.test(String((error as Error).message))) {
-        throw new UserError("AI credits aren't set up yet. Run supabase/app-creator.sql in the Supabase SQL editor, then try again.", 500);
+        throw new UserError("AI credits aren't set up yet. Run supabase/all.sql in the Supabase SQL editor, then try again.", 500);
       }
       throw error;
     }
@@ -1292,7 +1292,7 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
         required = !(await hasAcceptedRolePolicy(staff, role));
       } catch (error) {
         console.error("Could not check role policy acceptance", error);
-        throw new UserError("HBU could not verify your policy acceptance. Run supabase/role-policy-acceptance.sql and deploy the updated send-message function.", 503);
+        throw new UserError("HBU could not verify your policy acceptance. Run supabase/all.sql and deploy the updated send-message function.", 503);
       }
     }
     return json({ role, label: await roleLabel(role), required, policy_version: ROLE_POLICY_VERSION });
@@ -1310,7 +1310,7 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
       });
     } catch (error) {
       console.error("Could not save role policy acceptance", error);
-      throw new UserError("Could not save your policy acceptance. Make sure supabase/role-policy-acceptance.sql has been run.", 503);
+      throw new UserError("Could not save your policy acceptance. Make sure supabase/all.sql has been run.", 503);
     }
     return json({ ok: true, required: false, role, policy_version: ROLE_POLICY_VERSION });
   }
@@ -1390,7 +1390,7 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
       console.error("owner action failed", error);
       const text = String((error as Error).message ?? error);
       if (/custom_roles|schema cache|42P01|PGRST205/i.test(text)) {
-        throw new UserError("The roles table doesn't exist yet. Run supabase/role-editor.sql in the Supabase SQL editor, then try again.", 500);
+        throw new UserError("The roles table doesn't exist yet. Run supabase/all.sql in the Supabase SQL editor, then try again.", 500);
       }
       throw new UserError(`Could not save: ${text.slice(0, 200)}`, 500);
     }
@@ -1467,7 +1467,7 @@ async function appAi(name: string, body: Record<string, unknown>) {
   } catch (error) {
     const text = String((error as Error).message);
     if (/out of AI credits/i.test(text)) throw new UserError("You are out of AI credits. Free credits come back next month.", 402);
-    if (/hbu_ai_take|schema cache|42883|PGRST202/i.test(text)) throw new UserError("AI isn't set up yet. Run supabase/app-creator.sql in the Supabase SQL editor.", 500);
+    if (/hbu_ai_take|schema cache|42883|PGRST202/i.test(text)) throw new UserError("AI isn't set up yet. Run supabase/all.sql in the Supabase SQL editor.", 500);
     throw error;
   }
   try {
@@ -1531,7 +1531,7 @@ async function signupChallenge() {
     });
   } catch (error) {
     if (/hbu_altcha_used_challenges|PGRST205|42P01/i.test(String((error as Error).message))) {
-      throw new UserError("Signup protection is not set up. Run supabase/altcha.sql in the SQL editor.", 503);
+      throw new UserError("Signup protection is not set up. Run supabase/all.sql in the SQL editor.", 503);
     }
     throw error;
   }
@@ -1584,7 +1584,7 @@ async function verifyAltchaChallenge(body: Record<string, unknown>) {
       throw new UserError("This human check was already used. Please try again.", 400);
     }
     console.error("Could not record ALTCHA signup challenge.", error);
-    throw new UserError("Signup protection is not set up yet. Run supabase/altcha.sql in the Supabase SQL editor.", 503);
+    throw new UserError("Signup protection is not set up yet. Run supabase/all.sql in the Supabase SQL editor.", 503);
   }
 }
 
@@ -1600,7 +1600,7 @@ async function enforceDevice(username: string, password: string, deviceId: unkno
   if (!response.ok) {
     const result = await response.json().catch(() => null);
     if (/hbu_device_attach|schema cache|does not exist/i.test(result?.message ?? "")) {
-      throw new UserError("Device security is not installed yet. Run supabase/device-security.sql, then retry.", 503);
+      throw new UserError("Device security is not installed yet. Run supabase/all.sql, then retry.", 503);
     }
     throw new UserError(result?.message ?? "This device could not be verified.", 403);
   }
@@ -1618,7 +1618,7 @@ async function checkDeviceBeforeSignup(deviceId: unknown, username: string) {
   if (!response.ok) {
     const result = await response.json().catch(() => null);
     if (/hbu_device_signup_check|schema cache|does not exist/i.test(result?.message ?? "")) {
-      throw new UserError("Device security is not installed yet. Run supabase/device-security.sql, then retry.", 503);
+      throw new UserError("Device security is not installed yet. Run supabase/all.sql, then retry.", 503);
     }
     throw new UserError(result?.message ?? "This device cannot create another account.", 403);
   }
@@ -1743,7 +1743,7 @@ async function handleRequest(req: Request): Promise<Response> {
       const count = await response.json().catch(() => null);
       if (!response.ok) {
         console.error("Presence ping failed:", response.status, count);
-        throw new UserError("Could not check active users. Ensure supabase/device-security.sql is installed.", 503);
+        throw new UserError("Could not check active users. Ensure supabase/all.sql is installed.", 503);
       }
       if (!Number.isSafeInteger(count) || count < 1) throw new Error("Presence RPC returned an invalid count.");
       return json({ active_count: count });

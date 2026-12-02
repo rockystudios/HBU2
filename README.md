@@ -3,9 +3,9 @@
 # HBU2
 ## Combined Supabase SQL
 
-`supabase/all.sql` combines the scripts in `supabase/` into one transaction for an existing HBU2 database. The individual scripts remain available for targeted updates. Before using the combined file, take a recent backup and test it on a staging copy: it replaces functions and changes data, triggers, policies, and privileges. It requires the existing `public.accounts` and `public.messages` tables, Supabase roles, and an already enabled gateway lockdown with a configured token hash. It preserves the existing hash rather than replacing it with the value in `gateway-lockdown.sql`; verify that the hash and deployed gateway secret match. If those prerequisites are missing, the transaction aborts.
+`supabase/all.sql` is the single SQL file for HBU2; the individual scripts were removed. It is one idempotent transaction for an existing database. Take a recent backup first: it replaces functions and changes data, triggers, policies, and privileges. It requires the existing `public.accounts` and `public.messages` tables, Supabase roles, and an already enabled gateway lockdown with a configured token hash, which it preserves.
 
-Copy `supabase/all.sql` into the Supabase SQL Editor and run it only after review. The SQL does not deploy Edge Functions or configure their secrets; deploy the current functions separately. Regenerate the bundle with `node supabase/build-combined.mjs` after changing an individual SQL file, and run it with `--check` to verify it is up to date. New scripts require reviewing and adding their dependency order in the generator.
+Copy `supabase/all.sql` into the Supabase SQL Editor and run it after review. It does not deploy Edge Functions or configure their secrets. All future database changes are appended to this same file as a new `-- ========== name ==========` section before the final `commit;`, and you re-run the whole file.
 
 ## Proxy browser
 
@@ -66,8 +66,8 @@ The app uses the same HBU2 sign-in as the rest of the site; there is no separate
 
 ### Enable multiplayer and cloud saves on an existing HBU2 deployment
 
-1. Confirm `supabase/accounts-and-dms.sql` has already been run. The app authenticates through the existing `public.hbu_login(text,text)` function.
-2. Run `supabase/hbu-survival.sql` once in the Supabase SQL Editor.
+1. Confirm `supabase/all.sql` has already been run. The app authenticates through the existing `public.hbu_login(text,text)` function.
+2. Run `supabase/all.sql` once in the Supabase SQL Editor.
 3. Ensure the Supabase-hosted `hbu-gateway` Edge Function is deployed and configured with the gateway token.
 4. Open HBU2, choose the **Survival** category on the home screen, open **HBU Survival**, and press **Play**. The connection pill should show **Multiplayer** when the database and gateway are ready.
 
@@ -81,13 +81,13 @@ HBU uses a first-party advertiser-request system and does not load external ad-n
 
 Submissions are private and remain pending until Rocky reviews them in the Owner app. Approving a request publishes it in the home-screen banner immediately and starts its requested duration; approving a new request replaces the previous live ad. Expired ads stop displaying automatically. HBU does not collect payments through the website; the confirmation tells advertisers Rocky will contact them about payment shortly.
 
-Run `supabase/advertising.sql` once in the Supabase SQL editor before deploying the updated site and `send-message` Edge Function. The public submission RPC accepts image data URLs for PNG, JPEG, WEBP, or GIF files up to 650 KB and HTTPS destination links. The request table itself is not readable by browser users; only the Owner app's authenticated owner actions can review submissions. The approved-ad RPC exposes only the current approved ad.
+Run `supabase/all.sql` once in the Supabase SQL editor before deploying the updated site and `send-message` Edge Function. The public submission RPC accepts image data URLs for PNG, JPEG, WEBP, or GIF files up to 650 KB and HTTPS destination links. The request table itself is not readable by browser users; only the Owner app's authenticated owner actions can review submissions. The approved-ad RPC exposes only the current approved ad.
 
-Student ID is completely optional when creating an account. Run `supabase/optional-student-id.sql` once in the Supabase SQL editor to update the signup function in an existing project.
+Student ID is completely optional when creating an account. Run `supabase/all.sql` once in the Supabase SQL editor to update the signup function in an existing project.
 
 ## Dev role
 
-The Dev role has a `</>` chat badge and no staff access or extra commands by default. For an existing role-editor setup, run `supabase/dev-role.sql` in the Supabase SQL editor; new setups get it from `supabase/role-editor.sql`. An existing Dev role is not overwritten. The owner can assign the role from the moderation panel and edit its permissions in the Owner app.
+The Dev role has a `</>` chat badge and no staff access or extra commands by default. For an existing role-editor setup, run `supabase/all.sql` in the Supabase SQL editor; new setups get it from `supabase/all.sql`. An existing Dev role is not overwritten. The owner can assign the role from the moderation panel and edit its permissions in the Owner app.
 
 ## Chat tips
 
@@ -117,33 +117,33 @@ Paint includes separate brush and eraser size controls, a fill tool for connecte
 
 ## Profiles and coin transfers
 
-After `supabase/accounts-and-dms.sql`, `supabase/coins.sql`, and `supabase/social.sql` are installed, run `supabase/profiles-and-transfers.sql` in the Supabase SQL editor. No Edge Function update is needed. Open the Profiles app and enter a username to see their profile picture, follower count, and equipped nameplate background. HBU Social also shows profiles and up to 100 follower names. Profiles require login. Rewards is always available on the home screen; logged-in users can send positive whole-number coin amounts to another account. Transfers are atomic and cannot be undone. If a request cannot be confirmed, check your balance before trying again.
+After `supabase/all.sql`, `supabase/all.sql`, and `supabase/all.sql` are installed, run `supabase/all.sql` in the Supabase SQL editor. No Edge Function update is needed. Open the Profiles app and enter a username to see their profile picture, follower count, and equipped nameplate background. HBU Social also shows profiles and up to 100 follower names. Profiles require login. Rewards is always available on the home screen; logged-in users can send positive whole-number coin amounts to another account. Transfers are atomic and cannot be undone. If a request cannot be confirmed, check your balance before trying again.
 
-The current `supabase/social.sql` also formats existing and future social post bodies: first and last words and words longer than three characters start uppercase; other words start lowercase. URLs are left unchanged. This permanently rewrites existing post text, so back up the database before applying it. Comments, chat messages and app source code are not formatted.
+The current `supabase/all.sql` also formats existing and future social post bodies: first and last words and words longer than three characters start uppercase; other words start lowercase. URLs are left unchanged. This permanently rewrites existing post text, so back up the database before applying it. Comments, chat messages and app source code are not formatted.
 
-Run `supabase/social.sql` before the updated `supabase/app-creator.sql`. Creators choose Game or Other app when publishing; only game names use the same capitalization rule. Older apps have no stored type and cannot be reliably classified automatically. In App Creator, select an existing game, choose Game and click Save type to format its name without republishing its code. Other apps remain unchanged.
+Run `supabase/all.sql` before the updated `supabase/all.sql`. Creators choose Game or Other app when publishing; only game names use the same capitalization rule. Older apps have no stored type and cannot be reliably classified automatically. In App Creator, select an existing game, choose Game and click Save type to format its name without republishing its code. Other apps remain unchanged.
 
 ## Casino and streak rewards
 
-Run `supabase/gambling-streak-boost.sql` after `supabase/coins.sql`, `supabase/streaks-ips.sql`, and `supabase/gambling.sql`. Coin Flip and Dice now have a 52% win chance, and Slots has a 52% chance of a matching payout. Daily spins award a larger streak bonus; every third streak day adds a milestone bonus, and every seventh streak day grants a random unowned name plate (or extra coins if all plates are already owned).
+Run `supabase/all.sql` after `supabase/all.sql`, `supabase/all.sql`, and `supabase/all.sql`. Coin Flip and Dice now have a 52% win chance, and Slots has a 52% chance of a matching payout. Daily spins award a larger streak bonus; every third streak day adds a milestone bonus, and every seventh streak day grants a random unowned name plate (or extra coins if all plates are already owned).
 
 ## What's New announcement
 
-Run `supabase/whats-new.sql` once in the Supabase SQL editor. The HBU What's New popup appears for signed-in users who have not dismissed that announcement on their account. It waits three seconds before allowing dismissal, and the dismissal is saved in Supabase so it does not reappear on another device.
+Run `supabase/all.sql` once in the Supabase SQL editor. The HBU What's New popup appears for signed-in users who have not dismissed that announcement on their account. It waits three seconds before allowing dismissal, and the dismissal is saved in Supabase so it does not reappear on another device.
 
 ## Owner presence tracker
 
-The Owner app can monitor selected usernames and refresh their online status every 30 seconds. Online means HBU received a presence ping within the last two minutes. The selected username list is saved in the owner's current browser. This uses the existing `hbu_presence` table from `supabase/device-security.sql` and requires the updated `send-message` Edge Function.
+The Owner app can monitor selected usernames and refresh their online status every 30 seconds. Online means HBU received a presence ping within the last two minutes. The selected username list is saved in the owner's current browser. This uses the existing `hbu_presence` table from `supabase/all.sql` and requires the updated `send-message` Edge Function.
 
-The chat's active count uses the same presence data and counts signed-in accounts that pinged in the last two minutes, not guests or individual tabs. Install `supabase/device-security.sql`, run `supabase/presence-service-role.sql` on existing installations, and deploy the updated `send-message` Edge Function. If the count says unavailable, check the Edge Function logs, database connectivity, and presence migration rather than interpreting it as zero users.
+The chat's active count uses the same presence data and counts signed-in accounts that pinged in the last two minutes, not guests or individual tabs. Install `supabase/all.sql`, run `supabase/all.sql` on existing installations, and deploy the updated `send-message` Edge Function. If the count says unavailable, check the Edge Function logs, database connectivity, and presence migration rather than interpreting it as zero users.
 
 ## Nameplates
 
-New setups receive all nameplates from `supabase/coins.sql`. For an existing setup, run `supabase/new-nameplates.sql` once in the Supabase SQL editor to add ten more plates; it preserves existing plates and ownership. No Edge Function update is needed.
+New setups receive all nameplates from `supabase/all.sql`. For an existing setup, run `supabase/all.sql` once in the Supabase SQL editor to add ten more plates; it preserves existing plates and ownership. No Edge Function update is needed.
 
 ## Message archives
 
-Run `supabase/message-archives.sql` in the Supabase SQL editor after deploying the updated `send-message` function. New global chat messages keep the newest 100 in chat; older messages are moved atomically into owner-only JSON archives. Private messages are not archived. The Owner app can display, copy, and permanently delete each archive. If an archive changes after it is viewed, refresh and copy it again before deleting it.
+Run `supabase/all.sql` in the Supabase SQL editor after deploying the updated `send-message` function. New global chat messages keep the newest 100 in chat; older messages are moved atomically into owner-only JSON archives. Private messages are not archived. The Owner app can display, copy, and permanently delete each archive. If an archive changes after it is viewed, refresh and copy it again before deleting it.
 
 The Owner app's auto-delete switch is off by default. Enabling it immediately and permanently removes all archives except the archive most recently written to (or the newest archive if that information is unavailable); it continues doing so as new messages are archived. It never deletes current chat or private messages. Download any archives you need before enabling it. Disabling it stops future automatic deletions but cannot restore deleted archives.
 

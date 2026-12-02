@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { sqlSection } from "./sql-section.mjs";
 
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const setup = await readFile(new URL("../supabase/role-editor.sql", import.meta.url), "utf8");
-const migration = await readFile(new URL("../supabase/dev-role.sql", import.meta.url), "utf8");
+const setup = sqlSection("role-editor.sql");
+const migration = sqlSection("dev-role.sql");
 
 test("new and existing setups add the Dev role without staff privileges or extra commands", () => {
   for (const sql of [setup, migration]) {
