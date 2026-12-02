@@ -120,7 +120,7 @@ function makePlane(id, name, color, team) {
     id, name, color, team, x: random(0, W), y: random(0, H), angle: random(-Math.PI, Math.PI),
     speed: id === "player" ? 4 : random(3.8, 5.3), hp: 100, maxHp: 100, fuel: 100,
     ammo: 30, maxAmmo: 30, reload: 0, fire: 0, arrow: 0, bomb: 0,
-    kills: 0, deaths: 0, respawn: 0, effects: {}, prop: random(0, 10)
+    kills: 0, deaths: 0, respawn: 0, aggro: null, effects: {}, prop: random(0, 10)
   };
 }
 function spawnPickup(type) {
@@ -316,16 +316,16 @@ function updatePlane(p) {
     if (keys[" "] || mouse.down) fireGun(p);
   } else {
     let target = null, nearest = Infinity;
-    if (mode === "teams") {
+    const attacker = p.aggro && planes.find(other => other.id === p.aggro);
+    if (attacker && attacker.hp > 0 && enemyOf(p, attacker) && distance(p, attacker) < AGGRO_RANGE) {
+      target = attacker; nearest = distance(p, attacker);
+    } else {
+      p.aggro = null;
       for (const other of planes) {
         if (other.hp <= 0 || !enemyOf(p, other)) continue;
         const d = distance(p, other);
         if (d < nearest) { nearest = d; target = other; }
       }
-    } else {
-      const attacker = p.aggro && planes.find(other => other.id === p.aggro);
-      if (attacker && attacker.hp > 0 && distance(p, attacker) < AGGRO_RANGE) { target = attacker; nearest = distance(p, attacker); }
-      else p.aggro = null;
     }
     if (target) {
       const dx = delta(target.x, p.x, W), dy = delta(target.y, p.y, H);

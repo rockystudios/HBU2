@@ -110,17 +110,42 @@ test("a tank shell aimed at a grounded player hits it", () => {
   assert.equal(run("player.hp < 100"), true);
 });
 
-test("planes only attack after being hit, and stop when far, dead, or hit by another plane", () => {
+test("planes attack nearby planes normally and prioritize whoever last hit them", () => {
   const { run } = game();
-  run("startGame(); const npc = planes[1], other = planes[2]; npc.x = player.x + 300; npc.y = player.y; other.x = 100; other.y = 100; npc.hp = 100; npc.effects = {}");
-  run("for (let i = 0; i < 30; i++) updatePlane(planes[1])");
+  run("startGame(); planes = planes.slice(0, 3); pickups = []; const npc = planes[1], other = planes[2]; npc.x = 1000; npc.y = 1000; npc.angle = 0; npc.speed = 0; npc.effects = {}; other.x = 1200; other.y = 1000; player.x = 1000; player.y = 1400");
+  run("updatePlane(planes[1])");
+  assert.equal(run("bullets.length"), 1);
+  assert.equal(run("bullets[0].owner"), run("planes[1].id"));
   assert.equal(run("planes[1].aggro"), null);
   run("damage(planes[1], 5, 'player')");
   assert.equal(run("planes[1].aggro"), "player");
+  run("planes[1].angle = 0; updatePlane(planes[1])");
+  assert.ok(run("planes[1].angle") > 0);
   run("damage(planes[1], 5, planes[2].id)");
   assert.equal(run("planes[1].aggro"), run("planes[2].id"));
-  run("planes[1].aggro = 'player'; planes[1].x = (player.x + AGGRO_RANGE + 200) % W; updatePlane(planes[1])");
+  run("planes[1].x = 1000; planes[1].y = 1000; planes[1].angle = 0; planes[1].fire = 0; bullets = []; updatePlane(planes[1])");
+  assert.equal(run("bullets.length"), 1);
+});
+
+test("planes return to normal combat when an attacker dies or gets too far away", () => {
+  const { run } = game();
+  run("startGame(); planes = planes.slice(0, 3); pickups = []; planes[1].x = 1000; planes[1].y = 1000; planes[1].effects = {}; planes[2].x = 1200; planes[2].y = 1000; player.x = 1000; player.y = 1400; damage(planes[1], 5, 'player'); player.hp = 0; planes[1].angle = 0; planes[1].fire = 0; updatePlane(planes[1])");
   assert.equal(run("planes[1].aggro"), null);
+  assert.equal(run("bullets.length"), 1);
+  run("player.hp = 100; player.x = 1000 + AGGRO_RANGE + 200; player.y = 1000; damage(planes[1], 5, 'player'); planes[1].x = 1000; planes[1].y = 1000; planes[1].angle = 0; planes[1].fire = 0; bullets = []; updatePlane(planes[1])");
+  assert.equal(run("planes[1].aggro"), null);
+  assert.equal(run("bullets.length"), 1);
+});
+
+test("team planes retaliate against enemies but never target teammates", () => {
+  const { run } = game();
+  run("startGame(); mode = 'teams'; planes = planes.slice(0, 4); pickups = []; planes[1].team = 'red'; planes[2].team = 'blue'; planes[3].team = 'red'; player.team = 'blue'; planes[1].x = 1000; planes[1].y = 1000; planes[1].angle = 0; planes[1].effects = {}; planes[2].x = 1200; planes[2].y = 1000; planes[3].x = 1010; planes[3].y = 1000; player.x = 1000; player.y = 1400; updatePlane(planes[1])");
+  assert.equal(run("bullets.length"), 1);
+  run("damage(planes[1], 5, 'player'); planes[1].angle = 0; updatePlane(planes[1])");
+  assert.ok(run("planes[1].angle") > 0);
+  run("planes[1].aggro = planes[3].id; planes[1].x = 1000; planes[1].y = 1000; planes[1].angle = 0; planes[1].fire = 0; bullets = []; updatePlane(planes[1])");
+  assert.equal(run("planes[1].aggro"), null);
+  assert.equal(run("bullets.length"), 1);
 });
 
 test("tanks with a fractional fire timer still fire at a nearby player", () => {
