@@ -61,7 +61,10 @@ Deno.serve(async (req) => {
   try {
     const input = await req.json();
     const action = String(input.action || "");
-    await db("?expires_at=lt." + encodeURIComponent(new Date().toISOString()), { method: "DELETE" }).catch(() => null);
+    // Expired rooms only need occasional cleanup; syncing runs many times a second.
+    if (action !== "sync" || Math.random() < 0.01) {
+      await db("?expires_at=lt." + encodeURIComponent(new Date().toISOString()), { method: "DELETE" }).catch(() => null);
+    }
     if (action === "create") {
       if (!validLevel(input.level)) return response({ error: "Invalid level data." }, 400);
       const token = randomToken();
@@ -115,8 +118,8 @@ Deno.serve(async (req) => {
       const seenField = seat === "host" ? "host_seen_at" : "guest_seen_at";
       const patch: any = { [seenField]: new Date().toISOString(), updated_at: new Date().toISOString() };
       if (input.state) patch[ownField] = safeState(input.state);
-      await db("?room_code=eq." + code, { method: "PATCH", body: JSON.stringify(patch) });
-      const fresh = (await db("?room_code=eq." + code + "&limit=1"))?.[0];
+      const fresh = (await db("?room_code=eq." + code, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) }))?.[0];
+      if (!fresh) return response({ ended: true, reason: "The room expired." });
       const otherSeen = fresh?.[seat === "host" ? "guest_seen_at" : "host_seen_at"];
       const otherState = fresh?.[otherField] || {};
       const otherOnline = seat === "host" ? !!fresh?.guest_token_hash : true;
