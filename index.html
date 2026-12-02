@@ -587,7 +587,9 @@
     @keyframes confetti-fall { to { transform: translate(var(--dx), 260px) rotate(var(--rot)); opacity: 0; } }
     .float-win { position: absolute; font-size: 30px; font-weight: 900; color: #4ade80; text-shadow: 0 0 16px rgba(74,222,128,.9); animation: float-up 1.3s ease-out forwards; pointer-events: none; }
     @keyframes float-up { from { transform: translateY(30px) scale(.6); opacity: 0; } 25% { opacity: 1; } to { transform: translateY(-50px) scale(1.2); opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .reel.spin, .coin3d.spin, .die.spin, .casino-stage.jackpot { animation: none; } .confetti, .float-win { display: none; } }
+    @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .reel.spin, :root:not([data-motion="full"]) .coin3d.spin, :root:not([data-motion="full"]) .die.spin, :root:not([data-motion="full"]) .casino-stage.jackpot { animation: none; } :root:not([data-motion="full"]) .confetti, :root:not([data-motion="full"]) .float-win { display: none; } }
+    :root[data-motion="reduced"] .reel.spin, :root[data-motion="reduced"] .coin3d.spin, :root[data-motion="reduced"] .die.spin, :root[data-motion="reduced"] .casino-stage.jackpot { animation: none; }
+    :root[data-motion="reduced"] .confetti, :root[data-motion="reduced"] .float-win { display: none; }
     .notes-pane { display: flex; flex-direction: column; gap: 8px; }
     .notes-pane textarea { flex: 1; width: 100%; resize: none; }
     .calc-pane { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 0 auto; }
@@ -626,7 +628,8 @@
     .message-entry.owner-matrix > * { position: relative; }
     .message-entry.owner-matrix .message-entry-header > span:first-child { color: #86efac; text-shadow: 0 0 8px rgba(74,222,128,.7); }
     @keyframes matrix-scroll { from { background-position: 0 0; } to { background-position: 0 96px; } }
-    @media (prefers-reduced-motion: reduce) { .message-entry.owner-matrix::before { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .message-entry.owner-matrix::before { animation: none; } }
+    :root[data-motion="reduced"] .message-entry.owner-matrix::before { animation: none; }
     .message-entry-header { display: flex; justify-content: space-between; gap: 14px; color: #d7b4ff; font-size: 11px; font-weight: 750; }
     .message-entry time { color: var(--muted); font-weight: 500; }
     .message-entry p { margin: 3px 0 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -707,8 +710,9 @@
       .chat.chat-full .chat-sidebar { max-height: 120px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      :root:not([data-motion="full"]) *, :root:not([data-motion="full"]) *::before, :root:not([data-motion="full"]) *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
+    :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 
     /* ---- Home screen + app windows ---- */
     html, body { height: 100%; overflow: hidden; }
@@ -836,7 +840,9 @@
       .app-grid .app-glyph { width: 66px; height: 66px; font-size: 32px; border-radius: 19px; }
       .clock { display: none; }
     }
-    @media (prefers-reduced-motion: reduce) { .splash { animation: splash-rainbow 6s linear infinite; } .app-window { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .splash { animation: splash-rainbow 6s linear infinite; } :root:not([data-motion="full"]) .app-window { animation: none; } }
+    :root[data-motion="reduced"] .splash { animation: splash-rainbow 6s linear infinite; }
+    :root[data-motion="reduced"] .app-window { animation: none; }
 
     .active-users-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:12px; white-space:nowrap; } .chat-bar > .active-users-pill { flex: 0 0 auto; margin-right: auto; }
     .active-users-pill::before { content:""; width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 8px #4ade80; }
@@ -1549,7 +1555,12 @@
         </span>
       </div>
       <div class="win-body">
-        <div class="app-pane"><h2>Pick a theme</h2><p class="app-note">Changes the accent colors and background. Saved on this device.</p><div class="theme-grid" id="theme-grid"></div></div>
+        <div class="app-pane"><h2>Pick a theme</h2><p class="app-note">Changes the accent colors and background. Saved on this device.</p><div class="theme-grid" id="theme-grid"></div>
+          <h3>Animations</h3>
+          <label for="motion-setting">Motion preference</label>
+          <select id="motion-setting"><option value="system">Use device setting</option><option value="full">Full animations</option><option value="reduced">Reduced motion</option></select>
+          <p class="app-note">Full animations override your device's reduced-motion setting on this browser.</p>
+        </div>
       </div>
       <span class="win-resize" aria-hidden="true"></span>
     </section>
@@ -2650,6 +2661,19 @@
         console.warn(`Could not save ${key} to local storage.`, error);
         return false;
       }
+    }
+
+    const motionSetting = document.querySelector("#motion-setting");
+    const savedMotion = readLocal("hbu-motion", "system");
+    motionSetting.value = ["system", "full", "reduced"].includes(savedMotion) ? savedMotion : "system";
+    document.documentElement.dataset.motion = motionSetting.value;
+    motionSetting.addEventListener("change", () => {
+      document.documentElement.dataset.motion = motionSetting.value;
+      writeLocal("hbu-motion", motionSetting.value);
+    });
+    function shouldReduceMotion() {
+      const motion = document.documentElement.dataset.motion;
+      return motion === "reduced" || (motion !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
 
     let favorites = readLocal(favoriteStorageKey, []);
@@ -8610,8 +8634,7 @@
       slots: { rules: "Two matching = 1.5×, three = 8×, three 7s = 20×!", picks: [["", "🎰 SPIN"]] }
     };
     const SLOT_SYMBOLS = ["🍒", "🍋", "🔔", "⭐", "💎", "7️⃣"];
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const casinoSleep = ms => new Promise(resolve => window.setTimeout(resolve, reduceMotion ? 0 : ms));
+    const casinoSleep = ms => new Promise(resolve => window.setTimeout(resolve, shouldReduceMotion() ? 0 : ms));
     let casinoGame = "flip";
     let casinoBusy = false;
     let casinoNet = 0;
@@ -8674,7 +8697,7 @@
       if (!casinoBusy) stageFor(casinoGame);
     }
     function casinoConfetti(count) {
-      if (reduceMotion) return;
+      if (shouldReduceMotion()) return;
       const colors = ["#facc15", "#a855f7", "#4ade80", "#38bdf8", "#f472b6"];
       for (let i = 0; i < count; i++) {
         const bit = document.createElement("span");

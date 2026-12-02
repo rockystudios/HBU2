@@ -67,13 +67,17 @@ function getRouteLimit(path: string, method: string, body: Uint8Array | null) {
   if (/^\/rest\/v1\/rpc\/hbu_(?:wallet|plates)$/.test(path)) return { name: "wallet_read", ip: 120, device: 60, window: 60 };
   // Profile reads share school networks but must not consume the write RPC budget.
   if (method === "POST" && /^\/rest\/v1\/rpc\/hbu_(?:social_profile|profile_followers)$/.test(path)) {
-    return { name: "profile_read", ip: 240, device: 20, window: 60 };
+    return { name: "profile_read", ip: 600, device: 20, window: 60 };
   }
+  // Typing indicators poll every two seconds and must not exhaust other RPCs.
+  if (method === "POST" && path === "/rest/v1/rpc/hbu_typing_who") return { name: "typing_read", ip: 1200, device: 40, window: 60 };
+  if (method === "POST" && path === "/rest/v1/rpc/hbu_typing_ping") return { name: "typing_ping", ip: 1200, device: 30, window: 60 };
+  if (method === "POST" && path === "/rest/v1/rpc/hbu_clicker") return { name: "clicker", ip: 600, device: 20, window: 60 };
   if (/^\/rest\/v1\/rpc\/hbu_survival_sync$/.test(path)) return { name: "survival_sync", ip: 1200, device: 40, window: 60 };
   if (/^\/rest\/v1\/rpc\/hbu_(?:spin|gamble|buy_plate|equip_plate|transfer_coins)$/.test(path)) return { name: "economy_action", ip: 60, device: 20, window: 60 };
   if (/^\/rest\/v1\/rpc\/hbu_(?:inbox|dm_partners|get_dms)$/.test(path)) return { name: "dm_read", ip: 120, device: 60, window: 60 };
   if (/^\/rest\/v1\/rpc\/hbu_whats_new_(?:status|dismiss)$/.test(path)) return { name: "whats_new", ip: 120, device: 30, window: 60 };
-  if (path.startsWith("/rest/v1/rpc/")) return { name: "rpc", ip: 30, device: 15, window: 60 };
+  if (path.startsWith("/rest/v1/rpc/")) return { name: "rpc", ip: 120, device: 15, window: 60 };
   if (path.startsWith("/functions/v1/send-message")) return { name: "function", ip: 30, device: 15, window: 60 };
   if (path.startsWith("/rest/v1/")) return { name: "rest", ip: 60, device: 30, window: 60 };
   return { name: "default", ip: 30, device: 15, window: 60 };
@@ -163,7 +167,7 @@ Deno.serve(async (req: Request) => {
   if (!isMessageHistoryRead(target, req.method)) {
     try {
       const ip = await hashedIp(req);
-      const route = getRouteLimit(target, req.method, body);
+      const route = getRouteLimit(pathname, req.method, body);
       const ipAllowed = await checkLimit(ip, route.name, route.ip, route.window);
       if (!ipAllowed) return json({ error: "Network request limit reached. Please wait." }, 429);
 
