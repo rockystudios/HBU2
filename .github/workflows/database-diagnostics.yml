@@ -42,3 +42,6 @@ jobs:
           END AS service_role_can_execute_rate_limiter;
           ROLLBACK;
           SQL
+      - name: Check public app RPCs through the gateway
+        if: always()
+        run: node scripts/diagnose-app-rpcs.mjs
