@@ -1519,11 +1519,12 @@ alter table public.app_purchases enable row level security;
 alter table public.user_apps enable row level security;
 alter table public.app_installs enable row level security;
 
--- Can this person run this app right now? Owners and free apps always; paid apps need a lifetime or unexpired purchase.
+-- Rocky can use games and legacy unclassified apps for free; other paid apps require a purchase.
 create or replace function public.hbu_app_unlocked(p_who text, p_id bigint) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from user_apps a where a.id = p_id and (
     lower(a.owner) = lower(p_who) or a.price = 0
+    or (lower(p_who) = 'rocky' and a.is_game is not false)
     or exists (select 1 from app_purchases u where u.app_id = a.id and u.username = p_who and (u.paid_until is null or u.paid_until > now()))
   ));
 $$;
@@ -1642,9 +1643,9 @@ $$;
 
 -- The App Store: public apps, no login needed. Code is not included.
 create or replace function public.hbu_app_store(p_search text default null)
-returns table (id bigint, name text, icon text, owner text, version integer, installs bigint, updated_at timestamptz, price integer, price_per text)
+returns table (id bigint, name text, icon text, owner text, version integer, installs bigint, updated_at timestamptz, price integer, price_per text, is_game boolean)
 language sql security definer set search_path = public as $$
-  select a.id, a.name, a.icon, a.owner, a.version, (select count(*) from app_installs i where i.app_id = a.id), a.updated_at, a.price, a.price_per
+  select a.id, a.name, a.icon, a.owner, a.version, (select count(*) from app_installs i where i.app_id = a.id), a.updated_at, a.price, a.price_per, a.is_game
     from user_apps a
    where a.is_public and a.live is not null
      and (p_search is null or p_search = '' or lower(a.name) like '%' || lower(p_search) || '%' or lower(a.owner) like '%' || lower(p_search) || '%')
@@ -1690,6 +1691,7 @@ begin
   select * into a from user_apps where id = p_id for update;
   if a.id is null or a.live is null or not (a.is_public or lower(a.owner) = lower(who)) then raise exception 'That app is not available.'; end if;
   if lower(a.owner) = lower(who) or a.price = 0 then raise exception 'You do not need to buy this one.'; end if;
+  if lower(who) = 'rocky' and a.is_game is not false then raise exception 'This game is free for the owner. Install it instead.'; end if;
   if a.price_per = 'day' then
     cost := a.price * days;
     select paid_until into cur from app_purchases where username = who and app_id = a.id;
