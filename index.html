@@ -2101,6 +2101,8 @@
           <button class="button button-primary" id="sid-delete" type="button" hidden>Delete all of these</button>
           <h2>Message archives</h2>
           <p class="app-note">Older global chat messages are archived as JSON when the chat exceeds 100 messages. Private messages are not archived here.</p>
+          <label><input type="checkbox" id="archive-auto-delete" disabled> Automatically delete older archives</label>
+          <p class="app-note">When enabled, other archives are permanently deleted immediately and as new archives are created. Only the currently used archive is kept (or the newest if unknown); active chat and private messages are not affected.</p>
           <p class="app-note" id="archive-status"></p>
           <button class="button" id="archive-refresh" type="button">Refresh archives</button>
           <ul class="owner-list" id="archive-list"></ul>
@@ -5516,7 +5518,41 @@
     const archiveJson = document.querySelector("#archive-json");
     const archiveCopy = document.querySelector("#archive-copy");
     const archiveDelete = document.querySelector("#archive-delete");
+    const archiveAutoDelete = document.querySelector("#archive-auto-delete");
     let selectedArchive = null;
+    async function loadArchiveAutoDelete() {
+      archiveAutoDelete.disabled = true;
+      try {
+        const data = await adminCall("admin_owner_archive_auto_get");
+        if (typeof data.enabled !== "boolean") throw new Error("Could not read the archive setting.");
+        archiveAutoDelete.checked = data.enabled;
+        archiveAutoDelete.disabled = false;
+      } catch (error) {
+        archiveStatus.textContent = error.message;
+      }
+    }
+    archiveAutoDelete.addEventListener("change", async () => {
+      const enabled = archiveAutoDelete.checked;
+      if (enabled && !confirm("Permanently delete all archives except the currently used one (or newest if unknown), now and automatically in future? This cannot be undone.")) {
+        archiveAutoDelete.checked = false;
+        return;
+      }
+      archiveAutoDelete.disabled = true;
+      try {
+        const result = await adminCall("admin_owner_archive_auto_set", { enabled });
+        selectedArchive = null;
+        archiveJson.value = "";
+        archiveCopy.disabled = true;
+        archiveDelete.disabled = true;
+        await loadMessageArchives();
+        archiveStatus.textContent = enabled ? `Auto-delete on. ${result.deleted} older archive(s) permanently deleted.` : "Auto-delete off.";
+      } catch (error) {
+        archiveStatus.textContent = error.message;
+        await loadArchiveAutoDelete();
+      } finally {
+        if (!archiveAutoDelete.disabled || archiveStatus.textContent.startsWith("Auto-delete")) archiveAutoDelete.disabled = false;
+      }
+    });
     async function loadMessageArchives() {
       if (!isOwner()) return;
       try {
@@ -6480,7 +6516,7 @@
       browser: { open: () => { const frame = document.querySelector("#browser-frame"); if (!frame.src) frame.src = BROWSER_URL; } },
       proxy: { open: () => { if (document.querySelector("#proxy-origin").value) connectProxy(); } },
       paint: { open: () => setupPaint() },
-      owner: { open: () => { loadLogs(); loadOwnerResets(); loadOwnerRoles(); loadMessageArchives(); loadOwnerAdRequests(); loadOwnerPresence(); startOwnerPresenceMonitor(); if (document.querySelector("#owner-accounts").open) loadOwnerAccounts(); } },
+      owner: { open: () => { loadLogs(); loadOwnerResets(); loadOwnerRoles(); loadMessageArchives(); loadArchiveAutoDelete(); loadOwnerAdRequests(); loadOwnerPresence(); startOwnerPresenceMonitor(); if (document.querySelector("#owner-accounts").open) loadOwnerAccounts(); } },
       gamehub: { open: () => { const frame = document.querySelector("#gamehub"); if (!frame.src) frame.src = gamehub_URL; } },
     };
 
@@ -8173,6 +8209,17 @@
     });
 
     // ---- HBU Social ----
+    function formatSocialPost(text) {
+      const tokens = [...text.matchAll(/https?:\/\/[^\s]+|[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)];
+      const words = tokens.filter(token => !/^https?:\/\//i.test(token[0]) && /\p{L}/u.test(token[0]));
+      let wordIndex = 0;
+      return text.replace(/https?:\/\/[^\s]+|[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu, token => {
+        if (/^https?:\/\//i.test(token) || !/\p{L}/u.test(token)) return token;
+        const index = wordIndex++;
+        const uppercase = index === 0 || index === words.length - 1 || [...token].length > 3;
+        return token.replace(/\p{L}/u, letter => uppercase ? letter.toUpperCase() : letter.toLowerCase());
+      });
+    }
     async function fetchProfile(name) {
       const [info] = await Promise.all([
         rpc("hbu_social_profile", { ...walletAuth(), p_target: name }),
@@ -8249,7 +8296,7 @@
       if (post.body) {
         const body = document.createElement("p");
         body.className = "soc-body";
-        body.textContent = post.body;
+        body.textContent = formatSocialPost(post.body);
         card.append(body);
       }
       if (post.image && /^data:image\/(png|webp|jpeg);base64,/.test(post.image)) {
@@ -8578,7 +8625,7 @@
       const send = $("#soc-send");
       send.disabled = true;
       try {
-        await rpc("hbu_social_post", { ...walletAuth(), p_body: $("#soc-text").value, p_image: soc.image || null });
+        await rpc("hbu_social_post", { ...walletAuth(), p_body: formatSocialPost($("#soc-text").value), p_image: soc.image || null });
         $("#soc-text").value = "";
         $("#soc-count").textContent = "0 / 500";
         socClearImage();

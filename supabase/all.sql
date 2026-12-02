@@ -1012,6 +1012,58 @@ create table if not exists public.social_posts (
   deleted_at timestamptz
 );
 create index if not exists social_posts_author_idx on public.social_posts (lower(author), id desc);
+
+create or replace function public.hbu_format_social_post(p_text text)
+returns text language plpgsql immutable set search_path = pg_catalog as $$
+declare
+  pattern constant text := '(https?://[^[:space:]]+|[[:alnum:]]+([''’][[:alnum:]]+)*)';
+  tokens text[];
+  token text;
+  first_letter text;
+  letter_at integer;
+  pos integer := 1;
+  at_pos integer;
+  word_count integer;
+  word_index integer := 0;
+  result text := '';
+begin
+  if p_text is null then return null; end if;
+  select count(*) into word_count
+    from regexp_matches(p_text, pattern, 'gi') as m
+   where m[1] !~* '^https?://' and m[1] ~ '[[:alpha:]]';
+  for tokens in select regexp_matches(p_text, pattern, 'gi') loop
+    token := tokens[1];
+    at_pos := pos + strpos(substring(p_text from pos), token) - 1;
+    result := result || substring(p_text from pos for at_pos - pos);
+    pos := at_pos + char_length(token);
+    if token !~* '^https?://' and token ~ '[[:alpha:]]' then
+      word_index := word_index + 1;
+      first_letter := substring(token from '[[:alpha:]]');
+      letter_at := strpos(token, first_letter);
+      token := substring(token from 1 for letter_at - 1)
+        || case when word_index = 1 or word_index = word_count or char_length(token) > 3
+                then upper(first_letter) else lower(first_letter) end
+        || substring(token from letter_at + 1);
+    end if;
+    result := result || token;
+  end loop;
+  return result || substring(p_text from pos);
+end;
+$$;
+
+create or replace function public.hbu_format_social_post_trigger()
+returns trigger language plpgsql set search_path = pg_catalog, public as $$
+begin
+  new.body := public.hbu_format_social_post(new.body);
+  return new;
+end;
+$$;
+drop trigger if exists hbu_format_social_post on public.social_posts;
+create trigger hbu_format_social_post before insert or update of body on public.social_posts
+for each row execute function public.hbu_format_social_post_trigger();
+update public.social_posts set body = public.hbu_format_social_post(body)
+where body is distinct from public.hbu_format_social_post(body);
+
 create table if not exists public.social_likes (
   post_id bigint not null references public.social_posts(id) on delete cascade,
   username text not null,
@@ -2613,6 +2665,43 @@ alter table public.hbu_message_archives enable row level security;
 revoke all on public.hbu_message_archives from public, anon, authenticated;
 grant select, delete on public.hbu_message_archives to service_role;
 
+create table if not exists public.hbu_archive_settings (
+  singleton boolean primary key default true check (singleton),
+  auto_delete boolean not null default false,
+  active_archive_id bigint
+);
+alter table public.hbu_archive_settings add column if not exists active_archive_id bigint;
+insert into public.hbu_archive_settings (singleton) values (true) on conflict do nothing;
+alter table public.hbu_archive_settings enable row level security;
+revoke all on public.hbu_archive_settings from public, anon, authenticated;
+
+create or replace function public.hbu_archive_auto_delete_get()
+returns boolean language sql security definer set search_path = pg_catalog, public as $$
+  select auto_delete from public.hbu_archive_settings where singleton = true
+$$;
+
+create or replace function public.hbu_archive_auto_delete_set(p_enabled boolean)
+returns integer language plpgsql security definer set search_path = pg_catalog, public as $$
+declare deleted integer := 0; active_id bigint;
+begin
+  if p_enabled is null then raise exception 'An enabled setting is required.'; end if;
+  perform pg_advisory_xact_lock(794627104);
+  update public.hbu_archive_settings set auto_delete = p_enabled where singleton = true;
+  if p_enabled then
+    select id into active_id from public.hbu_message_archives
+     order by (id = (select active_archive_id from public.hbu_archive_settings where singleton = true)) desc nulls last, id desc
+     limit 1;
+    update public.hbu_archive_settings set active_archive_id = active_id where singleton = true;
+    delete from public.hbu_message_archives
+     where id <> active_id;
+    get diagnostics deleted = row_count;
+  end if;
+  return deleted;
+end;
+$$;
+revoke all on function public.hbu_archive_auto_delete_get(), public.hbu_archive_auto_delete_set(boolean) from public, anon, authenticated;
+grant execute on function public.hbu_archive_auto_delete_get(), public.hbu_archive_auto_delete_set(boolean) to service_role;
+
 create index if not exists hbu_messages_global_archive_idx
   on public.messages (created_at desc nulls last, id desc)
   where receiver = 'everyone';
@@ -2659,13 +2748,18 @@ begin
      for update;
     if archive_id is null then
       insert into public.hbu_message_archives (message_count, messages)
-      values (archived_count, archived);
+      values (archived_count, archived) returning id into archive_id;
     else
       update public.hbu_message_archives
          set messages = messages || archived,
              message_count = message_count + archived_count
        where id = archive_id;
     end if;
+    update public.hbu_archive_settings set active_archive_id = archive_id where singleton = true;
+  end if;
+  if (select auto_delete from public.hbu_archive_settings where singleton = true) then
+    delete from public.hbu_message_archives
+     where id <> (select active_archive_id from public.hbu_archive_settings where singleton = true);
   end if;
   return new;
 end;

@@ -9,6 +9,58 @@ create table if not exists public.social_posts (
   deleted_at timestamptz
 );
 create index if not exists social_posts_author_idx on public.social_posts (lower(author), id desc);
+
+create or replace function public.hbu_format_social_post(p_text text)
+returns text language plpgsql immutable set search_path = pg_catalog as $$
+declare
+  pattern constant text := '(https?://[^[:space:]]+|[[:alnum:]]+([''’][[:alnum:]]+)*)';
+  tokens text[];
+  token text;
+  first_letter text;
+  letter_at integer;
+  pos integer := 1;
+  at_pos integer;
+  word_count integer;
+  word_index integer := 0;
+  result text := '';
+begin
+  if p_text is null then return null; end if;
+  select count(*) into word_count
+    from regexp_matches(p_text, pattern, 'gi') as m
+   where m[1] !~* '^https?://' and m[1] ~ '[[:alpha:]]';
+  for tokens in select regexp_matches(p_text, pattern, 'gi') loop
+    token := tokens[1];
+    at_pos := pos + strpos(substring(p_text from pos), token) - 1;
+    result := result || substring(p_text from pos for at_pos - pos);
+    pos := at_pos + char_length(token);
+    if token !~* '^https?://' and token ~ '[[:alpha:]]' then
+      word_index := word_index + 1;
+      first_letter := substring(token from '[[:alpha:]]');
+      letter_at := strpos(token, first_letter);
+      token := substring(token from 1 for letter_at - 1)
+        || case when word_index = 1 or word_index = word_count or char_length(token) > 3
+                then upper(first_letter) else lower(first_letter) end
+        || substring(token from letter_at + 1);
+    end if;
+    result := result || token;
+  end loop;
+  return result || substring(p_text from pos);
+end;
+$$;
+
+create or replace function public.hbu_format_social_post_trigger()
+returns trigger language plpgsql set search_path = pg_catalog, public as $$
+begin
+  new.body := public.hbu_format_social_post(new.body);
+  return new;
+end;
+$$;
+drop trigger if exists hbu_format_social_post on public.social_posts;
+create trigger hbu_format_social_post before insert or update of body on public.social_posts
+for each row execute function public.hbu_format_social_post_trigger();
+update public.social_posts set body = public.hbu_format_social_post(body)
+where body is distinct from public.hbu_format_social_post(body);
+
 create table if not exists public.social_likes (
   post_id bigint not null references public.social_posts(id) on delete cascade,
   username text not null,
