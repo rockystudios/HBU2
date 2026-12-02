@@ -2,8 +2,8 @@ name: Daily Supabase restart
 
 on:
   schedule:
-    # GitHub cron is UTC. 06:00 UTC daily; adjust for your timezone.
-    - cron: "0 6 * * *"
+    # GitHub cron is UTC: 06:00 and 14:00 daily.
+    - cron: "0 6,14 * * *"
   workflow_dispatch:
 
 permissions:
