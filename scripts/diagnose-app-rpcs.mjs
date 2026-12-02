@@ -5,26 +5,55 @@ const key = source.match(/const supabaseAnonKey\s*=\s*"([^"]+)"/)?.[1];
 const project = source.match(/const supabaseProjectUrl\s*=\s*"([^"]+)"/)?.[1];
 if (!key || !project) throw new Error("Could not read the public HBU service configuration.");
 
-let failed = false;
-for (const name of ["hbu_requests_get", "hbu_links_get", "hbu_leaderboard"]) {
+const gateway = `${project}/functions/v1/hbu-gateway`;
+const probes = [
+  {
+    name: "Supabase auth health",
+    url: `${project}/auth/v1/health`,
+    expected: status => status === 200
+  },
+  {
+    name: "gateway preflight",
+    url: `${gateway}/rest/v1/rpc/hbu_leaderboard`,
+    method: "OPTIONS",
+    expected: status => status >= 200 && status < 300
+  },
+  ...["hbu_requests_get", "hbu_links_get", "hbu_leaderboard"].map(name => ({
+    name,
+    url: `${gateway}/rest/v1/rpc/${name}`,
+    method: "POST",
+    body: "{}",
+    expected: status => status === 200
+  })),
+  {
+    name: "public chat history",
+    url: `${gateway}/rest/v1/messages?select=id,user,message,text_color,created_at&receiver=eq.everyone&order=created_at.desc&limit=1`,
+    expected: status => status === 200
+  },
+  {
+    name: "account service",
+    url: `${project}/functions/v1/send-message`,
+    method: "POST",
+    body: JSON.stringify({ action: "login", username: `probe-${crypto.randomUUID().slice(0, 8)}`, password: "not-an-account" }),
+    expected: status => status === 400 || status === 401
+  }
+];
+
+const results = await Promise.all(probes.map(async ({ name, url, method = "GET", body, expected }) => {
   try {
-    const response = await fetch(`${project}/functions/v1/hbu-gateway/rest/v1/rpc/${name}`, {
-      method: "POST",
+    const response = await fetch(url, {
+      method,
       headers: { apikey: key, "Content-Type": "application/json" },
-      body: "{}",
+      body,
       signal: AbortSignal.timeout(15000)
     });
-    const body = await response.json().catch(() => null);
-    if (response.ok) {
-      console.log(`${name}: OK (HTTP ${response.status})`);
-    } else {
-      failed = true;
-      const message = typeof body?.message === "string" ? body.message : typeof body?.error === "string" ? body.error : "Unexpected response";
-      console.log(`${name}: HTTP ${response.status} — ${message}`);
-    }
+    const responseBody = await response.json().catch(() => null);
+    if (expected(response.status)) return { ok: true, text: `${name}: OK (HTTP ${response.status})` };
+    const message = typeof responseBody?.message === "string" ? responseBody.message : typeof responseBody?.error === "string" ? responseBody.error : "Unexpected response";
+    return { ok: false, text: `${name}: HTTP ${response.status} — ${message}` };
   } catch (error) {
-    failed = true;
-    console.log(`${name}: network request failed (${error.name})`);
+    return { ok: false, text: `${name}: network request failed (${error.name})` };
   }
-}
-if (failed) process.exitCode = 1;
+}));
+for (const result of results) console.log(result.text);
+if (results.some(result => !result.ok)) process.exitCode = 1;

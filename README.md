@@ -147,7 +147,7 @@ Login and signup use the `send-message` Edge Function. Open `connection-test.htm
 
 Profile and follower reads, typing indicators, and clicker polling have separate, bounded gateway rate limits so routine traffic from people sharing a network does not consume other RPC budgets. Changes to these limits require deploying the updated `hbu-gateway` Edge Function; rate-limit errors still require waiting for the current minute's window to reset.
 
-Animations follow the device's reduced-motion preference by default. To override it on one browser, open **Themes** and choose **Full animations** or **Reduced motion** under Motion preference.
+Animations are on by default. To reduce motion or follow the device's preference on one browser, open **Themes** and choose **Reduced motion** or **Use device setting** under Motion preference.
 
 If SQL-backed apps report **HBU2 gateway authorization required**, the Supabase `hbu-gateway` function's `HBU_GATEWAY_TOKEN` does not match the database's stored hash (or the token is missing). Running app SQL again does not fix that. If you know the original 64-character hexadecimal gateway token, set it as the `HBU_GATEWAY_TOKEN` secret in Supabase Edge Functions and redeploy `hbu-gateway`; verify it matches the database. Do not share the token.
 
