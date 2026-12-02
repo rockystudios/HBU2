@@ -1696,13 +1696,14 @@ async function handleRequest(req: Request): Promise<Response> {
     if (action === "signup") return await signup(req, body);
     if (action === "login") return await loginAccount(req, body);
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
+    const isPresenceAction = action === "presence_ping";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
-    if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && typeof message !== "string")) {
+    if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && typeof message !== "string")) {
       throw new UserError("Missing username, password or message.");
     }
-    const text = (isAdminAction || isVoiceAction || isAdSubmit) ? "" : message.trim();
-    if (!isAdminAction && !isVoiceAction && !isAdSubmit && (!text || text.length > MAX_LENGTH)) throw new UserError("Message must be 1-500 characters.");
+    const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction) ? "" : message.trim();
+    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && (!text || text.length > MAX_LENGTH)) throw new UserError("Message must be 1-500 characters.");
 
     const ipSubject = await requestIpSubject(req);
     await requireRateLimit(ipSubject, "send_message_endpoint", 600, 60);
@@ -1722,6 +1723,21 @@ async function handleRequest(req: Request): Promise<Response> {
     await enforceDevice(realName, password, body.device_id);
     recordIp(req, realName);
     await requireRateLimit(`account:${realName.toLowerCase()}`, "hbu_endpoint", 240, 60);
+    if (isPresenceAction) {
+      await requireRateLimit(`account:${realName.toLowerCase()}`, "presence_ping", 15, 60);
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbu_presence_ping`, {
+        method: "POST",
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_username: realName, p_password: password, p_device_id: body.device_id ?? null }),
+      });
+      const count = await response.json().catch(() => null);
+      if (!response.ok) {
+        console.error("Presence ping failed:", response.status, count);
+        throw new UserError("Could not check active users. Ensure supabase/device-security.sql is installed.", 503);
+      }
+      if (!Number.isSafeInteger(count) || count < 1) throw new Error("Presence RPC returned an invalid count.");
+      return json({ active_count: count });
+    }
     const isRolePolicyAction = action === "admin_role_policy_status" || action === "admin_role_policy_accept";
     if (!isRolePolicyAction) {
       const currentRole = await roleOf(realName, true);

@@ -93,4 +93,5 @@ grant execute on function public.hbu_device_signup_check(text,text),
   public.hbu_device_attach(text,text,text),
   public.hbu_owner_device_ban(text,text,text,text),
   public.hbu_presence_ping(text,text,text) to anon, authenticated;
+grant execute on function public.hbu_presence_ping(text,text,text) to service_role;
 notify pgrst, 'reload schema';
