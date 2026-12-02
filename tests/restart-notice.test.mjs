@@ -11,18 +11,20 @@ const context = vm.createContext({});
 vm.runInContext(page.slice(start, end) + "\nthis.stage = restartNoticeStage;", context);
 const at = time => context.stage(new Date(`2026-12-02T${time}:00Z`));
 
-test("restart notices fire 10 min, 5 min before and during the restart", () => {
-  assert.equal(at("05:49"), "");
-  assert.equal(at("05:50"), "10");
-  assert.equal(at("05:54"), "10");
-  assert.equal(at("05:55"), "5");
-  assert.equal(at("05:59"), "5");
-  assert.equal(at("06:00"), "now");
-  assert.equal(at("06:09"), "now");
-  assert.equal(at("06:10"), "");
+test("restart notices cover both scheduled restart windows", () => {
+  for (const [before, hour] of [["05", "06"], ["13", "14"]]) {
+    assert.equal(at(`${before}:49`), "");
+    assert.equal(at(`${before}:50`), "10");
+    assert.equal(at(`${before}:54`), "10");
+    assert.equal(at(`${before}:55`), "5");
+    assert.equal(at(`${before}:59`), "5");
+    assert.equal(at(`${hour}:00`), "now");
+    assert.equal(at(`${hour}:09`), "now");
+    assert.equal(at(`${hour}:10`), "");
+  }
 });
 
 test("restart notice schedule matches the workflow cron", async () => {
   const workflow = await readFile(new URL("../.github/workflows/daily-supabase-restart.yml", import.meta.url), "utf8");
-  assert.match(workflow, /cron: "0 6 \* \* \*"/);
+  assert.match(workflow, /cron: "0 6,14 \* \* \*"/);
 });
