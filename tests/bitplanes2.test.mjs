@@ -65,3 +65,32 @@ test("explosions create and expire original multicolored particles and shockwave
   assert.equal(run("shockwaves.length"), 0);
   assert.equal(run("particles.length"), 0);
 });
+
+test("the platform spans the whole world so the player lands anywhere", () => {
+  const { run } = game();
+  run("startGame(); player.x = 5000; player.y = RUNWAY.y - 30; player.angle = Math.PI / 2; player.speed = 5; player.onGround = false; keys.w = false; updatePlane(player); updatePlane(player); updatePlane(player); updatePlane(player); updatePlane(player); updatePlane(player)");
+  assert.equal(run("player.onGround && player.y === RUNWAY.y - 14"), true);
+});
+
+test("tanks stay on the platform and shoot at the player", () => {
+  const { run } = game();
+  run("startGame(); tanks = [makeTank(player.x + 400)]; tanks[0].fire = 0; player.y = RUNWAY.y - 200; updateTank(tanks[0])");
+  assert.equal(run("shells.length"), 1);
+  run("for (let i = 0; i < 60; i++) updateTank(tanks[0])");
+  assert.equal(run("tanks[0].x < player.x + 400"), true);
+});
+
+test("destroying a tank awards two kills and the tank later returns", () => {
+  const { run } = game();
+  run("startGame(); tanks = [makeTank(1000)]; damageTank(tanks[0], 100, 'player')");
+  assert.equal(run("player.kills"), 2);
+  assert.equal(run("tanks[0].hp"), 0);
+  run("for (let i = 0; i < 601; i++) updateTank(tanks[0])");
+  assert.equal(run("tanks[0].hp"), 60);
+});
+
+test("player bullets damage tanks", () => {
+  const { run } = game();
+  run("startGame(); planes = [player]; tanks = [makeTank(1000)]; bullets = [{ x: 1000, y: RUNWAY.y - 11, vx: 0, vy: 0, owner: 'player', damage: 20, life: 5 }]; update()");
+  assert.equal(run("tanks[0].hp"), 40);
+});
