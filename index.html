@@ -1653,6 +1653,8 @@
             <button class="button" type="button" id="creator-save">💾 Save</button>
             <button class="button button-primary" type="button" id="creator-publish">🚀 Publish</button>
             <button class="button" type="button" id="creator-delete" hidden>🗑 Delete</button>
+            <select id="creator-kind" aria-label="App type" hidden><option value="">Choose type</option><option value="game">Game</option><option value="app">Other app</option></select>
+            <button class="button" type="button" id="creator-kind-save" hidden>Save type</button>
           </div>
           <p class="muted" id="creator-note" style="margin:0"></p>
           <div class="creator-main">
@@ -1688,6 +1690,8 @@
             <form class="publish-card" id="publish-form" autocomplete="off">
               <h3>🚀 Publish your app</h3>
               <label>App name<input type="text" id="pub-name" maxlength="24" placeholder="My cool app" required></label>
+              <label>Type<select id="pub-kind" required><option value="">Choose game or other app</option><option value="game">Game</option><option value="app">Other app</option></select></label>
+              <p class="muted" style="margin:0">Game names are automatically capitalized. Other app names are unchanged.</p>
               <div class="publish-icon-row">
                 <div class="publish-icon" id="pub-icon"></div>
                 <div style="display:grid;gap:6px">
@@ -2101,6 +2105,8 @@
           <button class="button button-primary" id="sid-delete" type="button" hidden>Delete all of these</button>
           <h2>Message archives</h2>
           <p class="app-note">Older global chat messages are archived as JSON when the chat exceeds 100 messages. Private messages are not archived here.</p>
+          <label><input type="checkbox" id="archive-auto-delete" disabled> Automatically delete older archives</label>
+          <p class="app-note">When enabled, other archives are permanently deleted immediately and as new archives are created. Only the currently used archive is kept (or the newest if unknown); active chat and private messages are not affected.</p>
           <p class="app-note" id="archive-status"></p>
           <button class="button" id="archive-refresh" type="button">Refresh archives</button>
           <ul class="owner-list" id="archive-list"></ul>
@@ -5516,7 +5522,41 @@
     const archiveJson = document.querySelector("#archive-json");
     const archiveCopy = document.querySelector("#archive-copy");
     const archiveDelete = document.querySelector("#archive-delete");
+    const archiveAutoDelete = document.querySelector("#archive-auto-delete");
     let selectedArchive = null;
+    async function loadArchiveAutoDelete() {
+      archiveAutoDelete.disabled = true;
+      try {
+        const data = await adminCall("admin_owner_archive_auto_get");
+        if (typeof data.enabled !== "boolean") throw new Error("Could not read the archive setting.");
+        archiveAutoDelete.checked = data.enabled;
+        archiveAutoDelete.disabled = false;
+      } catch (error) {
+        archiveStatus.textContent = error.message;
+      }
+    }
+    archiveAutoDelete.addEventListener("change", async () => {
+      const enabled = archiveAutoDelete.checked;
+      if (enabled && !confirm("Permanently delete all archives except the currently used one (or newest if unknown), now and automatically in future? This cannot be undone.")) {
+        archiveAutoDelete.checked = false;
+        return;
+      }
+      archiveAutoDelete.disabled = true;
+      try {
+        const result = await adminCall("admin_owner_archive_auto_set", { enabled });
+        selectedArchive = null;
+        archiveJson.value = "";
+        archiveCopy.disabled = true;
+        archiveDelete.disabled = true;
+        await loadMessageArchives();
+        archiveStatus.textContent = enabled ? `Auto-delete on. ${result.deleted} older archive(s) permanently deleted.` : "Auto-delete off.";
+      } catch (error) {
+        archiveStatus.textContent = error.message;
+        await loadArchiveAutoDelete();
+      } finally {
+        if (!archiveAutoDelete.disabled || archiveStatus.textContent.startsWith("Auto-delete")) archiveAutoDelete.disabled = false;
+      }
+    });
     async function loadMessageArchives() {
       if (!isOwner()) return;
       try {
@@ -6480,7 +6520,7 @@
       browser: { open: () => { const frame = document.querySelector("#browser-frame"); if (!frame.src) frame.src = BROWSER_URL; } },
       proxy: { open: () => { if (document.querySelector("#proxy-origin").value) connectProxy(); } },
       paint: { open: () => setupPaint() },
-      owner: { open: () => { loadLogs(); loadOwnerResets(); loadOwnerRoles(); loadMessageArchives(); loadOwnerAdRequests(); loadOwnerPresence(); startOwnerPresenceMonitor(); if (document.querySelector("#owner-accounts").open) loadOwnerAccounts(); } },
+      owner: { open: () => { loadLogs(); loadOwnerResets(); loadOwnerRoles(); loadMessageArchives(); loadArchiveAutoDelete(); loadOwnerAdRequests(); loadOwnerPresence(); startOwnerPresenceMonitor(); if (document.querySelector("#owner-accounts").open) loadOwnerAccounts(); } },
       gamehub: { open: () => { const frame = document.querySelector("#gamehub"); if (!frame.src) frame.src = gamehub_URL; } },
     };
 
@@ -7130,7 +7170,7 @@
       js: 'let clicks = 0;\ndocument.getElementById("btn").addEventListener("click", () => {\n  clicks++;\n  document.getElementById("out").textContent = "Clicked " + clicks + " times!";\n});'
     };
     let creatorId = null;
-    let creatorMeta = { name: "", icon: "", is_public: false, published: false, price: 0, price_per: "once" };
+    let creatorMeta = { name: "", icon: "", is_public: false, published: false, price: 0, price_per: "once", is_game: null };
     let creatorMine = [];
     let previewTimer = 0;
     let aiPending = null;
@@ -7201,11 +7241,13 @@
 
     function newCreatorApp() {
       creatorId = null;
-      creatorMeta = { name: "", icon: "", is_public: false, published: false, price: 0, price_per: "once" };
+      creatorMeta = { name: "", icon: "", is_public: false, published: false, price: 0, price_per: "once", is_game: null };
       aiPending = null;
       document.querySelector("#ai-actions").hidden = true;
       setCode(STARTER);
       creatorEls.del.hidden = true;
+      document.querySelector("#creator-kind").hidden = true;
+      document.querySelector("#creator-kind-save").hidden = true;
       creatorNote(account ? "New app. Save to keep it, Publish when it's ready." : "Log in from Messages to save, publish and use the AI helper. You can still play around here!");
     }
 
@@ -7221,9 +7263,13 @@
       try {
         const app = await rpc("hbu_app_get", { ...walletAuth(), p_id: id, p_draft: true });
         creatorId = app.id;
-        creatorMeta = { name: app.name, icon: app.icon || "", is_public: Boolean(app.is_public), published: Boolean(app.published), price: app.price || 0, price_per: app.price_per || "once" };
+        creatorMeta = { name: app.name, icon: app.icon || "", is_public: Boolean(app.is_public), published: Boolean(app.published), price: app.price || 0, price_per: app.price_per || "once", is_game: app.is_game };
         setCode(app.code || {});
         creatorEls.del.hidden = false;
+        const kind = document.querySelector("#creator-kind");
+        kind.value = app.is_game === true ? "game" : app.is_game === false ? "app" : "";
+        kind.hidden = false;
+        document.querySelector("#creator-kind-save").hidden = false;
         creatorNote(`Editing "${app.name}"${app.published ? ` (live version ${app.version}). Publish again to update it.` : " (not published yet)."}`);
       } catch (error) {
         creatorNote(error.message);
@@ -7244,6 +7290,23 @@
     }
     document.querySelector("#creator-save").addEventListener("click", () => saveCreator(false));
 
+    document.querySelector("#creator-kind-save").addEventListener("click", async event => {
+      const kind = document.querySelector("#creator-kind").value;
+      if (!creatorId || !["game", "app"].includes(kind)) { creatorNote("Choose game or other app first."); return; }
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const name = await rpc("hbu_app_set_kind", { ...walletAuth(), p_id: creatorId, p_is_game: kind === "game" });
+        creatorMeta.name = name;
+        creatorMeta.is_game = kind === "game";
+        await loadMyApps(creatorId);
+        await loadInstalledApps();
+        creatorNote(`Type saved. Name: "${name}".`);
+      } catch (error) {
+        creatorNote(error.message);
+      } finally { button.disabled = false; }
+    });
+
     creatorEls.del.addEventListener("click", async () => {
       if (!creatorId || !window.confirm("Delete this app for good? Everyone who installed it loses it.")) return;
       try {
@@ -7262,6 +7325,7 @@
     const pubEls = {
       panel: document.querySelector("#publish-panel"),
       name: document.querySelector("#pub-name"),
+      kind: document.querySelector("#pub-kind"),
       icon: document.querySelector("#pub-icon"),
       pub: document.querySelector("#pub-public"),
       price: document.querySelector("#pub-price"),
@@ -7279,6 +7343,7 @@
     document.querySelector("#creator-publish").addEventListener("click", async () => {
       if (!account) { creatorNote("Log in from Messages to publish."); return; }
       pubEls.name.value = creatorMeta.name || "";
+      pubEls.kind.value = creatorMeta.is_game === true ? "game" : creatorMeta.is_game === false ? "app" : "";
       pubIcon = creatorMeta.icon || "";
       pubEls.pub.checked = creatorMeta.is_public;
       pubEls.price.value = String(creatorMeta.price || 0);
@@ -7360,8 +7425,12 @@
       pubEls.note.textContent = "Publishing…";
       if (!(await saveCreator(true))) { pubEls.note.textContent = "Couldn't save your app first."; return; }
       try {
-        const version = await rpc("hbu_app_publish", { ...walletAuth(), p_id: creatorId, p_name: pubEls.name.value, p_icon: pubIcon || null, p_public: pubEls.pub.checked, p_price: price, p_per: pubEls.per.value });
-        creatorMeta = { name: pubEls.name.value.trim(), icon: pubIcon, is_public: pubEls.pub.checked, published: true, price, price_per: pubEls.per.value };
+        const isGame = pubEls.kind.value === "game";
+        const version = await rpc("hbu_app_publish_typed", { ...walletAuth(), p_id: creatorId, p_name: pubEls.name.value, p_icon: pubIcon || null, p_public: pubEls.pub.checked, p_price: price, p_per: pubEls.per.value, p_is_game: isGame });
+        creatorMeta = { name: isGame ? formatSocialPost(pubEls.name.value.trim()) : pubEls.name.value.trim(), icon: pubIcon, is_public: pubEls.pub.checked, published: true, price, price_per: pubEls.per.value, is_game: isGame };
+        document.querySelector("#creator-kind").value = isGame ? "game" : "app";
+        document.querySelector("#creator-kind").hidden = false;
+        document.querySelector("#creator-kind-save").hidden = false;
         pubEls.panel.hidden = true;
         creatorNote(`🎉 Published "${creatorMeta.name}" (version ${version})! ${creatorMeta.is_public ? "It's in the App Store now" + (price ? ` for ${price} coins${pubEls.per.value === "day" ? " a day" : ""}.` : ".") : "Only you can see it."} It's on your home screen.`);
         await loadMyApps(creatorId);
@@ -8173,6 +8242,17 @@
     });
 
     // ---- HBU Social ----
+    function formatSocialPost(text) {
+      const tokens = [...text.matchAll(/https?:\/\/[^\s]+|[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)];
+      const words = tokens.filter(token => !/^https?:\/\//i.test(token[0]) && /\p{L}/u.test(token[0]));
+      let wordIndex = 0;
+      return text.replace(/https?:\/\/[^\s]+|[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu, token => {
+        if (/^https?:\/\//i.test(token) || !/\p{L}/u.test(token)) return token;
+        const index = wordIndex++;
+        const uppercase = index === 0 || index === words.length - 1 || [...token].length > 3;
+        return token.replace(/\p{L}/u, letter => uppercase ? letter.toUpperCase() : letter.toLowerCase());
+      });
+    }
     async function fetchProfile(name) {
       const [info] = await Promise.all([
         rpc("hbu_social_profile", { ...walletAuth(), p_target: name }),
@@ -8249,7 +8329,7 @@
       if (post.body) {
         const body = document.createElement("p");
         body.className = "soc-body";
-        body.textContent = post.body;
+        body.textContent = formatSocialPost(post.body);
         card.append(body);
       }
       if (post.image && /^data:image\/(png|webp|jpeg);base64,/.test(post.image)) {
@@ -8578,7 +8658,7 @@
       const send = $("#soc-send");
       send.disabled = true;
       try {
-        await rpc("hbu_social_post", { ...walletAuth(), p_body: $("#soc-text").value, p_image: soc.image || null });
+        await rpc("hbu_social_post", { ...walletAuth(), p_body: formatSocialPost($("#soc-text").value), p_image: soc.image || null });
         $("#soc-text").value = "";
         $("#soc-count").textContent = "0 / 500";
         socClearImage();

@@ -1171,6 +1171,16 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
   if (action.startsWith("admin_owner_archive")) {
     if (staff.toLowerCase() !== "rocky") throw new UserError("Only the owner can access message archives.", 403);
     try {
+      if (action === "admin_owner_archive_auto_get") {
+        return json({ enabled: await db("rpc/hbu_archive_auto_delete_get", { method: "POST", body: "{}" }) });
+      }
+      if (action === "admin_owner_archive_auto_set") {
+        if (typeof body.enabled !== "boolean") throw new UserError("Choose whether automatic deletion is enabled.");
+        const deleted = await db("rpc/hbu_archive_auto_delete_set", {
+          method: "POST", body: JSON.stringify({ p_enabled: body.enabled }),
+        });
+        return json({ enabled: body.enabled, deleted });
+      }
       if (action === "admin_owner_archives") {
         const archives = await db("hbu_message_archives?select=id,created_at,message_count&order=id.asc&limit=100");
         return json({ archives: archives ?? [] });
@@ -1194,7 +1204,7 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
       throw new UserError("Unknown archive action.", 400);
     } catch (error) {
       if (error instanceof UserError) throw error;
-      if (/hbu_message_archives|PGRST205|42P01/i.test(String((error as Error).message))) {
+      if (/hbu_message_archives|hbu_archive_auto_delete|PGRST205|PGRST202|42P01/i.test(String((error as Error).message))) {
         throw new UserError("Message archives are not set up. Run supabase/message-archives.sql in the SQL editor.", 503);
       }
       throw error;

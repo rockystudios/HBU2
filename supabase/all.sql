@@ -1012,6 +1012,58 @@ create table if not exists public.social_posts (
   deleted_at timestamptz
 );
 create index if not exists social_posts_author_idx on public.social_posts (lower(author), id desc);
+
+create or replace function public.hbu_format_social_post(p_text text)
+returns text language plpgsql immutable set search_path = pg_catalog as $$
+declare
+  pattern constant text := '(https?://[^[:space:]]+|[[:alnum:]]+([''’][[:alnum:]]+)*)';
+  tokens text[];
+  token text;
+  first_letter text;
+  letter_at integer;
+  pos integer := 1;
+  at_pos integer;
+  word_count integer;
+  word_index integer := 0;
+  result text := '';
+begin
+  if p_text is null then return null; end if;
+  select count(*) into word_count
+    from regexp_matches(p_text, pattern, 'gi') as m
+   where m[1] !~* '^https?://' and m[1] ~ '[[:alpha:]]';
+  for tokens in select regexp_matches(p_text, pattern, 'gi') loop
+    token := tokens[1];
+    at_pos := pos + strpos(substring(p_text from pos), token) - 1;
+    result := result || substring(p_text from pos for at_pos - pos);
+    pos := at_pos + char_length(token);
+    if token !~* '^https?://' and token ~ '[[:alpha:]]' then
+      word_index := word_index + 1;
+      first_letter := substring(token from '[[:alpha:]]');
+      letter_at := strpos(token, first_letter);
+      token := substring(token from 1 for letter_at - 1)
+        || case when word_index = 1 or word_index = word_count or char_length(token) > 3
+                then upper(first_letter) else lower(first_letter) end
+        || substring(token from letter_at + 1);
+    end if;
+    result := result || token;
+  end loop;
+  return result || substring(p_text from pos);
+end;
+$$;
+
+create or replace function public.hbu_format_social_post_trigger()
+returns trigger language plpgsql set search_path = pg_catalog, public as $$
+begin
+  new.body := public.hbu_format_social_post(new.body);
+  return new;
+end;
+$$;
+drop trigger if exists hbu_format_social_post on public.social_posts;
+create trigger hbu_format_social_post before insert or update of body on public.social_posts
+for each row execute function public.hbu_format_social_post_trigger();
+update public.social_posts set body = public.hbu_format_social_post(body)
+where body is distinct from public.hbu_format_social_post(body);
+
 create table if not exists public.social_likes (
   post_id bigint not null references public.social_posts(id) on delete cascade,
   username text not null,
@@ -1354,6 +1406,7 @@ notify pgrst, 'reload schema';
 -- ========== app-creator.sql ==========
 -- App Creator + App Store + AI credits + paid apps. Run once in the Supabase SQL editor (safe to run again). No Edge Function change for paid apps.
 -- Safe to run again.
+-- Run supabase/social.sql first for public.hbu_format_social_post.
 
 create table if not exists public.user_apps (
   id bigint generated always as identity primary key,
@@ -1440,6 +1493,20 @@ $$;
 -- ---------- Paid apps ----------
 alter table public.user_apps add column if not exists price integer not null default 0 check (price >= 0 and price <= 1000);
 alter table public.user_apps add column if not exists price_per text not null default 'once' check (price_per in ('once', 'day'));
+alter table public.user_apps add column if not exists is_game boolean;
+
+create or replace function public.hbu_format_game_title_trigger()
+returns trigger language plpgsql set search_path = pg_catalog, public as $$
+begin
+  if new.is_game is true then new.name := public.hbu_format_social_post(new.name); end if;
+  return new;
+end;
+$$;
+drop trigger if exists hbu_format_game_title on public.user_apps;
+create trigger hbu_format_game_title before insert or update of name, is_game on public.user_apps
+for each row execute function public.hbu_format_game_title_trigger();
+update public.user_apps set name = public.hbu_format_social_post(name)
+where is_game is true and name is distinct from public.hbu_format_social_post(name);
 create table if not exists public.app_purchases (
   username text not null,
   app_id bigint not null references public.user_apps(id) on delete cascade,
@@ -1510,6 +1577,34 @@ begin
 end;
 $$;
 
+-- Classification and publish happen together so a failed publish changes nothing.
+create or replace function public.hbu_app_publish_typed(p_username text, p_password text, p_id bigint, p_name text, p_icon text, p_public boolean, p_price integer, p_per text, p_is_game boolean)
+returns integer language plpgsql security definer set search_path = public, extensions as $$
+declare who text;
+begin
+  if p_is_game is null then raise exception 'Choose whether this is a game or another app.'; end if;
+  who := public.hbu_login(p_username, p_password);
+  update public.user_apps set is_game = p_is_game where id = p_id and lower(owner) = lower(who);
+  if not found then raise exception 'That app is not yours.'; end if;
+  return public.hbu_app_publish(p_username, p_password, p_id, p_name, p_icon, p_public, p_price, p_per);
+end;
+$$;
+
+-- Existing creators can classify a game without republishing its code.
+create or replace function public.hbu_app_set_kind(p_username text, p_password text, p_id bigint, p_is_game boolean)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare who text; app_name text;
+begin
+  if p_is_game is null then raise exception 'Choose whether this is a game or another app.'; end if;
+  who := public.hbu_login(p_username, p_password);
+  update public.user_apps set is_game = p_is_game where id = p_id and lower(owner) = lower(who) returning name into app_name;
+  if not found then raise exception 'That app is not yours.'; end if;
+  return app_name;
+end;
+$$;
+revoke all on function public.hbu_app_publish_typed(text, text, bigint, text, text, boolean, integer, text, boolean), public.hbu_app_set_kind(text, text, bigint, boolean) from public;
+grant execute on function public.hbu_app_publish_typed(text, text, bigint, text, text, boolean, integer, text, boolean), public.hbu_app_set_kind(text, text, bigint, boolean) to anon, authenticated;
+
 create or replace function public.hbu_app_mine(p_username text, p_password text)
 returns table (id bigint, name text, icon text, is_public boolean, version integer, published boolean, updated_at timestamptz, price integer, price_per text)
 language plpgsql security definer set search_path = public, extensions as $$
@@ -1533,7 +1628,7 @@ begin
   if p_draft then
     if not mine then raise exception 'That app is not yours.'; end if;
     return jsonb_build_object('id', a.id, 'name', a.name, 'icon', a.icon, 'owner', a.owner, 'version', a.version,
-      'is_public', a.is_public, 'published', a.live is not null, 'price', a.price, 'price_per', a.price_per, 'code', a.draft);
+      'is_public', a.is_public, 'published', a.live is not null, 'price', a.price, 'price_per', a.price_per, 'is_game', a.is_game, 'code', a.draft);
   end if;
   if a.live is null or not (a.is_public or mine or exists (select 1 from app_installs i where i.app_id = a.id and i.username = who)) then
     raise exception 'That app is not available.';
@@ -2613,6 +2708,43 @@ alter table public.hbu_message_archives enable row level security;
 revoke all on public.hbu_message_archives from public, anon, authenticated;
 grant select, delete on public.hbu_message_archives to service_role;
 
+create table if not exists public.hbu_archive_settings (
+  singleton boolean primary key default true check (singleton),
+  auto_delete boolean not null default false,
+  active_archive_id bigint
+);
+alter table public.hbu_archive_settings add column if not exists active_archive_id bigint;
+insert into public.hbu_archive_settings (singleton) values (true) on conflict do nothing;
+alter table public.hbu_archive_settings enable row level security;
+revoke all on public.hbu_archive_settings from public, anon, authenticated;
+
+create or replace function public.hbu_archive_auto_delete_get()
+returns boolean language sql security definer set search_path = pg_catalog, public as $$
+  select auto_delete from public.hbu_archive_settings where singleton = true
+$$;
+
+create or replace function public.hbu_archive_auto_delete_set(p_enabled boolean)
+returns integer language plpgsql security definer set search_path = pg_catalog, public as $$
+declare deleted integer := 0; active_id bigint;
+begin
+  if p_enabled is null then raise exception 'An enabled setting is required.'; end if;
+  perform pg_advisory_xact_lock(794627104);
+  update public.hbu_archive_settings set auto_delete = p_enabled where singleton = true;
+  if p_enabled then
+    select id into active_id from public.hbu_message_archives
+     order by (id = (select active_archive_id from public.hbu_archive_settings where singleton = true)) desc nulls last, id desc
+     limit 1;
+    update public.hbu_archive_settings set active_archive_id = active_id where singleton = true;
+    delete from public.hbu_message_archives
+     where id <> active_id;
+    get diagnostics deleted = row_count;
+  end if;
+  return deleted;
+end;
+$$;
+revoke all on function public.hbu_archive_auto_delete_get(), public.hbu_archive_auto_delete_set(boolean) from public, anon, authenticated;
+grant execute on function public.hbu_archive_auto_delete_get(), public.hbu_archive_auto_delete_set(boolean) to service_role;
+
 create index if not exists hbu_messages_global_archive_idx
   on public.messages (created_at desc nulls last, id desc)
   where receiver = 'everyone';
@@ -2659,13 +2791,18 @@ begin
      for update;
     if archive_id is null then
       insert into public.hbu_message_archives (message_count, messages)
-      values (archived_count, archived);
+      values (archived_count, archived) returning id into archive_id;
     else
       update public.hbu_message_archives
          set messages = messages || archived,
              message_count = message_count + archived_count
        where id = archive_id;
     end if;
+    update public.hbu_archive_settings set active_archive_id = archive_id where singleton = true;
+  end if;
+  if (select auto_delete from public.hbu_archive_settings where singleton = true) then
+    delete from public.hbu_message_archives
+     where id <> (select active_archive_id from public.hbu_archive_settings where singleton = true);
   end if;
   return new;
 end;
