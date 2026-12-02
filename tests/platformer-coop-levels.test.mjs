@@ -21,3 +21,9 @@ test("online sync runs fast without overlapping requests", () => {
   assert.match(page, /const ONLINE_SYNC_MS=50;/);
   assert.match(page, /onlineSyncBusy/);
 });
+
+test("co-op goal advances once both players have touched it, without a coin gate", () => {
+  const fn = page.slice(page.indexOf("function advanceOnlineLevel"), page.indexOf("function hasAtLeastHalfCoins"));
+  assert.match(fn, /onlineOther\?\.finished/);
+  assert.doesNotMatch(fn, /hasAtLeastHalfCoins/);
+});
