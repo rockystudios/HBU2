@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { sqlSection } from "./sql-section.mjs";
 
-const sql = await readFile(new URL("../supabase/security-hardening.sql", import.meta.url), "utf8");
+const sql = sqlSection("security-hardening.sql");
 const edge = await readFile(new URL("../supabase/functions/send-message/index.ts", import.meta.url), "utf8");
 
 test("security migration creates private persistent rate-limit and write-monitor tables", () => {

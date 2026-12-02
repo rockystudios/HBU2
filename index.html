@@ -3696,7 +3696,7 @@
         blockedUsers = Array.isArray(list) ? list.map(name => String(name).toLowerCase()) : [];
         renderBlocked();
       } catch (error) {
-        console.warn("Blocked users unavailable (has supabase/settings.sql been run?).", error);
+        console.warn("Blocked users unavailable (has supabase/all.sql been run?).", error);
       }
     }
 
@@ -4012,7 +4012,7 @@
           drawAvatarPreview();
         }
       } catch (error) {
-        console.warn("Profile pictures unavailable (has supabase/avatars.sql been run?).", error);
+        console.warn("Profile pictures unavailable (has supabase/all.sql been run?).", error);
       }
     }
 
@@ -4255,7 +4255,7 @@
         }
         renderCustomPlateSettings();
       } catch (error) {
-        console.warn("Name plates unavailable (has supabase/coins.sql been run?).", error);
+        console.warn("Name plates unavailable (has supabase/all.sql been run?).", error);
       }
     }
 
@@ -4357,7 +4357,7 @@
         delete spinNote.dataset.result;
       } catch (error) {
         wallet = null;
-        spinNote.textContent = sqlAppError(error, "rewards", "supabase/coins.sql");
+        spinNote.textContent = sqlAppError(error, "rewards", "supabase/all.sql");
       }
       renderWallet();
       loadPlates(true);
@@ -4416,7 +4416,7 @@
       } catch (error) {
         if (account !== current) return;
         status.textContent = error.code === "PGRST202"
-          ? sqlAppError(error, "coin transfers", "supabase/profiles-and-transfers.sql")
+          ? sqlAppError(error, "coin transfers", "supabase/all.sql")
           : `Transfer failed or could not be confirmed: ${error.message} Check your balance before trying again.`;
       } finally {
         transferPending = false;
@@ -5127,7 +5127,7 @@
           drawPoll();
         }
       } catch (error) {
-        // Polls aren't set up yet (supabase/polls.sql), so the box stays hidden.
+        // Polls aren't set up yet (supabase/all.sql), so the box stays hidden.
       }
     }
 
@@ -5466,7 +5466,7 @@
         if (!ownerList.children.length) ownerStatus.textContent = "No open resets.";
         else if (ownerStatus.textContent === "No open resets.") ownerStatus.textContent = "";
       } catch (error) {
-        ownerStatus.textContent = sqlAppError(error, "password resets", "supabase/password-reset.sql");
+        ownerStatus.textContent = sqlAppError(error, "password resets", "supabase/all.sql");
       }
     }
     const accountsList = document.querySelector("#accounts-list");
@@ -5513,7 +5513,7 @@
         status.textContent = `Device ban applied to ${Number(count) || 0} registered device(s).`;
         event.target.reset();
       } catch (error) {
-        status.textContent = sqlAppError(error, "device security", "supabase/device-security.sql");
+        status.textContent = sqlAppError(error, "device security", "supabase/all.sql");
       } finally { submit.disabled = false; }
     });
 
@@ -5675,7 +5675,7 @@
         else if (roleStatus.textContent === "No roles yet. Add one above.") roleStatus.textContent = "";
       } catch (error) {
         roleStatus.textContent = /Unknown action/i.test(error.message)
-          ? "Roles aren't set up yet: run supabase/role-editor.sql and redeploy send-message."
+          ? "Roles aren't set up yet: run supabase/all.sql and redeploy send-message."
           : error.message;
       }
     }
@@ -7151,7 +7151,7 @@
         const rows = await rpc("hbu_app_installed", walletAuth());
         if (account === current) syncUserApps(Array.isArray(rows) ? rows : []);
       } catch (error) {
-        console.warn("Apps unavailable (has supabase/app-creator.sql been run?).", error);
+        console.warn("Apps unavailable (has supabase/all.sql been run?).", error);
       }
     }
 
@@ -7222,7 +7222,7 @@
         const c = await rpc("hbu_ai_credits", walletAuth());
         showAiCredits(c);
       } catch (error) {
-        el.textContent = sqlAppError(error, "AI credits", "supabase/app-creator.sql");
+        el.textContent = sqlAppError(error, "AI credits", "supabase/all.sql");
       }
     }
     function showAiCredits(c) {
@@ -7231,7 +7231,7 @@
 
     async function loadMyApps(selectId) {
       if (!account) { creatorMine = []; } else {
-        try { creatorMine = await rpc("hbu_app_mine", walletAuth()); } catch (error) { creatorMine = []; creatorNote(sqlAppError(error, "apps", "supabase/app-creator.sql")); }
+        try { creatorMine = await rpc("hbu_app_mine", walletAuth()); } catch (error) { creatorMine = []; creatorNote(sqlAppError(error, "apps", "supabase/all.sql")); }
       }
       creatorEls.select.replaceChildren(new Option("➕ New app", ""));
       for (const app of creatorMine) creatorEls.select.append(new Option(`${app.name}${app.published ? ` (v${app.version})` : " (draft)"}`, String(app.id)));
@@ -7562,7 +7562,7 @@
         const rows = await rpc("hbu_app_store", { p_search: q || null });
         renderStore(Array.isArray(rows) ? rows : []);
       } catch (error) {
-        storeNote.textContent = sqlAppError(error, "the App Store", "supabase/app-creator.sql");
+        storeNote.textContent = sqlAppError(error, "the App Store", "supabase/all.sql");
       }
     }
     function renderStore(rows) {
@@ -7678,7 +7678,7 @@
         logsList.replaceChildren(...list.map(row => logCard(row, false)));
         ownerLogList.replaceChildren(...(isOwner() ? list.map(row => logCard(row, true)) : []));
       } catch (error) {
-        note.textContent = sqlAppError(error, "logs", "supabase/logs.sql");
+        note.textContent = sqlAppError(error, "logs", "supabase/all.sql");
       }
     }
     document.querySelector("#log-form").addEventListener("submit", async event => {
@@ -7940,7 +7940,7 @@
         linksNote.textContent = "";
         renderLinks(Array.isArray(rows) ? rows : []);
       } catch (error) {
-        linksNote.textContent = sqlAppError(error, "links", "supabase/links.sql");
+        linksNote.textContent = sqlAppError(error, "links", "supabase/all.sql");
       }
     }
     document.querySelector("#links-form").addEventListener("submit", async event => {
@@ -8025,7 +8025,7 @@
         const data = await rpc("hbu_pet_get", walletAuth());
         if (account === current) renderPet(data);
       } catch (error) {
-        $("#pet-note").textContent = sqlAppError(error, "pets", "supabase/more-apps.sql");
+        $("#pet-note").textContent = sqlAppError(error, "pets", "supabase/all.sql");
       }
     }
     async function petAct(fn, args, cheer) {
@@ -8085,7 +8085,7 @@
         return s;
       } catch (error) {
         ck.pending += sent;
-        $("#ck-note").textContent = sqlAppError(error, "clicker", "supabase/more-apps.sql");
+        $("#ck-note").textContent = sqlAppError(error, "clicker", "supabase/all.sql");
         return null;
       } finally {
         ck.busy = false;
@@ -8159,7 +8159,7 @@
         $("#ach-note").textContent = "";
         renderAchievements(result.list || []);
       } catch (error) {
-        if (!silent) $("#ach-note").textContent = sqlAppError(error, "trophies", "supabase/more-apps.sql");
+        if (!silent) $("#ach-note").textContent = sqlAppError(error, "trophies", "supabase/all.sql");
       }
     }
     window.setInterval(() => { if (account && !document.hidden) loadAchievements(true); }, 120000);
@@ -8224,7 +8224,7 @@
         $("#req-note-status").textContent = "";
         renderRequests(result.rows || [], Boolean(result.staff));
       } catch (error) {
-        $("#req-note-status").textContent = sqlAppError(error, "requests", "supabase/more-apps.sql");
+        $("#req-note-status").textContent = sqlAppError(error, "requests", "supabase/all.sql");
       }
     }
     $("#req-form").addEventListener("submit", async event => {
@@ -8297,7 +8297,7 @@
         $("#profiles-status").textContent = "";
       } catch (error) {
         if (request !== profileRequest || current !== account) return;
-        $("#profiles-status").textContent = sqlAppError(error, "profiles", "supabase/social.sql");
+        $("#profiles-status").textContent = sqlAppError(error, "profiles", "supabase/all.sql");
       }
     });
 
@@ -8429,7 +8429,7 @@
           commentList.replaceChildren();
           const message = document.createElement("p");
           message.className = "muted";
-          message.textContent = sqlAppError(error, "comments", "supabase/social.sql");
+          message.textContent = sqlAppError(error, "comments", "supabase/all.sql");
           commentList.append(message);
         }
       }
@@ -8508,7 +8508,7 @@
         $("#soc-status").textContent = "";
         socDraw();
       } catch (error) {
-        if (request === soc.feedRequest && current === account) $("#soc-status").textContent = sqlAppError(error, "HBU Social", "supabase/social.sql");
+        if (request === soc.feedRequest && current === account) $("#soc-status").textContent = sqlAppError(error, "HBU Social", "supabase/all.sql");
       } finally {
         if (request === soc.feedRequest) soc.busy = false;
       }
@@ -8589,7 +8589,7 @@
         box.append(title, stats, followerLabel, followerList, row);
       } catch (error) {
         if (request !== soc.profileRequest || current !== account) return;
-        $("#soc-status").textContent = sqlAppError(error, "profiles", "supabase/profiles-and-transfers.sql");
+        $("#soc-status").textContent = sqlAppError(error, "profiles", "supabase/all.sql");
         soc.user = null;
         box.hidden = true;
         $("#soc-tabs").hidden = false;
@@ -8747,7 +8747,7 @@
         questNote.textContent = "";
       } catch (error) {
         questRows = [];
-        questNote.textContent = sqlAppError(error, "quests", "supabase/quests.sql");
+        questNote.textContent = sqlAppError(error, "quests", "supabase/all.sql");
       }
       renderQuests();
     }
@@ -8938,7 +8938,7 @@
         casinoStage.querySelector("#casino-msg").textContent =
           /coins|Bet|Pick/i.test(error.message)
             ? error.message
-            : sqlAppError(error, "casino", "supabase/gambling.sql");
+            : sqlAppError(error, "casino", "supabase/all.sql");
       } finally {
         casinoBusy = false;
         document.querySelectorAll("#casino-actions button").forEach(b => { b.disabled = !account; });
@@ -8977,7 +8977,7 @@
         });
         lbNote.textContent = rows && rows.length ? "Spin the daily wheel to climb!" : "No one is on the board yet.";
       } catch (error) {
-        lbNote.textContent = sqlAppError(error, "leaderboard", "supabase/leaderboard.sql");
+        lbNote.textContent = sqlAppError(error, "leaderboard", "supabase/all.sql");
       }
     }
     document.querySelector("#lb-refresh").addEventListener("click", loadLeaderboard);

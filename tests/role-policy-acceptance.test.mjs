@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sqlSection } from "./sql-section.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const edge = fs.readFileSync(path.join(root, 'supabase/functions/send-message/index.ts'), 'utf8');
-const sql = fs.readFileSync(path.join(root, 'supabase/role-policy-acceptance.sql'), 'utf8');
+const sql = sqlSection("role-policy-acceptance.sql");
 
 test('A promoted account is required to accept the current role policy', () => {
   assert.match(edge, /const ROLE_POLICY_VERSION = "2026-11-11-v1"/);

@@ -32,19 +32,19 @@ test("shared app RPCs retain database error messages", async () => {
 test("only missing schema-cache RPCs suggest a migration", async () => {
   const missing = async () => new Response(JSON.stringify({ code: "PGRST202", message: "Could not find the function in the schema cache" }), { status: 404 });
   await assert.rejects(context.rpc("hbu_requests_get", {}, missing), error => {
-    assert.match(context.sqlAppError(error, "requests", "supabase/more-apps.sql"), /schema cache/);
+    assert.match(context.sqlAppError(error, "requests", "supabase/all.sql"), /schema cache/);
     return error.code === "PGRST202";
   });
   const gateway = async () => new Response(JSON.stringify({ error: "Gateway route not found." }), { status: 404 });
   await assert.rejects(context.rpc("hbu_requests_get", {}, gateway), error => {
-    assert.equal(context.sqlAppError(error, "requests", "supabase/more-apps.sql"), "Could not load requests: Gateway route not found.");
+    assert.equal(context.sqlAppError(error, "requests", "supabase/all.sql"), "Could not load requests: Gateway route not found.");
     return true;
   });
 });
 
 test("network failures report connection problems, not missing SQL", async () => {
   await assert.rejects(context.rpc("hbu_requests_get", {}, async () => { throw new TypeError("Failed to fetch"); }), error => {
-    assert.match(context.sqlAppError(error, "requests", "supabase/more-apps.sql"), /Cannot reach the HBU service/);
+    assert.match(context.sqlAppError(error, "requests", "supabase/all.sql"), /Cannot reach the HBU service/);
     return true;
   });
 });
@@ -65,7 +65,7 @@ test("stalled requests stop loading and warn that an operation may have complete
 test("gateway token mismatches are reported as gateway problems", async () => {
   const fetchRequest = async () => new Response(JSON.stringify({ code: "HBU_GATEWAY_REQUIRED", message: "HBU2 gateway authorization required" }), { status: 403 });
   await assert.rejects(context.rpc("hbu_requests_get", {}, fetchRequest), error => {
-    assert.match(context.sqlAppError(error, "requests", "supabase/more-apps.sql"), /gateway token/);
+    assert.match(context.sqlAppError(error, "requests", "supabase/all.sql"), /gateway token/);
     return error.code === "HBU_GATEWAY_REQUIRED";
   });
 });

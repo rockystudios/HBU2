@@ -2,9 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import { sqlSection } from "./sql-section.mjs";
 
-const setup = await readFile(new URL("../supabase/coins.sql", import.meta.url), "utf8");
-const migration = await readFile(new URL("../supabase/new-nameplates.sql", import.meta.url), "utf8");
+const setup = sqlSection("coins.sql");
+const migration = sqlSection("new-nameplates.sql");
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 test("the ten new plates have matching definitions for new and existing setups", () => {

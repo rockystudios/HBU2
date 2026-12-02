@@ -9,7 +9,7 @@ HBU2's browser traffic is routed through the Cloudflare Worker. The Worker now:
 - Passes a trusted client IP to the Edge Function.
 
 The `send-message` Edge Function now rejects requests without the same secret.
-The SQL migration `supabase/gateway-lockdown.sql` installs a PostgREST pre-request check so direct REST/RPC calls that bypass Cloudflare are rejected.
+The SQL migration `supabase/all.sql` installs a PostgREST pre-request check so direct REST/RPC calls that bypass Cloudflare are rejected.
 
 **The shared-secret layer is not active until the secret is configured in both dashboards and the SQL migration is run. The Worker fails closed (503) if its secret is missing.**
 
@@ -36,14 +36,14 @@ The updated Edge Function source is in `supabase/functions/send-message/index.ts
 ## 2. Apply the database-side gateway gate
 
 When the Supabase SQL Editor can connect again:
-1. Open `supabase/gateway-lockdown.sql` from this repository.
+1. Open the original `gateway-lockdown.sql` (now merged into `supabase/all.sql` without its token step; view it with `git show eedd1a1:supabase/gateway-lockdown.sql`).
 2. Run the complete SQL script once.
 3. It stores only the SHA-256 hash of the token generated for this deployment.
 4. The script registers `public.hbu_require_gateway_token()` as PostgREST's `db_pre_request`.
 
 It allows server-side `service_role` requests and requires the shared token for normal Data API requests. This protects the Data API only; the Edge Function has its own token check. RLS and least-privilege grants remain required.
 
-Also verify whether `supabase/security-hardening.sql` was previously applied. Its presence in GitHub does not prove it has been executed in the database.
+Also verify whether `supabase/all.sql` was previously applied. Its presence in GitHub does not prove it has been executed in the database.
 
 ## 3. Protect the source repository
 
