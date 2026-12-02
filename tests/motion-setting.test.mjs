@@ -24,9 +24,14 @@ function setup(saved, reduced) {
   return { setting, root, system, writes, reduce: () => context.shouldReduceMotion() };
 }
 
-test("motion follows device preference by default and responds to changes", () => {
+test("full motion is the default even when the device requests reduced motion", () => {
   const app = setup(undefined, true);
-  assert.equal(app.setting.value, "system");
+  assert.equal(app.setting.value, "full");
+  assert.equal(app.reduce(), false);
+});
+
+test("the system option follows device preference changes", () => {
+  const app = setup("system", true);
   assert.equal(app.reduce(), true);
   app.system.matches = false;
   assert.equal(app.reduce(), false);
@@ -41,5 +46,5 @@ test("full and reduced overrides are saved and applied to casino motion", () => 
   assert.equal(app.root.dataset.motion, "reduced");
   assert.equal(app.reduce(), true);
   assert.deepEqual(app.writes, [["hbu-motion", "reduced"]]);
-  assert.equal(setup("invalid", true).setting.value, "system");
+  assert.equal(setup("invalid", true).setting.value, "full");
 });

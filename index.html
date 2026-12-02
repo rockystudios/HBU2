@@ -1558,7 +1558,7 @@
         <div class="app-pane"><h2>Pick a theme</h2><p class="app-note">Changes the accent colors and background. Saved on this device.</p><div class="theme-grid" id="theme-grid"></div>
           <h3>Animations</h3>
           <label for="motion-setting">Motion preference</label>
-          <select id="motion-setting"><option value="system">Use device setting</option><option value="full">Full animations</option><option value="reduced">Reduced motion</option></select>
+          <select id="motion-setting"><option value="full">Full animations (default)</option><option value="system">Use device setting</option><option value="reduced">Reduced motion</option></select>
           <p class="app-note">Full animations override your device's reduced-motion setting on this browser.</p>
         </div>
       </div>
@@ -2664,8 +2664,8 @@
     }
 
     const motionSetting = document.querySelector("#motion-setting");
-    const savedMotion = readLocal("hbu-motion", "system");
-    motionSetting.value = ["system", "full", "reduced"].includes(savedMotion) ? savedMotion : "system";
+    const savedMotion = readLocal("hbu-motion", "full");
+    motionSetting.value = ["system", "full", "reduced"].includes(savedMotion) ? savedMotion : "full";
     document.documentElement.dataset.motion = motionSetting.value;
     motionSetting.addEventListener("change", () => {
       document.documentElement.dataset.motion = motionSetting.value;
