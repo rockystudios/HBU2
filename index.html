@@ -761,6 +761,13 @@
     .app-icon-calculator { background: linear-gradient(150deg, #64748b, #1e293b); --glow: rgba(148,163,184,.4); }
     .app-icon-clock { background: linear-gradient(150deg, #fb7185, #be123c); --glow: rgba(251,113,133,.5); }
     .app-icon-owner { background: linear-gradient(150deg, #ffe066, #b45309); --glow: rgba(255,214,102,.55); }
+    .owner-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; padding: 8px 0; margin-bottom: 8px; background: var(--panel, #120d1f); }
+    .owner-tab { flex: 1; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.04); color: inherit; font-weight: 700; cursor: pointer; }
+    .owner-tab.active { background: linear-gradient(135deg, #7c3aed, #c026d3); border-color: transparent; color: #fff; }
+    #win-owner .owner-sec { display: none; }
+    #win-owner[data-owner-tab="server"] .owner-sec[data-tab="server"], #win-owner[data-owner-tab="people"] .owner-sec[data-tab="people"], #win-owner[data-owner-tab="content"] .owner-sec[data-tab="content"], #win-owner[data-owner-tab="ai"] .owner-sec[data-tab="ai"] { display: block; }
+    #win-owner .owner-sec { margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.03); }
+    #win-owner .owner-sec > h2 { margin-top: 0; }
     .owner-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
     .owner-list li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); }
     .role-editor { display: grid; gap: 8px; }
@@ -2021,7 +2028,7 @@
       </div>
       <span class="win-resize" aria-hidden="true"></span>
     </section>
-    <section class="app-window" id="win-owner" data-app="owner" role="dialog" aria-label="Owner" hidden>
+    <section class="app-window" id="win-owner" data-app="owner" role="dialog" aria-label="Owner" data-owner-tab="server" hidden>
       <div class="win-titlebar">
         <span class="win-title"><span aria-hidden="true">👑</span> Owner</span>
         <span class="win-controls">
@@ -2031,6 +2038,19 @@
       </div>
       <div class="win-body">
         <div class="app-pane">
+          <nav class="owner-tabs" id="owner-tabs" role="tablist" aria-label="Owner sections">
+            <button class="owner-tab active" type="button" role="tab" data-tab="server" aria-selected="true">🛠 Server</button>
+            <button class="owner-tab" type="button" role="tab" data-tab="people" aria-selected="false">👥 People</button>
+            <button class="owner-tab" type="button" role="tab" data-tab="content" aria-selected="false">📰 Content</button>
+            <button class="owner-tab" type="button" role="tab" data-tab="ai" aria-selected="false">🤖 AI</button>
+          </nav>
+          <div class="owner-sec" data-tab="server">
+            <h2>Server restart</h2>
+            <p class="app-note">HBU servers restart automatically every 2 hours (on even UTC hours). Reset now shows the restart notice and restarts the servers; chat and apps may be unavailable for a few minutes.</p>
+            <button class="button button-primary" id="owner-reset-now" type="button">Reset now</button>
+            <p class="app-note" id="owner-reset-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="owner-sec" data-tab="ai">
           <h2>Owner AI</h2>
           <p class="app-note">Uses the App Creator AI service. Conversation stays in this browser session; prompts and recent replies are sent to the AI provider.</p>
           <div class="owner-ai-messages" id="owner-ai-messages" aria-live="polite"></div>
@@ -2041,6 +2061,8 @@
             <button class="button" id="owner-ai-clear" type="button">Clear conversation</button>
           </form>
           <p class="app-note" id="owner-ai-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>Password resets</h2>
           <p class="app-note">Type a username. The next time someone tries to log in as that account, they can choose a new password. It works once and expires after 48 hours.</p>
           <form class="friends-form" id="owner-form">
@@ -2049,6 +2071,8 @@
           </form>
           <p class="app-note" id="owner-status"></p>
           <ul class="owner-list" id="owner-list"></ul>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>User presence tracker</h2>
           <p class="app-note">Track selected usernames and see whether they are online in HBU. Online means their account pinged within the last 2 minutes. Your tracked list is saved in this browser.</p>
           <form class="friends-form" id="owner-presence-form">
@@ -2058,6 +2082,8 @@
           <button class="button" id="owner-presence-refresh" type="button">Refresh statuses</button>
           <p class="app-note" id="owner-presence-status" role="status" aria-live="polite"></p>
           <ul class="owner-list" id="owner-presence-list"></ul>
+          </div>
+          <div class="owner-sec" data-tab="content">
           <h2>Advertisement requests</h2>
           <p class="app-note">Review advertiser images, destination links, contact details, and requested durations. Approved ads appear in the home-screen banner immediately and expire automatically.</p>
           <button class="button" id="owner-ads-refresh" type="button">Refresh ad requests</button>
@@ -2073,6 +2099,8 @@
               <button class="button" id="owner-ad-reject" type="button">Reject request</button>
             </div>
           </div>
+          </div>
+          <div class="owner-sec" data-tab="content">
           <h2>Custom name plates</h2>
           <p class="app-note">Upload an image, crop it to the chat name-plate shape, and assign it to a username. The player can equip or remove it in Settings.</p>
           <form class="settings-form" id="owner-custom-plate-form">
@@ -2090,6 +2118,8 @@
             <button class="button button-primary" id="owner-plate-submit" type="submit">Assign custom name plate</button>
           </form>
           <p class="app-note custom-plate-status" id="owner-plate-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>Accounts</h2>
           <details class="admin-fold" id="owner-accounts">
             <summary>All accounts and their IP addresses</summary>
@@ -2097,6 +2127,8 @@
             <p class="app-note" id="accounts-status"></p>
             <ul class="owner-list" id="accounts-list"></ul>
           </details>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>Device bans</h2>
           <p class="app-note">Block every registered device linked to a username. Device identity is browser storage, so clearing site data or using another browser can create a new device identity.</p>
           <form class="friends-form" id="owner-device-ban-form">
@@ -2105,6 +2137,8 @@
             <button class="button button-primary" type="submit">Ban device</button>
           </form>
           <p class="app-note" id="owner-device-ban-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>Delete by student ID</h2>
           <p class="app-note">Type letters or numbers. Every account whose student ID contains them in that order is listed first, then you confirm to delete them and their messages. Owners are never deleted.</p>
           <form class="friends-form" id="sid-form">
@@ -2114,6 +2148,8 @@
           <p class="app-note" id="sid-status"></p>
           <ul class="owner-list" id="sid-list"></ul>
           <button class="button button-primary" id="sid-delete" type="button" hidden>Delete all of these</button>
+          </div>
+          <div class="owner-sec" data-tab="content">
           <h2>Message archives</h2>
           <p class="app-note">Older global chat messages are archived as JSON when the chat exceeds 100 messages. Private messages are not archived here.</p>
           <label><input type="checkbox" id="archive-auto-delete" disabled> Automatically delete older archives</label>
@@ -2125,6 +2161,8 @@
           <textarea id="archive-json" rows="8" readonly style="width:100%" placeholder="Select an archive to view or copy it"></textarea>
           <button class="button" id="archive-copy" type="button" disabled>Copy JSON</button>
           <button class="button" id="archive-delete" type="button" disabled>Delete selected archive</button>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>AI credits</h2>
           <p class="app-note">Everyone gets 10 free AI credits a month in the App Creator. Give extra credits here (use a negative number to take some away).</p>
           <form class="friends-form" id="credits-form">
@@ -2133,6 +2171,8 @@
             <button class="button button-primary" type="submit">Give credits</button>
           </form>
           <p class="app-note" id="credits-status"></p>
+          </div>
+          <div class="owner-sec" data-tab="content">
           <h2>Update logs</h2>
           <p class="app-note">Post a new entry for the Logs app. Everyone can read it.</p>
           <form class="friends-form" id="log-form" style="flex-wrap:wrap">
@@ -2142,6 +2182,8 @@
           </form>
           <p class="app-note" id="log-status"></p>
           <ul class="owner-list" id="log-owner-list"></ul>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>Roles</h2>
           <p class="app-note">Make roles and pick which commands each one can use. Changes apply to everyone right away. "Staff" roles also get the admin panel and can talk while the chat is locked.</p>
           <form class="friends-form" id="role-new-form">
@@ -2151,6 +2193,7 @@
           </form>
           <p class="app-note" id="role-status"></p>
           <div class="role-editor" id="role-editor"></div>
+          </div>
         </div>
       </div>
       <span class="win-resize" aria-hidden="true"></span>
@@ -2641,8 +2684,8 @@
       window.setTimeout(() => toast.classList.add("toast-out"), 5000);
       window.setTimeout(() => toast.remove(), 5400);
     }
-    // Keep in sync with the cron in .github/workflows/daily-supabase-restart.yml.
-    const RESTART_UTC_MINUTES = [11 * 60, 19 * 60];
+    // Keep in sync with the cron in .github/workflows/daily-supabase-restart.yml (every 2 hours on even UTC hours; 24:00 covers the wrap to midnight).
+    const RESTART_UTC_MINUTES = Array.from({ length: 13 }, (_, i) => i * 120);
     function restartNoticeStage(date) {
       const currentMinute = date.getUTCHours() * 60 + date.getUTCMinutes();
       for (const restartMinute of RESTART_UTC_MINUTES) {
@@ -5533,6 +5576,31 @@
     const archiveJson = document.querySelector("#archive-json");
     const archiveCopy = document.querySelector("#archive-copy");
     const archiveDelete = document.querySelector("#archive-delete");
+    const ownerWin = document.querySelector("#win-owner");
+    document.querySelectorAll("#owner-tabs .owner-tab").forEach(tab => tab.addEventListener("click", () => {
+      ownerWin.dataset.ownerTab = tab.dataset.tab;
+      document.querySelectorAll("#owner-tabs .owner-tab").forEach(other => {
+        const active = other === tab;
+        other.classList.toggle("active", active);
+        other.setAttribute("aria-selected", String(active));
+      });
+    }));
+    const ownerResetButton = document.querySelector("#owner-reset-now");
+    const ownerResetStatus = document.querySelector("#owner-reset-status");
+    ownerResetButton.addEventListener("click", async () => {
+      if (!confirm("Restart the HBU servers now? Chat and apps may be unavailable for a few minutes.")) return;
+      ownerResetButton.disabled = true;
+      showToast(restartNoticeText.now);
+      ownerResetStatus.textContent = "Restarting...";
+      try {
+        await adminCall("admin_owner_restart");
+        ownerResetStatus.textContent = "Restart requested. Servers will be back in a few minutes.";
+      } catch (error) {
+        ownerResetStatus.textContent = error.message;
+      } finally {
+        ownerResetButton.disabled = false;
+      }
+    });
     const archiveAutoDelete = document.querySelector("#archive-auto-delete");
     let selectedArchive = null;
     async function loadArchiveAutoDelete() {

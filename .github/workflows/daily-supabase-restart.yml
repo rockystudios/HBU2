@@ -1,9 +1,9 @@
-name: Daily Supabase restart
+name: Supabase restart
 
 on:
   schedule:
-    # 06:00 and 14:00 UTC-5, expressed in UTC.
-    - cron: "0 11,19 * * *"
+    # Every 2 hours on even UTC hours.
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 permissions:

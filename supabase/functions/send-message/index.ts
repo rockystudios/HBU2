@@ -1156,6 +1156,20 @@ async function handleOwner(action: string, staff: string, body: Record<string, u
     }
     throw new UserError("Unknown advertising request action.", 400);
   }
+  if (action === "admin_owner_restart") {
+    if (staff.toLowerCase() !== "rocky") throw new UserError("Only the owner can restart the servers.", 403);
+    const token = Deno.env.get("RESTART_ACCESS_TOKEN") ?? "";
+    const ref = new URL(SUPABASE_URL).hostname.split(".")[0];
+    if (!token) {
+      throw new UserError("Restart is not set up. Add a RESTART_ACCESS_TOKEN secret (a Supabase access token) to the send-message function.", 500);
+    }
+    const response = await fetch(`https://api.supabase.com/v1/projects/${ref}/restart`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new UserError(`Supabase refused the restart (HTTP ${response.status}).`, 502);
+    return json({ ok: true });
+  }
   if (action === "admin_owner_presence") {
     if (staff.toLowerCase() !== "rocky") throw new UserError("Only the owner can monitor account presence.", 403);
     const cutoff = encodeURIComponent(new Date(Date.now() - 120000).toISOString());
