@@ -2624,6 +2624,28 @@
       window.setTimeout(() => toast.classList.add("toast-out"), 5000);
       window.setTimeout(() => toast.remove(), 5400);
     }
+    // Keep in sync with the cron in .github/workflows/daily-supabase-restart.yml (06:00 UTC).
+    const RESTART_UTC_MINUTES = 6 * 60;
+    function restartNoticeStage(date) {
+      const untilRestart = RESTART_UTC_MINUTES - (date.getUTCHours() * 60 + date.getUTCMinutes());
+      if (untilRestart > 5 && untilRestart <= 10) return "10";
+      if (untilRestart > 0 && untilRestart <= 5) return "5";
+      if (untilRestart <= 0 && untilRestart > -10) return "now";
+      return "";
+    }
+    const restartNoticeText = {
+      "10": "Scheduled maintenance: HBU restarts its servers in about 10 minutes (06:00 UTC).",
+      "5": "Scheduled maintenance: HBU restarts its servers in about 5 minutes (06:00 UTC).",
+      "now": "HBU servers are restarting now. Chat and apps may be unavailable for a few minutes."
+    };
+    let lastRestartStage = "";
+    function checkRestartNotice() {
+      const stage = restartNoticeStage(new Date());
+      if (stage && stage !== lastRestartStage) showToast(restartNoticeText[stage]);
+      lastRestartStage = stage;
+    }
+    checkRestartNotice();
+    window.setInterval(checkRestartNotice, 30000);
     [messageStatus, adminStatus].forEach(node => {
       new MutationObserver(() => {
         const text = node.textContent.trim();
