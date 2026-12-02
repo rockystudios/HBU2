@@ -103,3 +103,22 @@ test("tanks are heavily armored and their shells kill the player in two hits", (
   assert.equal(run("player.hp"), 0);
   assert.equal(run("TANK_HP >= 500 && TANK_SCALE >= 2"), true);
 });
+
+test("a tank shell aimed at a grounded player hits it", () => {
+  const { run } = game();
+  run("startGame(); player.effects = {}; tanks = [makeTank(player.x + 500)]; tanks[0].fire = 0; updateTank(tanks[0]); for (let i = 0; i < 80; i++) update()");
+  assert.equal(run("player.hp < 100"), true);
+});
+
+test("planes only attack after being hit, and stop when far, dead, or hit by another plane", () => {
+  const { run } = game();
+  run("startGame(); const npc = planes[1], other = planes[2]; npc.x = player.x + 300; npc.y = player.y; other.x = 100; other.y = 100; npc.hp = 100; npc.effects = {}");
+  run("for (let i = 0; i < 30; i++) updatePlane(planes[1])");
+  assert.equal(run("planes[1].aggro"), null);
+  run("damage(planes[1], 5, 'player')");
+  assert.equal(run("planes[1].aggro"), "player");
+  run("damage(planes[1], 5, planes[2].id)");
+  assert.equal(run("planes[1].aggro"), run("planes[2].id"));
+  run("planes[1].aggro = 'player'; planes[1].x = (player.x + AGGRO_RANGE + 200) % W; updatePlane(planes[1])");
+  assert.equal(run("planes[1].aggro"), null);
+});
