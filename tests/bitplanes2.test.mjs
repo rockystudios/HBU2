@@ -74,16 +74,16 @@ test("the platform spans the whole world so the player lands anywhere", () => {
 
 test("tanks stay on the platform and shoot at the player", () => {
   const { run } = game();
-  run("startGame(); tanks = [makeTank(player.x + 400)]; tanks[0].fire = 0; player.y = RUNWAY.y - 200; updateTank(tanks[0])");
+  run("startGame(); tanks = [makeTank(player.x + 400)]; tanks[0].fire = 0; player.y = RUNWAY.y - 200; player.tankProtected = false; updateTank(tanks[0])");
   assert.equal(run("shells.length"), 1);
   run("for (let i = 0; i < 60; i++) updateTank(tanks[0])");
   assert.equal(run("tanks[0].x < player.x + 400"), true);
 });
 
-test("destroying a tank awards two kills and the tank later returns", () => {
+test("destroying a tank awards three kills and the tank later returns", () => {
   const { run } = game();
   run("startGame(); tanks = [makeTank(1000)]; damageTank(tanks[0], TANK_HP, 'player')");
-  assert.equal(run("player.kills"), 2);
+  assert.equal(run("player.kills"), 3);
   assert.equal(run("tanks[0].hp"), 0);
   run("for (let i = 0; i < 601; i++) updateTank(tanks[0])");
   assert.equal(run("tanks[0].hp === TANK_HP"), true);
@@ -95,19 +95,47 @@ test("player bullets damage tanks", () => {
   assert.equal(run("tanks[0].hp === TANK_HP - 20"), true);
 });
 
-test("tanks are heavily armored and their shells kill the player in two hits", () => {
+test("tanks have less armor and their shells kill the player in two hits", () => {
   const { run } = game();
-  run("startGame(); player.effects = {}; shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
+  run("startGame(); player.effects = {}; player.tankProtected = false; shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
   assert.equal(run("player.hp"), 50);
   run("shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
   assert.equal(run("player.hp"), 0);
-  assert.equal(run("TANK_HP >= 500 && TANK_SCALE >= 2"), true);
+  assert.equal(run("TANK_HP"), 300);
+  assert.equal(run("TANK_SCALE >= 2"), true);
 });
 
-test("a tank shell aimed at a grounded player hits it", () => {
+test("a tank shell aimed at a player who has landed hits it", () => {
   const { run } = game();
-  run("startGame(); player.effects = {}; tanks = [makeTank(player.x + 500)]; tanks[0].fire = 0; updateTank(tanks[0]); for (let i = 0; i < 80; i++) update()");
+  run("startGame(); player.effects = {}; player.tankProtected = false; tanks = [makeTank(player.x + 500)]; tanks[0].fire = 0; updateTank(tanks[0]); for (let i = 0; i < 80; i++) update()");
   assert.equal(run("player.hp < 100"), true);
+});
+
+test("tanks cannot shoot or damage a player before takeoff, including after respawn", () => {
+  const { run } = game();
+  run("startGame(); planes = [player]; pickups = []; tanks = [makeTank(player.x + 400)]; tanks[0].fire = 0; for (let i = 0; i < 180; i++) update()");
+  assert.equal(run("shells.length"), 0);
+  assert.equal(run("player.hp"), 100);
+  run("shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
+  assert.equal(run("player.hp"), 100);
+  assert.equal(run("shells.length"), 0);
+  run("keys.w = true; for (let i = 0; i < 30; i++) updatePlane(player); keys.a = true; updatePlane(player)");
+  assert.equal(run("player.tankProtected"), false);
+  run("tanks[0].x = player.x + 400; tanks[0].fire = 0; updateTank(tanks[0])");
+  assert.equal(run("shells.length"), 1);
+  run("player.hp = 0; player.respawn = 1; updatePlane(player); player.effects = {}; keys.w = false; keys.a = false; shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
+  assert.equal(run("player.tankProtected"), true);
+  assert.equal(run("player.hp"), 100);
+  assert.equal(run("shells.length"), 0);
+});
+
+test("a player's bomb cannot hurt its owner but still damages enemies and tanks", () => {
+  const { run } = game();
+  run("startGame(); planes = planes.slice(0, 2); pickups = []; player.x = 1000; player.y = RUNWAY.y - 14 * TANK_SCALE; player.onGround = false; player.speed = 0; player.effects = {}; planes[1].x = player.x + 80; planes[1].y = player.y; planes[1].fire = 999; planes[1].effects = {}; tanks = [makeTank(player.x + 40)]; bombs = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 1, owner: 'player' }]; update()");
+  assert.equal(run("player.hp"), 100);
+  assert.equal(run("planes[1].hp"), 0);
+  assert.equal(run("tanks[0].hp"), 200);
+  assert.equal(run("player.kills"), 1);
 });
 
 test("planes attack nearby planes normally and prioritize whoever last hit them", () => {
@@ -150,6 +178,6 @@ test("team planes retaliate against enemies but never target teammates", () => {
 
 test("tanks with a fractional fire timer still fire at a nearby player", () => {
   const { run } = game();
-  run("startGame(); planes = [player]; tanks = [makeTank(player.x + 500)]; tanks[0].fire = 40.37; let made = 0; for (let i = 0; i < 200; i++) { const n = shells.length; update(); if (shells.length > n) made++; }");
+  run("startGame(); planes = [player]; player.tankProtected = false; tanks = [makeTank(player.x + 500)]; tanks[0].fire = 40.37; let made = 0; for (let i = 0; i < 200; i++) { const n = shells.length; update(); if (shells.length > n) made++; }");
   assert.equal(run("made > 0"), true);
 });
