@@ -37,6 +37,25 @@ test("manifest script discovers games/<letter>/<game> folders", async () => {
   ]);
 });
 
+test("manifest discovers games in the literal 0-9 folder", async t => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const root = await mkdtemp(`${tmpdir()}/games-numeric-`);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const [folder, slug] of [["0-9", "2048"], ["0-9", "3d-game"], ["other", "ignored"]]) {
+    const dir = `${root}/games/${folder}/${slug}`;
+    await mkdir(dir, { recursive: true });
+    await writeFile(`${dir}/index.html`, `<title>${slug}</title>`);
+  }
+  await writeFile(`${root}/games/0-9/2048/icon.png`, "image");
+  const games = await buildManifest(root);
+  assert.deepEqual(games.map(game => game.url), [
+    "games/0-9/2048/index.html",
+    "games/0-9/3d-game/index.html",
+  ]);
+  assert.equal(games[0].image, "games/0-9/2048/icon.png");
+});
+
 test("Game Hub keeps the existing app and old Game Hub link working", () => {
   assert.match(page, /data-app="arcade" role="dialog" aria-label="Game Hub"/);
   assert.match(page, /"#gamehub": "arcade"/);
