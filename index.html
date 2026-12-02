@@ -8093,8 +8093,8 @@
     async function fetchProfile(name) {
       const [info] = await Promise.all([
         rpc("hbu_social_profile", { ...walletAuth(), p_target: name }),
-        loadPlates(true),
-        loadAvatars(true),
+        loadPlates(),
+        loadAvatars(),
       ]);
       return info;
     }

@@ -65,6 +65,10 @@ function getRouteLimit(path: string, method: string, body: Uint8Array | null) {
     }
   }
   if (/^\/rest\/v1\/rpc\/hbu_(?:wallet|plates)$/.test(path)) return { name: "wallet_read", ip: 120, device: 60, window: 60 };
+  // Profile reads share school networks but must not consume the write RPC budget.
+  if (method === "POST" && /^\/rest\/v1\/rpc\/hbu_(?:social_profile|profile_followers)$/.test(path)) {
+    return { name: "profile_read", ip: 240, device: 20, window: 60 };
+  }
   if (/^\/rest\/v1\/rpc\/hbu_survival_sync$/.test(path)) return { name: "survival_sync", ip: 1200, device: 40, window: 60 };
   if (/^\/rest\/v1\/rpc\/hbu_(?:spin|gamble|buy_plate|equip_plate|transfer_coins)$/.test(path)) return { name: "economy_action", ip: 60, device: 20, window: 60 };
   if (/^\/rest\/v1\/rpc\/hbu_(?:inbox|dm_partners|get_dms)$/.test(path)) return { name: "dm_read", ip: 120, device: 60, window: 60 };
