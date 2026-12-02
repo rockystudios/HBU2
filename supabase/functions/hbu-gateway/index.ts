@@ -105,6 +105,20 @@ async function checkLimit(subject: string, route: string, limit: number, windowS
   return await response.json() === true;
 }
 
+const BAD_AUTH_LIMIT = 30;
+const BAD_AUTH_WINDOW = 300;
+
+// Failed password attempts are counted per network; once over the limit,
+// every request from it is refused until the window rolls over.
+async function isBadAuthBlocked(subject: string) {
+  const bucket = Math.floor(Date.now() / 1000 / BAD_AUTH_WINDOW) * BAD_AUTH_WINDOW;
+  const url = `${SUPABASE_URL}/rest/v1/hbu_edge_rate_buckets?select=hits&subject=eq.${encodeURIComponent(subject)}&action=eq.bad_auth&window_start=eq.${bucket}&limit=1`;
+  const response = await fetch(url, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } });
+  if (!response.ok) throw new Error("bad-auth lookup failed");
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length > 0 && Number(rows[0].hits) > BAD_AUTH_LIMIT;
+}
+
 async function hashedIp(req: Request) {
   const raw = (req.headers.get("cf-connecting-ip") ??
     req.headers.get("x-real-ip") ??
@@ -164,9 +178,18 @@ Deno.serve(async (req: Request) => {
     body = bytes;
   }
 
+  const clientIp = await hashedIp(req);
+  try {
+    if (await isBadAuthBlocked(clientIp)) {
+      return json({ error: "Too many failed login attempts. Please wait a few minutes." }, 429);
+    }
+  } catch (error) {
+    console.error("HBU2 bad-auth check failed:", error);
+  }
+
   if (!isMessageHistoryRead(target, req.method)) {
     try {
-      const ip = await hashedIp(req);
+      const ip = clientIp;
       const route = getRouteLimit(pathname, req.method, body);
       const ipAllowed = await checkLimit(ip, route.name, route.ip, route.window);
       if (!ipAllowed) return json({ error: "Network request limit reached. Please wait." }, 429);
@@ -229,6 +252,12 @@ Deno.serve(async (req: Request) => {
       body: body && req.method !== "GET" && req.method !== "HEAD" ? body : undefined,
       redirect: "manual",
     });
+    if (upstream.status >= 400 && upstream.status < 500 && req.method === "POST") {
+      const text = await upstream.clone().text().catch(() => "");
+      if (/Wrong username or password/i.test(text)) {
+        await checkLimit(clientIp, "bad_auth", BAD_AUTH_LIMIT, BAD_AUTH_WINDOW).catch(() => true);
+      }
+    }
     const responseHeaders = new Headers(upstream.headers);
     for (const [name, value] of Object.entries(CORS_HEADERS)) responseHeaders.set(name, value);
     responseHeaders.set("Cache-Control", "no-store");
