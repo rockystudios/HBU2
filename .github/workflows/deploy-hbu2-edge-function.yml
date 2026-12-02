@@ -8,6 +8,7 @@ on:
     paths:
       - "supabase/functions/send-message/**"
       - "supabase/functions/hbu-gateway/**"
+      - "supabase/functions/platformer-rooms/**"
       - ".github/workflows/deploy-hbu2-edge-function.yml"
 
 permissions:
@@ -34,3 +35,5 @@ jobs:
         run: supabase functions deploy send-message --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
       - name: Deploy hbu-gateway
         run: supabase functions deploy hbu-gateway --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
+      - name: Deploy platformer-rooms
+        run: supabase functions deploy platformer-rooms --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
