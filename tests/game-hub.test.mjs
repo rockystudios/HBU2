@@ -20,7 +20,7 @@ test("Game Hub keeps Geo Dash and loads every game from the manifest", async () 
   assert.ok(manifest.games.length >= 4);
   for (const game of manifest.games) {
     await access(new URL(`../${game.url}`, import.meta.url));
-    if (game.image) await access(new URL(`../${game.image}`, import.meta.url));
+    if (game.image && !game.image.startsWith("https://")) await access(new URL(`../${game.image}`, import.meta.url));
   }
 });
 
@@ -54,6 +54,32 @@ test("manifest discovers games in the literal 0-9 folder", async t => {
     "games/0-9/3d-game/index.html",
   ]);
   assert.equal(games[0].image, "games/0-9/2048/icon.png");
+});
+
+test("Lunamix placeholders use game artwork without overriding real local images", async t => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const root = await mkdtemp(`${tmpdir()}/games-artwork-`);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const [slug, remoteIcon] of [
+    ["remote", "https://example.com/art.png"],
+    ["local", "https://example.com/art.png"],
+    ["missing", ""],
+    ["unsafe", "javascript:alert(1)"],
+  ]) {
+    const dir = `${root}/games/a/${slug}`;
+    await mkdir(dir, { recursive: true });
+    await writeFile(`${dir}/index.html`, "<title>Game</title>");
+    await writeFile(`${dir}/icon.svg`, "<svg><text>LUNAMIX</text></svg>");
+    await writeFile(`${dir}/game.json`, JSON.stringify({ icon: "icon.svg", remoteIcon }));
+  }
+  await writeFile(`${root}/games/a/local/cover.png`, "image");
+  const games = await buildManifest(root);
+  const images = Object.fromEntries(games.map(game => [game.id, game.image]));
+  assert.equal(images.remote, "https://example.com/art.png");
+  assert.equal(images.local, "games/a/local/cover.png");
+  assert.equal(images.missing, "");
+  assert.equal(images.unsafe, "");
 });
 
 test("Game Hub keeps the existing app and old Game Hub link working", () => {
