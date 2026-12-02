@@ -7586,7 +7586,8 @@
         main.className = "button button-primary";
         main.type = "button";
         const mineApp = Boolean(account) && String(row.owner).toLowerCase() === account.username.toLowerCase();
-        const needsPay = row.price > 0 && !mineApp && !(installed && userApps.get(row.id).row.unlocked);
+        const ownerFreeGame = isOwner() && (row.is_game === true || row.is_game === null);
+        const needsPay = row.price > 0 && !mineApp && !ownerFreeGame && !(installed && userApps.get(row.id).row.unlocked);
         main.textContent = needsPay ? `Buy · ${priceText}` : installed ? "Open" : "Install";
         main.addEventListener("click", async () => {
           if (!account) { storeNote.textContent = "Log in from Messages to install apps."; return; }

@@ -121,7 +121,9 @@ After `supabase/all.sql`, `supabase/all.sql`, and `supabase/all.sql` are install
 
 The current `supabase/all.sql` also formats existing and future social post bodies: first and last words and words longer than three characters start uppercase; other words start lowercase. URLs are left unchanged. This permanently rewrites existing post text, so back up the database before applying it. Comments, chat messages and app source code are not formatted.
 
-Run `supabase/all.sql` before the updated `supabase/all.sql`. Creators choose Game or Other app when publishing; only game names use the same capitalization rule. Older apps have no stored type and cannot be reliably classified automatically. In App Creator, select an existing game, choose Game and click Save type to format its name without republishing its code. Other apps remain unchanged.
+Creators choose Game or Other app when publishing; only game names use the same capitalization rule. Older apps have no stored type and cannot be reliably classified automatically. In App Creator, select an existing game, choose Game and click Save type to format its name without republishing its code. Other apps remain unchanged.
+
+Rocky can install and play public paid games for free, including daily-priced games. Legacy apps without a type are also free for Rocky until classified; apps explicitly marked Other app retain their normal prices. Other users' prices are unchanged.
 
 ## Casino and streak rewards
 
