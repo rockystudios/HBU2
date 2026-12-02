@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
 import vm from "node:vm";
+import { buildManifest } from "../scripts/build-games-manifest.mjs";
 
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const start = page.indexOf("    const games = [");
@@ -9,19 +10,31 @@ const end = page.indexOf("    const homeView", start);
 assert.ok(start >= 0 && end > start);
 const games = vm.runInNewContext(page.slice(start, end) + "\ngames");
 
-test("Game Hub includes the three games with local game links and images", async () => {
-  for (const [id, url, image] of [
-    ["geo-dash-webport", "geo/index.html", "geo/icon.png"],
-    ["neon-pulse", "games/p/platformer/index.html", "assets/game-covers/neon-pulse.png"],
-    ["bitplanes-2", "games/b/bitplanes2/index.html", "assets/game-covers/bitplanes-2.png"],
-  ]) {
-    const game = games.find(item => item.id === id);
-    assert.ok(game, id);
-    assert.equal(game.url, url);
-    assert.equal(game.image, image);
-    await access(new URL(`../${url}`, import.meta.url));
-    await access(new URL(`../${image}`, import.meta.url));
+test("Game Hub keeps Geo Dash and loads every game from the manifest", async () => {
+  const geo = games.find(item => item.id === "geo-dash-webport");
+  assert.equal(geo.url, "geo/index.html");
+  await access(new URL("../geo/icon.png", import.meta.url));
+  assert.match(page, /fetch\("games\/games\.json"/);
+  const manifest = JSON.parse(await readFile(new URL("../games/games.json", import.meta.url), "utf8"));
+  assert.deepEqual(manifest, { games: await buildManifest() });
+  assert.ok(manifest.games.length >= 4);
+  for (const game of manifest.games) {
+    await access(new URL(`../${game.url}`, import.meta.url));
+    if (game.image) await access(new URL(`../${game.image}`, import.meta.url));
   }
+});
+
+test("manifest script discovers games/<letter>/<game> folders", async () => {
+  const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const root = await mkdtemp(`${tmpdir()}/games-`);
+  await mkdir(`${root}/games/z/zig-zag`, { recursive: true });
+  await writeFile(`${root}/games/z/zig-zag/index.html`, "<title>Zig Zag</title>");
+  await writeFile(`${root}/games/z/zig-zag/cover.png`, "x");
+  const result = { games: await buildManifest(root) };
+  assert.deepEqual(result.games.map(g => [g.id, g.name, g.url, g.image]), [
+    ["zig-zag", "Zig Zag", "games/z/zig-zag/index.html", "games/z/zig-zag/cover.png"],
+  ]);
 });
 
 test("Game Hub keeps the existing app and old Game Hub link working", () => {

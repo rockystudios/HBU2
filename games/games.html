@@ -245,20 +245,6 @@
             <span class="game-meta">Rhythm · Platformer ↗</span>
           </div>
         </a>
-        <a class="game-card" href="https://rockystudios.github.io/HBU2/games/p/platformer">
-          <img class="game-icon" src="../assets/game-covers/neon-pulse.png" alt="">
-          <div class="game-info">
-            <span class="game-name">Neon Pulse</span>
-            <span class="game-meta">Platformer ↗</span>
-          </div>
-        </a>
-        <a class="game-card" href="https://rockystudios.github.io/HBU2/games/b/bitplanes2/">
-          <img class="game-icon" src="../assets/game-covers/bitplanes-2.png" alt="">
-          <div class="game-info">
-            <span class="game-name">BitPlanes II</span>
-            <span class="game-meta">Survival ↗</span>
-          </div>
-        </a>
       </div>
 
       <div class="footer-note">
@@ -268,5 +254,31 @@
     </div>
   </div>
 
+  <script>
+    fetch("games.json", { cache: "no-cache" }).then(r => r.json()).then(({ games }) => {
+      const grid = document.querySelector(".game-grid");
+      for (const g of games) {
+        const a = document.createElement("a");
+        a.className = "game-card";
+        a.href = "../" + g.url;
+        const img = document.createElement("img");
+        img.className = "game-icon";
+        img.alt = "";
+        img.src = "../" + g.image;
+        const info = document.createElement("div");
+        info.className = "game-info";
+        const name = document.createElement("span");
+        name.className = "game-name";
+        name.textContent = g.name;
+        const meta = document.createElement("span");
+        meta.className = "game-meta";
+        meta.textContent = g.genre + " ↗";
+        info.append(name, meta);
+        if (g.image) a.append(img);
+        a.append(info);
+        grid.append(a);
+      }
+    }).catch(() => {});
+  </script>
 </body>
 </html>
