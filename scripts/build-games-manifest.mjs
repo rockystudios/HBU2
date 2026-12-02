@@ -1,5 +1,5 @@
-// Scans games/<letter>/<game>/ and writes games/games.json for the Game Hub.
-// Optional games/<letter>/<game>/game.json: { name, genre|category, emoji, icon|cover }.
+// Scans games/<letter or 0-9>/<game>/ and writes games/games.json for the Game Hub.
+// Optional game.json: { name, genre|category, emoji, icon|cover }.
 import { readdir, readFile, writeFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -45,7 +45,7 @@ export async function buildManifest(baseDir = root) {
   const gamesDir = path.join(baseDir, "games");
   const games = [];
   const seen = new Set();
-  const letters = (await readdir(gamesDir, { withFileTypes: true })).filter(entry => entry.isDirectory() && /^[a-z0-9]$/i.test(entry.name));
+  const letters = (await readdir(gamesDir, { withFileTypes: true })).filter(entry => entry.isDirectory() && (/^[a-z0-9]$/i.test(entry.name) || entry.name === "0-9"));
   for (const letter of letters.map(entry => entry.name).sort()) {
     const letterDir = path.join(gamesDir, letter);
     const entries = (await readdir(letterDir, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();

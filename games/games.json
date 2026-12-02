@@ -1,6 +1,270 @@
 {
   "games": [
     {
+      "id": "10-minutes-till-dawn",
+      "name": "10 Minutes Till Dawn",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/0-9/10-minutes-till-dawn/icon.svg",
+      "url": "games/0-9/10-minutes-till-dawn/index.html"
+    },
+    {
+      "id": "100-pong",
+      "name": "100 Pong",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/0-9/100-pong/icon.svg",
+      "url": "games/0-9/100-pong/index.html"
+    },
+    {
+      "id": "100-unicorn",
+      "name": "$100 Unicorn",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/0-9/100-unicorn/icon.svg",
+      "url": "games/0-9/100-unicorn/index.html"
+    },
+    {
+      "id": "1v1-space",
+      "name": "1v1 Space",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/0-9/1v1-space/icon.svg",
+      "url": "games/0-9/1v1-space/index.html"
+    },
+    {
+      "id": "1v1lol",
+      "name": "1v1.lol",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/0-9/1v1lol/icon.webp",
+      "url": "games/0-9/1v1lol/index.html"
+    },
+    {
+      "id": "2048-multitask",
+      "name": "2048 Multitask",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "games/0-9/2048-multitask/icon.svg",
+      "url": "games/0-9/2048-multitask/index.html"
+    },
+    {
+      "id": "3-pandas-1",
+      "name": "3 Pandas 1",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "games/0-9/3-pandas-1/icon.svg",
+      "url": "games/0-9/3-pandas-1/index.html"
+    },
+    {
+      "id": "3d-bowling",
+      "name": "3D Bowling",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "games/0-9/3d-bowling/icon.svg",
+      "url": "games/0-9/3d-bowling/index.html"
+    },
+    {
+      "id": "3d-car-simulator",
+      "name": "3D Car Simulator",
+      "genre": "Driving",
+      "emoji": "🎮",
+      "image": "games/0-9/3d-car-simulator/icon.svg",
+      "url": "games/0-9/3d-car-simulator/index.html"
+    },
+    {
+      "id": "3d-moto-simulator-2",
+      "name": "3D Moto Simulator 2",
+      "genre": "Driving",
+      "emoji": "🎮",
+      "image": "games/0-9/3d-moto-simulator-2/icon.svg",
+      "url": "games/0-9/3d-moto-simulator-2/index.html"
+    },
+    {
+      "id": "4x4-drive-offroad",
+      "name": "4x4 Drive Offroad",
+      "genre": "Driving",
+      "emoji": "🎮",
+      "image": "games/0-9/4x4-drive-offroad/icon.svg",
+      "url": "games/0-9/4x4-drive-offroad/index.html"
+    },
+    {
+      "id": "8bit-fiesta",
+      "name": "8bit Fiesta",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/0-9/8bit-fiesta/icon.svg",
+      "url": "games/0-9/8bit-fiesta/index.html"
+    },
+    {
+      "id": "9007199254740992",
+      "name": "9007199254740992",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/0-9/9007199254740992/icon.svg",
+      "url": "games/0-9/9007199254740992/index.html"
+    },
+    {
+      "id": "99-balls",
+      "name": "99 Balls",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "games/0-9/99-balls/icon.svg",
+      "url": "games/0-9/99-balls/index.html"
+    },
+    {
+      "id": "a-dance-of-fire-and-ice",
+      "name": "A Dance of Fire and Ice",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/a/a-dance-of-fire-and-ice/icon.png",
+      "url": "games/a/a-dance-of-fire-and-ice/index.html"
+    },
+    {
+      "id": "a-dark-room",
+      "name": "A Dark Room",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "games/a/a-dark-room/icon.png",
+      "url": "games/a/a-dark-room/index.html"
+    },
+    {
+      "id": "a-grim-chase",
+      "name": "A Grim Chase",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/a/a-grim-chase/icon.svg",
+      "url": "games/a/a-grim-chase/index.html"
+    },
+    {
+      "id": "a-grim-love-tale",
+      "name": "A Grim Love Tale",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/a/a-grim-love-tale/icon.svg",
+      "url": "games/a/a-grim-love-tale/index.html"
+    },
+    {
+      "id": "a-maniac",
+      "name": "A Maniac",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/a/a-maniac/icon.svg",
+      "url": "games/a/a-maniac/index.html"
+    },
+    {
+      "id": "a-pretty-odd-bunny",
+      "name": "A Pretty Odd Bunny",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "games/a/a-pretty-odd-bunny/icon.svg",
+      "url": "games/a/a-pretty-odd-bunny/index.html"
+    },
+    {
+      "id": "a-small-world-cup",
+      "name": "A Small World Cup",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "games/a/a-small-world-cup/icon.svg",
+      "url": "games/a/a-small-world-cup/index.html"
+    },
+    {
+      "id": "abandoned",
+      "name": "Abandoned",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "games/a/abandoned/icon.svg",
+      "url": "games/a/abandoned/index.html"
+    },
+    {
+      "id": "achievementunlocked",
+      "name": "Achievementunlocked",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/a/achievementunlocked/icon.svg",
+      "url": "games/a/achievementunlocked/index.html"
+    },
+    {
+      "id": "acid-bunny",
+      "name": "Acid Bunny",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "games/a/acid-bunny/icon.svg",
+      "url": "games/a/acid-bunny/index.html"
+    },
+    {
+      "id": "acid-bunny-2",
+      "name": "Acid Bunny 2",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "games/a/acid-bunny-2/icon.jpg",
+      "url": "games/a/acid-bunny-2/index.html"
+    },
+    {
+      "id": "adventure-boy-jailbreak",
+      "name": "Adventure Boy Jailbreak",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "games/a/adventure-boy-jailbreak/icon.svg",
+      "url": "games/a/adventure-boy-jailbreak/index.html"
+    },
+    {
+      "id": "adventure-capitolists",
+      "name": "Adventure Capitolists",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "games/a/adventure-capitolists/icon.svg",
+      "url": "games/a/adventure-capitolists/index.html"
+    },
+    {
+      "id": "adventure-drivers",
+      "name": "Adventure Drivers",
+      "genre": "Driving",
+      "emoji": "🎮",
+      "image": "games/a/adventure-drivers/icon.svg",
+      "url": "games/a/adventure-drivers/index.html"
+    },
+    {
+      "id": "afterlife",
+      "name": "Afterlife",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/a/afterlife/icon.svg",
+      "url": "games/a/afterlife/index.html"
+    },
+    {
+      "id": "agario",
+      "name": "Agar.io",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/a/agario/icon.svg",
+      "url": "games/a/agario/index.html"
+    },
+    {
+      "id": "age-of-war",
+      "name": "Age of War",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/a/age-of-war/icon.svg",
+      "url": "games/a/age-of-war/index.html"
+    },
+    {
+      "id": "age-of-war-2",
+      "name": "Age of War 2",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/a/age-of-war-2/icon.svg",
+      "url": "games/a/age-of-war-2/index.html"
+    },
+    {
+      "id": "ages-of-conflict",
+      "name": "Ages of Conflict",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "games/a/ages-of-conflict/icon.svg",
+      "url": "games/a/ages-of-conflict/index.html"
+    },
+    {
       "id": "backrooms",
       "name": "Backrooms",
       "genre": "Adventure",
