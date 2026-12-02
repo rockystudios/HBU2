@@ -123,7 +123,7 @@ The current `supabase/all.sql` also formats existing and future social post bodi
 
 Creators choose Game or Other app when publishing; only game names use the same capitalization rule. Older apps have no stored type and cannot be reliably classified automatically. In App Creator, select an existing game, choose Game and click Save type to format its name without republishing its code. Other apps remain unchanged.
 
-Rocky can install and play public paid games for free, including daily-priced games. Legacy apps without a type are also free for Rocky until classified; apps explicitly marked Other app retain their normal prices. Other users' prices are unchanged.
+Rocky can install and play public paid games for free, including daily-priced games, or use **Test** in the App Store to run one in a temporary window without installing it. Legacy apps without a type are also free for Rocky until classified; apps explicitly marked Other app retain their normal prices. Other users' prices are unchanged.
 
 ## Casino and streak rewards
 
