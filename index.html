@@ -2903,17 +2903,29 @@
 
     async function rpc(fn, args, fetchRequest = fetch) {
       let response;
+      let body;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
       try {
         response = await fetchRequest(`${supabaseRestUrl}/rpc/${fn}`, {
           method: "POST",
           headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
-          body: JSON.stringify(args)
+          body: JSON.stringify(args),
+          signal: controller.signal
+        });
+        body = await response.json().catch(error => {
+          if (controller.signal.aborted) throw error;
+          return null;
         });
       } catch (error) {
         console.warn(`HBU RPC ${fn} could not reach the gateway.`, error);
+        if (controller.signal.aborted) {
+          throw new Error("The HBU service did not respond within 30 seconds. The request may have completed; check before retrying.");
+        }
         throw new Error("Cannot reach the HBU service. Check your connection or use Test account connection.");
+      } finally {
+        clearTimeout(timer);
       }
-      const body = await response.json().catch(() => null);
       if (!response.ok) {
         const message = (typeof body?.message === "string" && body.message)
           || (typeof body?.error === "string" && body.error)

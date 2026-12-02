@@ -10,7 +10,10 @@ const context = vm.createContext({
   supabaseRestUrl: "https://example.test/rest/v1",
   supabaseAnonKey: "test-key",
   hbuDeviceId: () => "device",
-  account: null
+  account: null,
+  AbortController,
+  setTimeout,
+  clearTimeout
 });
 vm.runInContext(definition, context);
 vm.runInContext(formatter, context);
@@ -44,6 +47,19 @@ test("network failures report connection problems, not missing SQL", async () =>
     assert.match(context.sqlAppError(error, "requests", "supabase/more-apps.sql"), /Cannot reach the HBU service/);
     return true;
   });
+});
+
+test("stalled requests stop loading and warn that an operation may have completed", async () => {
+  const original = context.setTimeout;
+  context.setTimeout = callback => original(callback, 0);
+  try {
+    const stalled = (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    });
+    await assert.rejects(context.rpc("hbu_requests_get", {}, stalled), /did not respond within 30 seconds.*may have completed/);
+  } finally {
+    context.setTimeout = original;
+  }
 });
 
 test("gateway token mismatches are reported as gateway problems", async () => {

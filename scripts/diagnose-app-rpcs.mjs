@@ -7,6 +7,17 @@ if (!key || !project) throw new Error("Could not read the public HBU service con
 
 const gateway = `${project}/functions/v1/hbu-gateway`;
 const probes = [
+  {
+    name: "Supabase auth health",
+    url: `${project}/auth/v1/health`,
+    expected: status => status === 200
+  },
+  {
+    name: "gateway preflight",
+    url: `${gateway}/rest/v1/rpc/hbu_leaderboard`,
+    method: "OPTIONS",
+    expected: status => status >= 200 && status < 300
+  },
   ...["hbu_requests_get", "hbu_links_get", "hbu_leaderboard"].map(name => ({
     name,
     url: `${gateway}/rest/v1/rpc/${name}`,
