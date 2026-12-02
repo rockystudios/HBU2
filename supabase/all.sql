@@ -3749,4 +3749,29 @@ notify pgrst, 'reload config';
 -- Direct REST requests without the token should return HTTP 403.
 -- Requests through https://hbu2.schooogle.workers.dev should continue working.
 
+-- ========== ad-expiry-cleanup ==========
+create extension if not exists pg_cron with schema pg_catalog;
+
+create index if not exists hbu_ad_requests_expiry_idx
+  on public.hbu_ad_requests (expires_at) where status = 'approved';
+
+create or replace function public.hbu_delete_expired_ads()
+returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare removed integer;
+begin
+  delete from public.hbu_ad_requests
+  where status = 'expired' or (status = 'approved' and expires_at <= now());
+  get diagnostics removed = row_count;
+  return removed;
+end;
+$$;
+revoke all on function public.hbu_delete_expired_ads() from public, anon, authenticated;
+
+select public.hbu_delete_expired_ads();
+select cron.schedule('hbu-ad-expiry-cleanup', '* * * * *', 'select public.hbu_delete_expired_ads();');
+
 commit;

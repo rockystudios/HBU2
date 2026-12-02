@@ -10,6 +10,7 @@ const [home, form, migration, edge] = await Promise.all([
   sqlSection("advertising.sql"),
   readFile(new URL("supabase/functions/send-message/index.ts", root), "utf8"),
 ]);
+const allSql = await readFile(new URL("supabase/all.sql", root), "utf8");
 
 test("HBU home banner is a first-party advertiser invitation and no external ad scripts remain", () => {
   assert.match(home, /id="home-ad-link" href="advertise\.html"/);
@@ -27,7 +28,8 @@ test("advertiser form collects image, HTTPS destination, contact and duration", 
   assert.match(form, /account-password/);
   assert.match(form, /submit_ad/);
   assert.match(form, /X-HBU-Device-ID/);
-  assert.match(form, /650 \* 1024/);
+  assert.doesNotMatch(form, /file\.size\s*>\s*650/);
+  assert.match(form, /prepareAdImage\(file\)/);
 });
 
 test("database keeps requests private and only exposes the current approved ad", () => {
@@ -38,6 +40,12 @@ test("database keeps requests private and only exposes the current approved ad",
   assert.ok(migration.includes("revoke execute on function public.hbu_submit_ad"));
   assert.match(migration, /ip_address text/);
   assert.match(migration, /submitted_by text/);
+});
+
+test("expired and replaced ads are removed by a restricted scheduled cleanup", () => {
+  assert.match(allSql, /where status = 'expired' or \(status = 'approved' and expires_at <= now\(\)\)/i);
+  assert.match(allSql, /revoke all on function public\.hbu_delete_expired_ads\(\) from public, anon, authenticated/i);
+  assert.match(allSql, /cron\.schedule\('hbu-ad-expiry-cleanup', '\* \* \* \* \*', 'select public\.hbu_delete_expired_ads\(\);'\)/i);
 });
 
 test("Owner review actions are explicitly owner-only", () => {
