@@ -2345,22 +2345,6 @@
         url: "geo/index.html"
       },
       {
-        id: "neon-pulse",
-        name: "Neon Pulse",
-        genre: "Platformer",
-        emoji: "🟦",
-        image: "assets/game-covers/neon-pulse.png",
-        url: "games/p/platformer/index.html"
-      },
-      {
-        id: "bitplanes-2",
-        name: "BitPlanes II",
-        genre: "Survival",
-        emoji: "✈️",
-        image: "assets/game-covers/bitplanes-2.png",
-        url: "games/b/bitplanes2/index.html"
-      },
-      {
         id: "moto-x3m",
         name: "Moto X3M",
         genre: "Racing",
@@ -2872,6 +2856,34 @@
       option.textContent = genre;
       genreFilter.append(option);
     }
+    async function loadGameManifest() {
+      try {
+        const response = await fetch("games/games.json", { cache: "no-cache" });
+        if (!response.ok) return;
+        const manifest = await response.json();
+        const known = new Set(games.map(game => game.id));
+        for (const entry of manifest.games || []) {
+          if (!entry || !entry.id || !entry.url || known.has(entry.id)) continue;
+          known.add(entry.id);
+          const game = { id: entry.id, name: entry.name, genre: entry.genre || "Other", emoji: entry.emoji || "🎮", url: entry.url };
+          if (entry.image) game.image = entry.image;
+          games.push(game);
+        }
+        const existing = new Set([...genreFilter.options].map(option => option.value));
+        for (const genre of [...new Set(games.map(game => game.genre))].sort()) {
+          if (existing.has(genre)) continue;
+          const option = document.createElement("option");
+          option.value = genre;
+          option.textContent = genre;
+          genreFilter.append(option);
+        }
+        renderGames();
+        if (location.hash.startsWith("#play/") && typeof route === "function") route();
+      } catch (error) {
+        console.warn("Could not load games manifest", error);
+      }
+    }
+    loadGameManifest();
     searchInput.addEventListener("input", renderGames);
     genreFilter.addEventListener("change", renderGames);
     libraryFilter.addEventListener("change", renderGames);

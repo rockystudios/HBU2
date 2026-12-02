@@ -1,0 +1,36 @@
+{
+  "games": [
+    {
+      "id": "backrooms",
+      "name": "Backrooms",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "games/b/icon.svg",
+      "url": "games/b/index.html"
+    },
+    {
+      "id": "bitplanes2",
+      "name": "BitPlanes II",
+      "genre": "Survival",
+      "emoji": "✈️",
+      "image": "games/b/bitplanes2/cover.png",
+      "url": "games/b/bitplanes2/index.html"
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft (Eaglercraft)",
+      "genre": "Sandbox",
+      "emoji": "⛏️",
+      "image": "games/m/minecraft/cover.png",
+      "url": "games/m/minecraft/index.html"
+    },
+    {
+      "id": "platformer",
+      "name": "Neon Pulse",
+      "genre": "Platformer",
+      "emoji": "🟦",
+      "image": "games/p/platformer/cover.png",
+      "url": "games/p/platformer/index.html"
+    }
+  ]
+}
