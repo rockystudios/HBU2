@@ -1,5 +1,5 @@
 // Scans games/<letter or 0-9>/<game>/ and writes games/games.json for the Game Hub.
-// Optional game.json: { name, genre|category, emoji, icon|cover }.
+// Optional game.json: { name, genre|category, emoji, icon|cover, remoteIcon }.
 import { readdir, readFile, writeFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -21,7 +21,24 @@ function genreCase(value) {
 async function findImage(dir, meta) {
   const names = [meta.cover, meta.icon].filter(name => typeof name === "string" && !/^[a-z]+:|^\/\//i.test(name));
   for (const name of IMAGE_NAMES) for (const ext of IMAGE_EXTS) names.push(`${name}.${ext}`);
-  for (const name of names) if (await exists(path.join(dir, name))) return name;
+  let placeholder = false;
+  for (const name of new Set(names)) {
+    const file = path.join(dir, name);
+    if (!(await exists(file))) continue;
+    if (/\.svg$/i.test(name) && /lunamix/i.test(await readFile(file, "utf8"))) {
+      placeholder = true;
+      continue;
+    }
+    return name;
+  }
+  if (placeholder && typeof meta.remoteIcon === "string") {
+    try {
+      const url = new URL(meta.remoteIcon);
+      if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+    }
+  }
   return "";
 }
 
@@ -36,7 +53,7 @@ async function describe(dir, slug, urlBase) {
     name,
     genre: genreCase(meta.genre || meta.category),
     emoji: typeof meta.emoji === "string" && meta.emoji ? meta.emoji : "🎮",
-    image: image ? `${urlBase}/${image}` : "",
+    image: image && !image.startsWith("https://") ? `${urlBase}/${image}` : image,
     url: `${urlBase}/index.html`
   };
 }

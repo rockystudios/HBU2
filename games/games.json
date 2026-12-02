@@ -5,7 +5,7 @@
       "name": "10 Minutes Till Dawn",
       "genre": "Action",
       "emoji": "🎮",
-      "image": "games/0-9/10-minutes-till-dawn/icon.svg",
+      "image": "https://iloveshorty.github.io/img/10m.webp",
       "url": "games/0-9/10-minutes-till-dawn/index.html"
     },
     {
@@ -13,7 +13,7 @@
       "name": "100 Pong",
       "genre": "Retro",
       "emoji": "🎮",
-      "image": "games/0-9/100-pong/icon.svg",
+      "image": "https://iloveshorty.github.io/img/100pong.webp",
       "url": "games/0-9/100-pong/index.html"
     },
     {
@@ -21,7 +21,7 @@
       "name": "$100 Unicorn",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/0-9/100-unicorn/icon.svg",
+      "image": "https://iloveshorty.github.io/img/100uc.png",
       "url": "games/0-9/100-unicorn/index.html"
     },
     {
@@ -29,7 +29,7 @@
       "name": "1v1 Space",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/0-9/1v1-space/icon.svg",
+      "image": "https://iloveshorty.github.io/img/1v1space.webp",
       "url": "games/0-9/1v1-space/index.html"
     },
     {
@@ -45,7 +45,7 @@
       "name": "2048 Multitask",
       "genre": "Puzzle",
       "emoji": "🎮",
-      "image": "games/0-9/2048-multitask/icon.svg",
+      "image": "https://iloveshorty.github.io/img/multit.webp",
       "url": "games/0-9/2048-multitask/index.html"
     },
     {
@@ -53,7 +53,7 @@
       "name": "3 Pandas 1",
       "genre": "Puzzle",
       "emoji": "🎮",
-      "image": "games/0-9/3-pandas-1/icon.svg",
+      "image": "https://iloveshorty.github.io/img/pandas1.jpeg",
       "url": "games/0-9/3-pandas-1/index.html"
     },
     {
@@ -61,7 +61,7 @@
       "name": "3D Bowling",
       "genre": "Sports",
       "emoji": "🎮",
-      "image": "games/0-9/3d-bowling/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog3/img/3d%20bowling.jpg",
       "url": "games/0-9/3d-bowling/index.html"
     },
     {
@@ -69,7 +69,7 @@
       "name": "3D Car Simulator",
       "genre": "Driving",
       "emoji": "🎮",
-      "image": "games/0-9/3d-car-simulator/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/3d%20car%20simulator.jpg",
       "url": "games/0-9/3d-car-simulator/index.html"
     },
     {
@@ -77,7 +77,7 @@
       "name": "3D Moto Simulator 2",
       "genre": "Driving",
       "emoji": "🎮",
-      "image": "games/0-9/3d-moto-simulator-2/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/3d%20moto%20simulator%202.jpg",
       "url": "games/0-9/3d-moto-simulator-2/index.html"
     },
     {
@@ -85,7 +85,7 @@
       "name": "4x4 Drive Offroad",
       "genre": "Driving",
       "emoji": "🎮",
-      "image": "games/0-9/4x4-drive-offroad/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/4x4%20drive%20offroad.jpg",
       "url": "games/0-9/4x4-drive-offroad/index.html"
     },
     {
@@ -93,7 +93,7 @@
       "name": "8bit Fiesta",
       "genre": "Retro",
       "emoji": "🎮",
-      "image": "games/0-9/8bit-fiesta/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/8bit%20fiesta.jpg",
       "url": "games/0-9/8bit-fiesta/index.html"
     },
     {
@@ -101,7 +101,7 @@
       "name": "9007199254740992",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/0-9/9007199254740992/icon.svg",
+      "image": "https://iloveshorty.github.io/img/900.webp",
       "url": "games/0-9/9007199254740992/index.html"
     },
     {
@@ -109,7 +109,7 @@
       "name": "99 Balls",
       "genre": "Puzzle",
       "emoji": "🎮",
-      "image": "games/0-9/99-balls/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog3/img/99%20balls.jpg",
       "url": "games/0-9/99-balls/index.html"
     },
     {
@@ -133,7 +133,7 @@
       "name": "A Grim Chase",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/a/a-grim-chase/icon.svg",
+      "image": "https://iloveshorty.github.io/img/a%20grim%20chase.jpg",
       "url": "games/a/a-grim-chase/index.html"
     },
     {
@@ -141,7 +141,7 @@
       "name": "A Grim Love Tale",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/a/a-grim-love-tale/icon.svg",
+      "image": "https://iloveshorty.github.io/img/a%20grim%20love%20tale.jpg",
       "url": "games/a/a-grim-love-tale/index.html"
     },
     {
@@ -149,7 +149,7 @@
       "name": "A Maniac",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/a/a-maniac/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog2/img/a%20maniac.webp",
       "url": "games/a/a-maniac/index.html"
     },
     {
@@ -157,7 +157,7 @@
       "name": "A Pretty Odd Bunny",
       "genre": "Platformer",
       "emoji": "🎮",
-      "image": "games/a/a-pretty-odd-bunny/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/a%20pretty%20odd%20bunny.jpg",
       "url": "games/a/a-pretty-odd-bunny/index.html"
     },
     {
@@ -165,7 +165,7 @@
       "name": "A Small World Cup",
       "genre": "Sports",
       "emoji": "🎮",
-      "image": "games/a/a-small-world-cup/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/a%20small%20world%20cup.jpg",
       "url": "games/a/a-small-world-cup/index.html"
     },
     {
@@ -173,7 +173,7 @@
       "name": "Abandoned",
       "genre": "Adventure",
       "emoji": "🎮",
-      "image": "games/a/abandoned/icon.svg",
+      "image": "https://iloveshorty.github.io/img/abandonedgame.jfif",
       "url": "games/a/abandoned/index.html"
     },
     {
@@ -181,7 +181,7 @@
       "name": "Achievementunlocked",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/a/achievementunlocked/icon.svg",
+      "image": "https://iloveshorty.github.io/img/ache.webp",
       "url": "games/a/achievementunlocked/index.html"
     },
     {
@@ -189,7 +189,7 @@
       "name": "Acid Bunny",
       "genre": "Platformer",
       "emoji": "🎮",
-      "image": "games/a/acid-bunny/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog3/img/acid%20bunny.jpg",
       "url": "games/a/acid-bunny/index.html"
     },
     {
@@ -205,7 +205,7 @@
       "name": "Adventure Boy Jailbreak",
       "genre": "Adventure",
       "emoji": "🎮",
-      "image": "games/a/adventure-boy-jailbreak/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog2/img/adventure%20boy%20jailbreak.jpg",
       "url": "games/a/adventure-boy-jailbreak/index.html"
     },
     {
@@ -213,7 +213,7 @@
       "name": "Adventure Capitolists",
       "genre": "Adventure",
       "emoji": "🎮",
-      "image": "games/a/adventure-capitolists/icon.svg",
+      "image": "https://iloveshorty.github.io/img/capitolist.jpeg",
       "url": "games/a/adventure-capitolists/index.html"
     },
     {
@@ -221,7 +221,7 @@
       "name": "Adventure Drivers",
       "genre": "Driving",
       "emoji": "🎮",
-      "image": "games/a/adventure-drivers/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog2/img/adventure%20drivers.jfif",
       "url": "games/a/adventure-drivers/index.html"
     },
     {
@@ -229,7 +229,7 @@
       "name": "Afterlife",
       "genre": "Other",
       "emoji": "🎮",
-      "image": "games/a/afterlife/icon.svg",
+      "image": "https://iloveshorty.github.io/img/afterlife.png",
       "url": "games/a/afterlife/index.html"
     },
     {
@@ -237,7 +237,7 @@
       "name": "Agar.io",
       "genre": "Action",
       "emoji": "🎮",
-      "image": "games/a/agario/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog2/img/agar.jpeg",
       "url": "games/a/agario/index.html"
     },
     {
@@ -245,7 +245,7 @@
       "name": "Age of War",
       "genre": "Action",
       "emoji": "🎮",
-      "image": "games/a/age-of-war/icon.svg",
+      "image": "https://iloveshorty.github.io/img/age%20of%20war.jpg",
       "url": "games/a/age-of-war/index.html"
     },
     {
@@ -253,7 +253,7 @@
       "name": "Age of War 2",
       "genre": "Action",
       "emoji": "🎮",
-      "image": "games/a/age-of-war-2/icon.svg",
+      "image": "https://iloveshorty.github.io/strongdog4/img/age%20of%20war%202.jpg",
       "url": "games/a/age-of-war-2/index.html"
     },
     {
@@ -261,7 +261,7 @@
       "name": "Ages of Conflict",
       "genre": "Sports",
       "emoji": "🎮",
-      "image": "games/a/ages-of-conflict/icon.svg",
+      "image": "https://iloveshorty.github.io/img/ages-of-conflict.webp",
       "url": "games/a/ages-of-conflict/index.html"
     },
     {
@@ -269,7 +269,7 @@
       "name": "Backrooms",
       "genre": "Adventure",
       "emoji": "🎮",
-      "image": "games/b/icon.svg",
+      "image": "https://iloveshorty.github.io/img/backrooms.webp",
       "url": "games/b/index.html"
     },
     {
