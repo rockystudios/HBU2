@@ -2947,12 +2947,26 @@
     }
 
     async function sendMessage(message, receiver) {
-      const response = await fetch(`${supabaseFunctionsUrl}/send-message`, {
-        method: "POST",
-        headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
-        body: JSON.stringify({ username: account.username, password: account.password, device_id: hbuDeviceId(), text_color: chatTextColor?.value || null, receiver, message })
-      });
-      const body = await response.json().catch(() => null);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
+      let response, body;
+      try {
+        response = await fetch(`${supabaseFunctionsUrl}/send-message`, {
+          method: "POST",
+          headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
+          body: JSON.stringify({ username: account.username, password: account.password, device_id: hbuDeviceId(), text_color: chatTextColor?.value || null, receiver, message }),
+          signal: controller.signal
+        });
+        body = await response.json().catch(error => {
+          if (controller.signal.aborted) throw error;
+          return null;
+        });
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error("Chat did not respond. Your message may have been sent; check the chat before trying again.");
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
       if (!response.ok) {
         if (response.status === 401) signOutEverywhere();
         const error = new Error((body && body.error) || `Request failed (${response.status}).`);
@@ -5865,6 +5879,7 @@
     // Typing indicator (main chat only): ping while typing, poll for others.
     const typingLine = document.querySelector("#typing-line");
     let lastTypingPing = 0;
+    let typingPollBusy = false;
     messageText.addEventListener("input", () => {
       if (!account || currentConvo !== "everyone" || !messageText.value.trim() || messageText.value.startsWith("/")) return;
       if (Date.now() - lastTypingPing < 2500) return;
@@ -5876,15 +5891,21 @@
         typingLine.textContent = "";
         return;
       }
+      if (typingPollBusy) return;
+      const current = account;
+      typingPollBusy = true;
       try {
         const rows = await rpc("hbu_typing_who", creds());
+        if (account !== current || document.hidden || !appOpen("chat") || currentConvo !== "everyone") return;
         const names = (Array.isArray(rows) ? rows : []).map(row => row.username).filter(name => !isBlocked(name));
         typingLine.textContent = names.length === 0 ? ""
           : names.length === 1 ? `${names[0]} is typing…`
           : names.length === 2 ? `${names[0]} and ${names[1]} are typing…`
           : "Several people are typing…";
       } catch (error) {
-        typingLine.textContent = "";
+        if (account === current) typingLine.textContent = "";
+      } finally {
+        typingPollBusy = false;
       }
     }
     window.setInterval(pollTyping, 2000);
@@ -5936,6 +5957,7 @@
           settle();
           drawMessages();
           messageStatus.textContent = `Could not send: ${error.message}`;
+          showToast(`Could not send: ${error.message}`);
           if (!messageText.value) messageText.value = item.text;
         }
       }
