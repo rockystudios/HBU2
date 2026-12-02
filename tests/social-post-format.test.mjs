@@ -23,8 +23,8 @@ test("preserves URLs, punctuation, and the rest of each word", () => {
   assert.equal(format("42 déjà vu 123"), "42 Déjà Vu 123");
 });
 
-test("only social post display and submission use the formatter", () => {
+test("social post display and submission use the formatter", () => {
   assert.match(page, /body\.textContent = formatSocialPost\(post\.body\)/);
   assert.match(page, /p_body: formatSocialPost\(\$\("#soc-text"\)\.value\)/);
-  assert.equal((page.match(/formatSocialPost\(/g) || []).length, 3);
+  assert.match(page, /isGame \? formatSocialPost\(pubEls\.name\.value\.trim\(\)\)/);
 });

@@ -121,6 +121,8 @@ After `supabase/accounts-and-dms.sql`, `supabase/coins.sql`, and `supabase/socia
 
 The current `supabase/social.sql` also formats existing and future social post bodies: first and last words and words longer than three characters start uppercase; other words start lowercase. URLs are left unchanged. This permanently rewrites existing post text, so back up the database before applying it. Comments, chat messages and app source code are not formatted.
 
+Run `supabase/social.sql` before the updated `supabase/app-creator.sql`. Creators choose Game or Other app when publishing; only game names use the same capitalization rule. Older apps have no stored type and cannot be reliably classified automatically. In App Creator, select an existing game, choose Game and click Save type to format its name without republishing its code. Other apps remain unchanged.
+
 ## Casino and streak rewards
 
 Run `supabase/gambling-streak-boost.sql` after `supabase/coins.sql`, `supabase/streaks-ips.sql`, and `supabase/gambling.sql`. Coin Flip and Dice now have a 52% win chance, and Slots has a 52% chance of a matching payout. Daily spins award a larger streak bonus; every third streak day adds a milestone bonus, and every seventh streak day grants a random unowned name plate (or extra coins if all plates are already owned).

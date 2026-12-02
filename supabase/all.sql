@@ -1406,6 +1406,7 @@ notify pgrst, 'reload schema';
 -- ========== app-creator.sql ==========
 -- App Creator + App Store + AI credits + paid apps. Run once in the Supabase SQL editor (safe to run again). No Edge Function change for paid apps.
 -- Safe to run again.
+-- Run supabase/social.sql first for public.hbu_format_social_post.
 
 create table if not exists public.user_apps (
   id bigint generated always as identity primary key,
@@ -1492,6 +1493,20 @@ $$;
 -- ---------- Paid apps ----------
 alter table public.user_apps add column if not exists price integer not null default 0 check (price >= 0 and price <= 1000);
 alter table public.user_apps add column if not exists price_per text not null default 'once' check (price_per in ('once', 'day'));
+alter table public.user_apps add column if not exists is_game boolean;
+
+create or replace function public.hbu_format_game_title_trigger()
+returns trigger language plpgsql set search_path = pg_catalog, public as $$
+begin
+  if new.is_game is true then new.name := public.hbu_format_social_post(new.name); end if;
+  return new;
+end;
+$$;
+drop trigger if exists hbu_format_game_title on public.user_apps;
+create trigger hbu_format_game_title before insert or update of name, is_game on public.user_apps
+for each row execute function public.hbu_format_game_title_trigger();
+update public.user_apps set name = public.hbu_format_social_post(name)
+where is_game is true and name is distinct from public.hbu_format_social_post(name);
 create table if not exists public.app_purchases (
   username text not null,
   app_id bigint not null references public.user_apps(id) on delete cascade,
@@ -1562,6 +1577,34 @@ begin
 end;
 $$;
 
+-- Classification and publish happen together so a failed publish changes nothing.
+create or replace function public.hbu_app_publish_typed(p_username text, p_password text, p_id bigint, p_name text, p_icon text, p_public boolean, p_price integer, p_per text, p_is_game boolean)
+returns integer language plpgsql security definer set search_path = public, extensions as $$
+declare who text;
+begin
+  if p_is_game is null then raise exception 'Choose whether this is a game or another app.'; end if;
+  who := public.hbu_login(p_username, p_password);
+  update public.user_apps set is_game = p_is_game where id = p_id and lower(owner) = lower(who);
+  if not found then raise exception 'That app is not yours.'; end if;
+  return public.hbu_app_publish(p_username, p_password, p_id, p_name, p_icon, p_public, p_price, p_per);
+end;
+$$;
+
+-- Existing creators can classify a game without republishing its code.
+create or replace function public.hbu_app_set_kind(p_username text, p_password text, p_id bigint, p_is_game boolean)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare who text; app_name text;
+begin
+  if p_is_game is null then raise exception 'Choose whether this is a game or another app.'; end if;
+  who := public.hbu_login(p_username, p_password);
+  update public.user_apps set is_game = p_is_game where id = p_id and lower(owner) = lower(who) returning name into app_name;
+  if not found then raise exception 'That app is not yours.'; end if;
+  return app_name;
+end;
+$$;
+revoke all on function public.hbu_app_publish_typed(text, text, bigint, text, text, boolean, integer, text, boolean), public.hbu_app_set_kind(text, text, bigint, boolean) from public;
+grant execute on function public.hbu_app_publish_typed(text, text, bigint, text, text, boolean, integer, text, boolean), public.hbu_app_set_kind(text, text, bigint, boolean) to anon, authenticated;
+
 create or replace function public.hbu_app_mine(p_username text, p_password text)
 returns table (id bigint, name text, icon text, is_public boolean, version integer, published boolean, updated_at timestamptz, price integer, price_per text)
 language plpgsql security definer set search_path = public, extensions as $$
@@ -1585,7 +1628,7 @@ begin
   if p_draft then
     if not mine then raise exception 'That app is not yours.'; end if;
     return jsonb_build_object('id', a.id, 'name', a.name, 'icon', a.icon, 'owner', a.owner, 'version', a.version,
-      'is_public', a.is_public, 'published', a.live is not null, 'price', a.price, 'price_per', a.price_per, 'code', a.draft);
+      'is_public', a.is_public, 'published', a.live is not null, 'price', a.price, 'price_per', a.price_per, 'is_game', a.is_game, 'code', a.draft);
   end if;
   if a.live is null or not (a.is_public or mine or exists (select 1 from app_installs i where i.app_id = a.id and i.username = who)) then
     raise exception 'That app is not available.';
