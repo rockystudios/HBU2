@@ -264,10 +264,7 @@
         const img = document.createElement("img");
         img.className = "game-icon";
         img.alt = "";
-        if (g.image) {
-          img.src = new URL(g.image, new URL("../", document.baseURI)).href;
-          img.addEventListener("error", () => img.remove());
-        }
+        img.src = "../" + g.image;
         const info = document.createElement("div");
         info.className = "game-info";
         const name = document.createElement("span");

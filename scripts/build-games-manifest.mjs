@@ -1,5 +1,5 @@
-// Scans games/<letter or 0-9>/<game>/ and writes games/games.json for the Game Hub.
-// Optional game.json: { name, genre|category, emoji, icon|cover, remoteIcon }.
+// Scans games/<letter>/<game>/ and writes games/games.json for the Game Hub.
+// Optional games/<letter>/<game>/game.json: { name, genre|category, emoji, icon|cover }.
 import { readdir, readFile, writeFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -21,24 +21,7 @@ function genreCase(value) {
 async function findImage(dir, meta) {
   const names = [meta.cover, meta.icon].filter(name => typeof name === "string" && !/^[a-z]+:|^\/\//i.test(name));
   for (const name of IMAGE_NAMES) for (const ext of IMAGE_EXTS) names.push(`${name}.${ext}`);
-  let placeholder = false;
-  for (const name of new Set(names)) {
-    const file = path.join(dir, name);
-    if (!(await exists(file))) continue;
-    if (/\.svg$/i.test(name) && /lunamix/i.test(await readFile(file, "utf8"))) {
-      placeholder = true;
-      continue;
-    }
-    return name;
-  }
-  if (placeholder && typeof meta.remoteIcon === "string") {
-    try {
-      const url = new URL(meta.remoteIcon);
-      if (url.protocol === "https:" && !url.username && !url.password) return url.href;
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-    }
-  }
+  for (const name of names) if (await exists(path.join(dir, name))) return name;
   return "";
 }
 
@@ -53,7 +36,7 @@ async function describe(dir, slug, urlBase) {
     name,
     genre: genreCase(meta.genre || meta.category),
     emoji: typeof meta.emoji === "string" && meta.emoji ? meta.emoji : "🎮",
-    image: image && !image.startsWith("https://") ? `${urlBase}/${image}` : image,
+    image: image ? `${urlBase}/${image}` : "",
     url: `${urlBase}/index.html`
   };
 }
@@ -62,7 +45,7 @@ export async function buildManifest(baseDir = root) {
   const gamesDir = path.join(baseDir, "games");
   const games = [];
   const seen = new Set();
-  const letters = (await readdir(gamesDir, { withFileTypes: true })).filter(entry => entry.isDirectory() && (/^[a-z0-9]$/i.test(entry.name) || entry.name === "0-9"));
+  const letters = (await readdir(gamesDir, { withFileTypes: true })).filter(entry => entry.isDirectory() && /^[a-z0-9]$/i.test(entry.name));
   for (const letter of letters.map(entry => entry.name).sort()) {
     const letterDir = path.join(gamesDir, letter);
     const entries = (await readdir(letterDir, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
