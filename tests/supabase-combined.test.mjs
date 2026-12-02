@@ -1,16 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const sql = await readFile(new URL("supabase/all.sql", root), "utf8");
 
-test("combined SQL is current and includes every Supabase SQL migration", async () => {
-  execFileSync(process.execPath, ["supabase/build-combined.mjs", "--check"], { cwd: root });
-  const files = (await readdir(new URL("supabase/", root))).filter(name => name.endsWith(".sql") && name !== "all.sql");
-  for (const file of files) assert.ok(sql.includes(`-- ========== ${file} ==========`), file);
-  assert.equal((sql.match(/-- ========== .*\.sql ==========/g) || []).length, files.length);
+test("supabase holds a single SQL file", async () => {
+  const files = (await readdir(new URL("supabase/", root))).filter(name => name.endsWith(".sql"));
+  assert.deepEqual(files, ["all.sql"]);
 });
 
 test("combined SQL preserves the existing gateway and ends with security hardening", () => {

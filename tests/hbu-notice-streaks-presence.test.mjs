@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { sqlSection } from "./sql-section.mjs";
 
 const root = new URL("../", import.meta.url);
 const [home, edge, noticeSql, gamblingSql] = await Promise.all([
   readFile(new URL("index.html", root), "utf8"),
   readFile(new URL("supabase/functions/send-message/index.ts", root), "utf8"),
-  readFile(new URL("supabase/whats-new.sql", root), "utf8"),
-  readFile(new URL("supabase/gambling-streak-boost.sql", root), "utf8"),
+  sqlSection("whats-new.sql"),
+  sqlSection("gambling-streak-boost.sql"),
 ]);
 
 test("staff policy gate waits for the server check before it appears", () => {

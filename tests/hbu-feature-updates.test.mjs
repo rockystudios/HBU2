@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sqlSection } from "./sql-section.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const edge = fs.readFileSync(path.join(root, "supabase/functions/send-message/index.ts"), "utf8");
-const social = fs.readFileSync(path.join(root, "supabase/social.sql"), "utf8");
-const devices = fs.readFileSync(path.join(root, "supabase/device-security.sql"), "utf8");
+const social = sqlSection("social.sql");
+const devices = sqlSection("device-security.sql");
 
 test("active-user presence is shown and periodically refreshed", () => {
   assert.match(html, /id="active-users-pill"/);
