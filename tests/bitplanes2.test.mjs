@@ -82,15 +82,24 @@ test("tanks stay on the platform and shoot at the player", () => {
 
 test("destroying a tank awards two kills and the tank later returns", () => {
   const { run } = game();
-  run("startGame(); tanks = [makeTank(1000)]; damageTank(tanks[0], 100, 'player')");
+  run("startGame(); tanks = [makeTank(1000)]; damageTank(tanks[0], TANK_HP, 'player')");
   assert.equal(run("player.kills"), 2);
   assert.equal(run("tanks[0].hp"), 0);
   run("for (let i = 0; i < 601; i++) updateTank(tanks[0])");
-  assert.equal(run("tanks[0].hp"), 60);
+  assert.equal(run("tanks[0].hp === TANK_HP"), true);
 });
 
 test("player bullets damage tanks", () => {
   const { run } = game();
-  run("startGame(); planes = [player]; tanks = [makeTank(1000)]; bullets = [{ x: 1000, y: RUNWAY.y - 11, vx: 0, vy: 0, owner: 'player', damage: 20, life: 5 }]; update()");
-  assert.equal(run("tanks[0].hp"), 40);
+  run("startGame(); planes = [player]; tanks = [makeTank(1000)]; bullets = [{ x: 1000, y: RUNWAY.y - 14 * TANK_SCALE, vx: 0, vy: 0, owner: 'player', damage: 20, life: 5 }]; update()");
+  assert.equal(run("tanks[0].hp === TANK_HP - 20"), true);
+});
+
+test("tanks are heavily armored and their shells kill the player in two hits", () => {
+  const { run } = game();
+  run("startGame(); player.effects = {}; shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
+  assert.equal(run("player.hp"), 50);
+  run("shells = [{ x: player.x, y: player.y, vx: 0, vy: 0, life: 5 }]; update()");
+  assert.equal(run("player.hp"), 0);
+  assert.equal(run("TANK_HP >= 500 && TANK_SCALE >= 2"), true);
 });
