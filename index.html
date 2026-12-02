@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090711">
-  <meta name="description" content="HBU Arcade is your neon-lit hub for quick, free browser games. Find your next favorite and jump straight into the fun.">
+  <meta name="description" content="HBU Game Hub is your neon-lit hub for quick, free browser games. Find your next favorite and jump straight into the fun.">
   <link rel="icon" href="assets/logo.jpg">
   <link rel="apple-touch-icon" href="assets/logo.jpg">
   <title>Clever</title>
@@ -920,7 +920,7 @@
         <span class="eyebrow"><span class="spark" aria-hidden="true">✧</span> PLAY BEFORE THE TEACHER COMES</span>
         <h1 id="hero-title">Welcome,<br>Fellow <span>Humans.</span></h1>
         <p>ahhhhhhh amazing games</p>
-        <a class="button button-primary" href="https://rockystudios.github.io/HBU2/games/games.html">Game hub (NEW!)<span aria-hidden="true">↗</span></a>
+        <a class="button button-primary" href="#games">Game Hub</a>
       </div>
       <section class="home-apps" aria-label="App organizer">
       <div class="app-organizer">
@@ -949,7 +949,7 @@
       <nav class="app-grid" aria-label="Apps">
         <button class="app-icon" type="button" data-app="arcade">
           <span class="app-glyph app-arcade" aria-hidden="true"><span class="app-badge" id="badge-arcade" hidden></span></span>
-          <span class="app-label">Arcade</span>
+          <span class="app-label">Game Hub</span>
         </button>
         <button class="app-icon" type="button" data-app="survival">
           <span class="app-glyph" aria-hidden="true">🌲</span>
@@ -1064,10 +1064,6 @@
           <span class="app-glyph app-icon-owner" aria-hidden="true"></span>
           <span class="app-label">Owner</span>
         </button>
-        <button class="app-icon" type="button" data-app="gamehub">
-          <span class="app-glyph app-icon-social" aria-hidden="true"></span>
-          <span class="app-label">HBU Game Hub</span>
-        </button>
         <button class="app-icon" type="button" data-app="platformer" aria-label="Open Platformer game">
           <span class="app-glyph" aria-hidden="true">🏃</span>
           <span class="app-label">Platformer</span>
@@ -1085,12 +1081,12 @@
         <span>shhhh dont ask where i got the games</span>
       </footer>
     </main>
-    <section class="app-window" id="win-arcade" data-app="arcade" role="dialog" aria-label="Arcade" hidden>
+    <section class="app-window" id="win-arcade" data-app="arcade" role="dialog" aria-label="Game Hub" hidden>
       <div class="win-titlebar">
-        <span class="win-title"><span aria-hidden="true">🕹️</span> Arcade</span>
+        <span class="win-title"><span aria-hidden="true">🕹️</span> Game Hub</span>
         <span class="win-controls">
           <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
-          <button class="win-btn win-close" type="button" aria-label="Close Arcade" title="Close">✕</button>
+          <button class="win-btn win-close" type="button" aria-label="Close Game Hub" title="Close">✕</button>
         </span>
       </div>
       <div class="win-body ">
@@ -1098,7 +1094,7 @@
 <section class="section" id="games" aria-labelledby="games-title">
         <div class="section-heading">
           <div>
-            <h2 id="games-title">The game vault</h2>
+            <h2 id="games-title">Game Hub</h2>
             <p>Pick a game to start playing.</p>
           </div>
         </div>
@@ -1180,7 +1176,7 @@
         <div class="section-heading">
           <div>
             <h2 id="messages-title">Global chat</h2>
-            <p>Talk with everyone playing HBU Arcade right now.</p>
+            <p>Talk with everyone playing HBU Game Hub right now.</p>
           </div>
           <span class="chat-live" id="chat-live">● Live</span>
         </div>
@@ -1411,7 +1407,7 @@
       </div>
     </section>
 <section class="site-info" aria-labelledby="site-info-title">
-      <h2 id="site-info-title">About HBU Arcade & privacy</h2>
+      <h2 id="site-info-title">About HBU Game Hub & privacy</h2>
       <p>Games are provided by their original publishers and may load third-party content. HbuOS does not assign age ratings; check the publisher's information and supervise younger players as appropriate.</p>
       <p>Favorites, recent games, and basic usage counts are saved only in this browser on this device. HbuOS does not send analytics to a tracking service. Publishers may collect data when you play their games; review their privacy information. HBU may display advertiser-submitted images after Rocky approves the request. The advertiser's destination opens when you click an approved ad.</p>
       <p>Accounts, global chat messages, and DMs are stored in Supabase. Passwords are hashed, but DMs are not end-to-end encrypted, so avoid sharing private information. Every message is checked by an AI moderator (mod-bot, using OpenAI): curse words are removed, hateful messages can lead to a chat ban of up to a week, and you can ask it questions with @mod-bot in the main chat. Your student ID is stored with your account but never shown. Usernames and main-chat messages are visible to all visitors.</p>
@@ -1577,19 +1573,6 @@
         <span class="win-controls">
           <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
           <button class="win-btn win-close" type="button" aria-label="Close Browser" title="Close">✕</button>
-        </span>
-      </div>
-      <div class="win-body">
-        <iframe class="browser-frame" id="browser-frame" title="Browser" allow="autoplay; fullscreen; gamepad; clipboard-write"></iframe>
-      </div>
-      <span class="win-resize" aria-hidden="true"></span>
-    </section>
-    <section class="app-window" id="win-browser" data-app="browser" role="dialog" aria-label="Browser" hidden>
-      <div class="win-titlebar">
-        <span class="win-title"><span aria-hidden="true">🌐</span> Game Hub</span>
-        <span class="win-controls">
-          <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
-          <button class="win-btn win-close" type="button" aria-label="Close Game Hub" title="Close">✕</button>
         </span>
       </div>
       <div class="win-body">
@@ -2353,6 +2336,30 @@
     document.getElementById("splash").textContent = splashMessages[Math.floor(Math.random() * splashMessages.length)];
 
     const games = [
+      {
+        id: "geo-dash-webport",
+        name: "Geo Dash Webport",
+        genre: "Rhythm",
+        emoji: "🟦",
+        image: "geo/icon.png",
+        url: "geo/index.html"
+      },
+      {
+        id: "neon-pulse",
+        name: "Neon Pulse",
+        genre: "Platformer",
+        emoji: "🟦",
+        image: "assets/game-covers/neon-pulse.png",
+        url: "games/p/platformer/index.html"
+      },
+      {
+        id: "bitplanes-2",
+        name: "BitPlanes II",
+        genre: "Survival",
+        emoji: "✈️",
+        image: "assets/game-covers/bitplanes-2.png",
+        url: "games/b/bitplanes2/index.html"
+      },
       {
         id: "moto-x3m",
         name: "Moto X3M",
@@ -6601,7 +6608,6 @@
       proxy: { open: () => { if (document.querySelector("#proxy-origin").value) connectProxy(); } },
       paint: { open: () => setupPaint() },
       owner: { open: () => { loadLogs(); loadOwnerResets(); loadOwnerRoles(); loadMessageArchives(); loadArchiveAutoDelete(); loadOwnerAdRequests(); loadOwnerPresence(); startOwnerPresenceMonitor(); if (document.querySelector("#owner-accounts").open) loadOwnerAccounts(); } },
-      gamehub: { open: () => { const frame = document.querySelector("#gamehub"); if (!frame.src) frame.src = gamehub_URL; } },
     };
 
     function openApp(name, allowUninstalled = false) {
@@ -6866,7 +6872,6 @@
       event.preventDefault();
       connectProxy();
     });
-    const gamehub_URL = "https://rockystudios.github.io/HBU2/games/games.html";
 
     let paintReady = false;
     function paintFloodFill(image, x, y, color) {
@@ -7029,7 +7034,7 @@
     const savedAppPins = readLocal(appPinKey, []);
     let appPins = Array.isArray(savedAppPins) ? savedAppPins.filter(id => typeof id === "string") : [];
     const appCategories = {
-      games: ["arcade", "rewards", "leaderboard", "quests", "casino", "pet", "clicker", "achievements", "requests", "gamehub"],
+      games: ["arcade", "rewards", "leaderboard", "quests", "casino", "pet", "clicker", "achievements", "requests"],
       survival: ["survival"],
       social: ["chat", "voice", "profiles", "friends", "social"],
       tools: ["settings", "notes", "calendar", "music-player", "weather", "files", "desktop", "calculator", "clock", "themes", "browser", "proxy", "paint", "creator", "store", "links", "logs", "owner"]
@@ -9275,7 +9280,7 @@
     tickClock();
     window.setInterval(tickClock, 15000);
 
-    const appByHash = { "#games": "arcade", "#messages": "chat", "#settings": "settings", "#rewards": "rewards", "#profiles": "profiles", "#leaderboard": "leaderboard", "#friends": "friends", "#notes": "notes", "#calculator": "calculator", "#clock": "clock", "#themes": "themes", "#browser": "browser", "#proxy": "proxy", "#paint": "paint", "#casino": "casino", "#quests": "quests", "#links": "links", "#pet": "pet", "#clicker": "clicker", "#achievements": "achievements", "#requests": "requests", "#social": "social", "#logs": "logs", "#creator": "creator", "#store": "store", "#owner": "owner", "#gamehub": "gamehub"};
+    const appByHash = { "#games": "arcade", "#messages": "chat", "#settings": "settings", "#rewards": "rewards", "#profiles": "profiles", "#leaderboard": "leaderboard", "#friends": "friends", "#notes": "notes", "#calculator": "calculator", "#clock": "clock", "#themes": "themes", "#browser": "browser", "#proxy": "proxy", "#paint": "paint", "#casino": "casino", "#quests": "quests", "#links": "links", "#pet": "pet", "#clicker": "clicker", "#achievements": "achievements", "#requests": "requests", "#social": "social", "#logs": "logs", "#creator": "creator", "#store": "store", "#owner": "owner", "#gamehub": "arcade"};
 
     const ideaDialog = document.querySelector("#idea-dialog");
     const ideaNo = document.querySelector("#idea-no");
@@ -9370,7 +9375,7 @@
           writeLocal(usageStorageKey, usage);
           updateUsageSummary();
         }, 12000);
-        if (frame.src !== game.url) {
+        if (frame.src !== new URL(game.url, document.baseURI).href) {
           frame.src = game.url;
           if (account) rpc("hbu_quest_play", walletAuth()).catch(() => {});
         }
