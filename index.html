@@ -2625,7 +2625,7 @@
       window.setTimeout(() => toast.remove(), 5400);
     }
     // Keep in sync with the cron in .github/workflows/daily-supabase-restart.yml.
-    const RESTART_UTC_MINUTES = [6 * 60, 14 * 60];
+    const RESTART_UTC_MINUTES = [11 * 60, 19 * 60];
     function restartNoticeStage(date) {
       const currentMinute = date.getUTCHours() * 60 + date.getUTCMinutes();
       for (const restartMinute of RESTART_UTC_MINUTES) {
