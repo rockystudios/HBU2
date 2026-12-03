@@ -8,6 +8,21 @@
   <link rel="icon" href="assets/logo.jpg">
   <link rel="apple-touch-icon" href="assets/logo.jpg">
   <title>Clever</title>
+  <script>
+    (() => {
+      function coverHiddenTab() {
+        const hidden = document.hidden;
+        document.documentElement.classList.toggle("hbu-tab-hidden", hidden);
+        if (hidden && document.fullscreenElement) {
+          document.exitFullscreen().catch(error => console.warn("Could not exit fullscreen for tab privacy.", error));
+        }
+      }
+      document.addEventListener("visibilitychange", coverHiddenTab);
+      window.addEventListener("pagehide", () => document.documentElement.classList.add("hbu-tab-hidden"));
+      window.addEventListener("pageshow", coverHiddenTab);
+      coverHiddenTab();
+    })();
+  </script>
   <style>
     .desktop-tool { display: grid; align-content: start; gap: 12px; }
     .desktop-tool h2, .desktop-tool p { margin: 0; }
@@ -36,6 +51,7 @@
 
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
+    html.hbu-tab-hidden::after { content: ""; position: fixed; inset: 0; z-index: 2147483647; background: #fff; pointer-events: none; }
     body {
       min-width: 320px;
       overflow-x: clip;
