@@ -1676,6 +1676,7 @@ async function signup(req: Request, body: Record<string, unknown>) {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
+    console.error("hbu_signup failed:", res.status, err);
     throw new UserError(err?.message ?? "Could not create the account.", 400);
   }
   await enforceDevice(String(body.username), String(body.password), body.device_id);
@@ -1962,7 +1963,14 @@ export async function handle(req: Request): Promise<Response> {
     return new Response(null, { status: 204, headers: cors });
   }
 
-  const response = await handleRequest(req);
+  let response: Response;
+  try {
+    response = await handleRequest(req);
+  } catch (error) {
+    // Never let an unexpected crash reach the platform as an empty 500.
+    console.error("send-message crashed", error);
+    response = json({ error: "The account service hit an unexpected error. Please try again in a moment." }, 503);
+  }
   const headers = new Headers(response.headers);
   headers.set("Access-Control-Allow-Origin", "*");
   headers.set("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type, x-hbu-device-id");
