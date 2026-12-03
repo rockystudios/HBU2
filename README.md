@@ -107,6 +107,8 @@ Use **Show apps** to filter by category, and **Manage pins** to pin favorite app
 
 When HBU's tab is hidden, a privacy cover displays `assets/privacy.png` and is removed when the tab becomes visible again. The cover stays white if the image is missing or fails to load. Fullscreen is exited when possible so the cover can appear. Browsers control tab previews and may capture them before the page receives the visibility event; this is not a security or lock-screen feature.
 
+A **What's new** popup appears on load. Its OK button unlocks after 3 seconds; tick *Don't show this again* before OK to hide it permanently (saved in this browser only).
+
 ## Desktop tools
 
 - **Calendar** saves events on this device and shows reminders while HBU is open. Missed reminders appear when it is next opened; no background or system notification is sent when the page is closed.
