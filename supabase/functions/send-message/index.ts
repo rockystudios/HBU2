@@ -435,6 +435,7 @@ async function roleLabel(role: Role) {
 async function canUse(role: Role, name: string) {
   const cmd = COMMANDS[name];
   if (!cmd) return false;
+  if (name === "device") return role === "admin";
   if (role === "admin" || cmd.roles.includes("user")) return true;
   return (await roleDefs()).get(role)?.commands.includes(name) === true;
 }
@@ -816,6 +817,28 @@ const COMMANDS: Record<string, Cmd> = {
       return showLines(rows.length
         ? ["🔇 Muted users:", ...rows.map((r: { username: string; muted_until: string }) => `${r.username} until ${new Date(r.muted_until).toUTCString()}`)]
         : ["🔇 Nobody is muted."]);
+    },
+  },
+  device: {
+    roles: ["admin"], usage: "/device @user1 @user2", help: "Compare the users' last recorded IP addresses (only the owner sees it)",
+    run: async ({ staff, rest }) => {
+      if (staff.toLowerCase() !== "rocky") throw new UserError("Only the owner can use /device.", 403);
+      if (rest.length !== 2 || rest.some((name) => !/^@?[A-Za-z0-9_]{3,20}$/.test(name))) {
+        throw new UserError("Usage: /device @user1 @user2");
+      }
+      const accounts = await Promise.all(rest.map((name) => findAccount(name.replace(/^@/, ""))));
+      if (accounts.some((account) => !account)) throw new UserError("One or both users do not exist.");
+      const rows = await Promise.all(accounts.map(async (account) => {
+        const [row] = await db(`accounts?select=last_ip,last_seen&username=eq.${enc(account!.username)}&limit=1`) ?? [];
+        return row;
+      }));
+      const ips = rows.map((row) => typeof row?.last_ip === "string" ? row.last_ip.trim() : "");
+      if (!ips[0] || !ips[1]) return showLines(["IP comparison unavailable: one or both users have no recorded IP address."]);
+      const names = accounts.map((account) => `@${account!.username}`).join(" and ");
+      return showLines([
+        `${names}: last recorded IP addresses are ${ips[0] === ips[1] ? "the same (true)" : "different (false)"}.`,
+        "A shared IP can mean a shared network, not necessarily the same device. IP addresses can change.",
+      ]);
     },
   },
   whois: {
