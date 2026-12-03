@@ -529,6 +529,54 @@
       "url": "games/a/assembloid/index.html"
     },
     {
+      "id": "asteroids",
+      "name": "Asteroids",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/a/asteroids/icon.png",
+      "url": "games/a/asteroids/index.html"
+    },
+    {
+      "id": "astray",
+      "name": "Astray",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/astray.png",
+      "url": "games/a/astray/index.html"
+    },
+    {
+      "id": "astro-steve-adventure",
+      "name": "Astro Steve Adventure",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/astro%20steve%20adventure.jpg",
+      "url": "games/a/astro-steve-adventure/index.html"
+    },
+    {
+      "id": "athletics-hero",
+      "name": "Athletics Hero",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/athletics%20hero.jpg",
+      "url": "games/a/athletics-hero/index.html"
+    },
+    {
+      "id": "avalanche",
+      "name": "Avalanche",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/avalanche.webp",
+      "url": "games/a/avalanche/index.html"
+    },
+    {
+      "id": "awesome-tanks-2",
+      "name": "Awesome Tanks 2",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/awesome%20tanks%202.png",
+      "url": "games/a/awesome-tanks-2/index.html"
+    },
+    {
       "id": "backrooms",
       "name": "Backrooms",
       "genre": "Adventure",
@@ -537,12 +585,764 @@
       "url": "games/b/index.html"
     },
     {
+      "id": "b-side",
+      "name": "B-Side",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/b-side.jpg",
+      "url": "games/b/b-side/index.html"
+    },
+    {
+      "id": "babel-tower",
+      "name": "Babel Tower",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/babel%20tower.jpg",
+      "url": "games/b/babel-tower/index.html"
+    },
+    {
+      "id": "backgammon",
+      "name": "Backgammon",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/backgammon.jpg",
+      "url": "games/b/backgammon/index.html"
+    },
+    {
+      "id": "backrooms-2",
+      "name": "Backrooms",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/backrooms.webp",
+      "url": "games/b/backrooms/index.html"
+    },
+    {
+      "id": "backrooms-2d",
+      "name": "Backrooms 2D",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/backrooms%202d.jpg",
+      "url": "games/b/backrooms-2d/index.html"
+    },
+    {
+      "id": "bacon-may-die",
+      "name": "Bacon May Die",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bacon%20may%20die.jpg",
+      "url": "games/b/bacon-may-die/index.html"
+    },
+    {
+      "id": "bad-dolls",
+      "name": "Bad Dolls",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bad%20dolls.jpg",
+      "url": "games/b/bad-dolls/index.html"
+    },
+    {
+      "id": "bad-icecream",
+      "name": "Bad Icecream",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/b/bad-icecream/icon.webp",
+      "url": "games/b/bad-icecream/index.html"
+    },
+    {
+      "id": "bad-icecream-2",
+      "name": "Bad Icecream 2",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/b/bad-icecream-2/icon.webp",
+      "url": "games/b/bad-icecream-2/index.html"
+    },
+    {
+      "id": "bad-icecream-3",
+      "name": "Bad Icecream 3",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/b/bad-icecream-3/icon.webp",
+      "url": "games/b/bad-icecream-3/index.html"
+    },
+    {
+      "id": "badeggio",
+      "name": "Badegg.io",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/badegg.io.jpg",
+      "url": "games/b/badeggio/index.html"
+    },
+    {
+      "id": "baldis-basics",
+      "name": "Baldis Basics",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/baldis-basics.webp",
+      "url": "games/b/baldis-basics/index.html"
+    },
+    {
+      "id": "baldis-basics-field-trip",
+      "name": "Baldis Basics Field Trip",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/baldis%20basics%20field%20trip.jpg",
+      "url": "games/b/baldis-basics-field-trip/index.html"
+    },
+    {
+      "id": "ball-mayhem",
+      "name": "Ball Mayhem",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/ball-mayhem.png",
+      "url": "games/b/ball-mayhem/index.html"
+    },
+    {
+      "id": "ball-platformer",
+      "name": "Ball Platformer",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/ball%20platformer.png",
+      "url": "games/b/ball-platformer/index.html"
+    },
+    {
+      "id": "ball-sort-soccer",
+      "name": "Ball Sort Soccer",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/ball%20sort%20soccer.jpg",
+      "url": "games/b/ball-sort-soccer/index.html"
+    },
+    {
+      "id": "ballhitio",
+      "name": "Ballhit.io",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/ballhit.io.jpg",
+      "url": "games/b/ballhitio/index.html"
+    },
+    {
+      "id": "ballhop",
+      "name": "Ballhop",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/ballhop.webp",
+      "url": "games/b/ballhop/index.html"
+    },
+    {
+      "id": "ballistic",
+      "name": "Ballistic",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/ballistic.jfif",
+      "url": "games/b/ballistic/index.html"
+    },
+    {
+      "id": "ballistic-chickens",
+      "name": "Ballistic Chickens",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/ballistic-chickens.webp",
+      "url": "games/b/ballistic-chickens/index.html"
+    },
+    {
+      "id": "balloonsio",
+      "name": "Balloons.io",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/balloons.io.jpg",
+      "url": "games/b/balloonsio/index.html"
+    },
+    {
+      "id": "baseball-fury",
+      "name": "Baseball Fury",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/baseballfury.jfif",
+      "url": "games/b/baseball-fury/index.html"
+    },
+    {
+      "id": "basket-and-ball",
+      "name": "Basket and Ball",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/basket%20and%20ball.jfif",
+      "url": "games/b/basket-and-ball/index.html"
+    },
+    {
+      "id": "basket-champs",
+      "name": "Basket Champs",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/basket%20champs.jpg",
+      "url": "games/b/basket-champs/index.html"
+    },
+    {
+      "id": "basket-legend-2020",
+      "name": "Basket Legend 2020",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/basket%20legend%202020.jfif",
+      "url": "games/b/basket-legend-2020/index.html"
+    },
+    {
+      "id": "basket-random",
+      "name": "Basket Random",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "games/b/basket-random/icon.jpg",
+      "url": "games/b/basket-random/index.html"
+    },
+    {
+      "id": "basket-swooshes",
+      "name": "Basket Swooshes",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/basket%20swooshes.jpg",
+      "url": "games/b/basket-swooshes/index.html"
+    },
+    {
+      "id": "basketball-frvr",
+      "name": "Basketball Frvr",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/basketball%20frvr.jpg",
+      "url": "games/b/basketball-frvr/index.html"
+    },
+    {
+      "id": "basketball-stars",
+      "name": "Basketball Stars",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "games/b/basketball-stars/icon.webp",
+      "url": "games/b/basketball-stars/index.html"
+    },
+    {
+      "id": "basketballio",
+      "name": "Basketball.io",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/basketball_io.jfif",
+      "url": "games/b/basketballio/index.html"
+    },
+    {
+      "id": "basketbrosio",
+      "name": "Basketbros.io",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/basketbros.io.jfif",
+      "url": "games/b/basketbrosio/index.html"
+    },
+    {
+      "id": "battle-golf",
+      "name": "Battle Golf",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/battle%20golf.png",
+      "url": "games/b/battle-golf/index.html"
+    },
+    {
+      "id": "baw",
+      "name": "BAW",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/baw.jpg",
+      "url": "games/b/baw/index.html"
+    },
+    {
+      "id": "beam",
+      "name": "Beam",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/beam.png",
+      "url": "games/b/beam/index.html"
+    },
+    {
+      "id": "bearsus",
+      "name": "Bearsus",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bearsus.jpg",
+      "url": "games/b/bearsus/index.html"
+    },
+    {
+      "id": "big-flappy-tower-tiny-square",
+      "name": "Big Flappy Tower Tiny Square",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/big%20flappy%20tower%20tiny%20square.jpg",
+      "url": "games/b/big-flappy-tower-tiny-square/index.html"
+    },
+    {
+      "id": "big-ice-tower-tiny-square",
+      "name": "Big Ice Tower Tiny Square",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/b/big-ice-tower-tiny-square/icon.png",
+      "url": "games/b/big-ice-tower-tiny-square/index.html"
+    },
+    {
+      "id": "big-shot-boxing",
+      "name": "Big Shot Boxing",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/big%20shot%20boxing.jpg",
+      "url": "games/b/big-shot-boxing/index.html"
+    },
+    {
+      "id": "big-tall-small",
+      "name": "Big Tall Small",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/big%20tall%20small.png",
+      "url": "games/b/big-tall-small/index.html"
+    },
+    {
+      "id": "big-tower-tiny-square",
+      "name": "Big Tower Tiny Square",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "games/b/big-tower-tiny-square/icon.webp",
+      "url": "games/b/big-tower-tiny-square/index.html"
+    },
+    {
+      "id": "big-tower-tiny-square-2",
+      "name": "Big Tower Tiny Square 2",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/big%20tower%20tiny%20square%202.jpg",
+      "url": "games/b/big-tower-tiny-square-2/index.html"
+    },
+    {
+      "id": "biker-street",
+      "name": "Biker Street",
+      "genre": "Driving",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/biker%20street.jpg",
+      "url": "games/b/biker-street/index.html"
+    },
+    {
+      "id": "binary",
+      "name": "Binary",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/binary.png",
+      "url": "games/b/binary/index.html"
+    },
+    {
+      "id": "bit-planes",
+      "name": "Bit Planes",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "games/b/bit-planes/icon.jpg",
+      "url": "games/b/bit-planes/index.html"
+    },
+    {
+      "id": "biters",
+      "name": "Biters",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/biters.webp",
+      "url": "games/b/biters/index.html"
+    },
+    {
+      "id": "bitlife",
+      "name": "Bitlife",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/b/bitlife/icon.jpg",
+      "url": "games/b/bitlife/index.html"
+    },
+    {
       "id": "bitplanes2",
       "name": "BitPlanes II",
       "genre": "Survival",
       "emoji": "✈️",
       "image": "games/b/bitplanes2/cover.png",
       "url": "games/b/bitplanes2/index.html"
+    },
+    {
+      "id": "blacken-slash-demo",
+      "name": "Blacken Slash Demo",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/blacken%20slash.jpg",
+      "url": "games/b/blacken-slash-demo/index.html"
+    },
+    {
+      "id": "blackholesquare",
+      "name": "Blackholesquare",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/BlackHoleSquare.png",
+      "url": "games/b/blackholesquare/index.html"
+    },
+    {
+      "id": "blackjack",
+      "name": "Blackjack",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/blackjack.jpg",
+      "url": "games/b/blackjack/index.html"
+    },
+    {
+      "id": "bladers",
+      "name": "Bladers",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bladers.jpg",
+      "url": "games/b/bladers/index.html"
+    },
+    {
+      "id": "blasting-marbles",
+      "name": "Blasting Marbles",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/blasting%20marbles.jpg",
+      "url": "games/b/blasting-marbles/index.html"
+    },
+    {
+      "id": "blobby-clicker",
+      "name": "Blobby Clicker",
+      "genre": "Roblox",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/blobby%20clicker.jpg",
+      "url": "games/b/blobby-clicker/index.html"
+    },
+    {
+      "id": "block-blast",
+      "name": "Block Blast",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/block%20blast.jpg",
+      "url": "games/b/block-blast/index.html"
+    },
+    {
+      "id": "block-shooter-frenzy",
+      "name": "Block Shooter Frenzy",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/block%20shooter%20frenzy.jpg",
+      "url": "games/b/block-shooter-frenzy/index.html"
+    },
+    {
+      "id": "block-the-pig",
+      "name": "Block the Pig",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/block%20the%20pig.jpg",
+      "url": "games/b/block-the-pig/index.html"
+    },
+    {
+      "id": "blockpost",
+      "name": "Blockpost",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/b/blockpost/icon.jpg",
+      "url": "games/b/blockpost/index.html"
+    },
+    {
+      "id": "blocky-gangster",
+      "name": "Blocky Gangster",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/gungame-shooting-warfare-blocky-gangster.jfif",
+      "url": "games/b/blocky-gangster/index.html"
+    },
+    {
+      "id": "blocky-gun-paintball",
+      "name": "Blocky Gun Paintball",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/b/blocky-gun-paintball/icon.jfif",
+      "url": "games/b/blocky-gun-paintball/index.html"
+    },
+    {
+      "id": "blocky-snakes",
+      "name": "Blocky Snakes",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/blocky%20snakes.jpg",
+      "url": "games/b/blocky-snakes/index.html"
+    },
+    {
+      "id": "blocky-tower",
+      "name": "Blocky Tower",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/blocky.webp",
+      "url": "games/b/blocky-tower/index.html"
+    },
+    {
+      "id": "blocky-trials",
+      "name": "Blocky Trials",
+      "genre": "Driving",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/blocky%20trials.jpg",
+      "url": "games/b/blocky-trials/index.html"
+    },
+    {
+      "id": "bloonstd",
+      "name": "Bloonstd",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bloonstd.webp",
+      "url": "games/b/bloonstd/index.html"
+    },
+    {
+      "id": "bloonstd-2",
+      "name": "Bloonstd 2",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bloonstd2.webp",
+      "url": "games/b/bloonstd-2/index.html"
+    },
+    {
+      "id": "bloonstd-4",
+      "name": "Bloonstd 4",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bloonstd4.webp",
+      "url": "games/b/bloonstd-4/index.html"
+    },
+    {
+      "id": "bloxorz",
+      "name": "Bloxorz",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "games/b/bloxorz/icon.png",
+      "url": "games/b/bloxorz/index.html"
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/blue.png",
+      "url": "games/b/blue/index.html"
+    },
+    {
+      "id": "blumgi-ball",
+      "name": "Blumgi Ball",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/blumgi%20ball.jpg",
+      "url": "games/b/blumgi-ball/index.html"
+    },
+    {
+      "id": "blumgi-paintball",
+      "name": "Blumgi Paintball",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/blumgi%20paintball.jpg",
+      "url": "games/b/blumgi-paintball/index.html"
+    },
+    {
+      "id": "bob-the-robber-2",
+      "name": "Bob the Robber 2",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bob.jpeg",
+      "url": "games/b/bob-the-robber-2/index.html"
+    },
+    {
+      "id": "bokdown",
+      "name": "Bokdown",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/bokdown.png",
+      "url": "games/b/bokdown/index.html"
+    },
+    {
+      "id": "bolly-beat",
+      "name": "Bolly Beat",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bolly%20beat.jpg",
+      "url": "games/b/bolly-beat/index.html"
+    },
+    {
+      "id": "bomber-royale",
+      "name": "Bomber Royale",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/bomber%20royale.jpg",
+      "url": "games/b/bomber-royale/index.html"
+    },
+    {
+      "id": "bombit-1",
+      "name": "Bombit 1",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bombit.jpeg",
+      "url": "games/b/bombit-1/index.html"
+    },
+    {
+      "id": "bombit-2",
+      "name": "Bombit 2",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bombit2.jpeg",
+      "url": "games/b/bombit-2/index.html"
+    },
+    {
+      "id": "bombit-3",
+      "name": "Bombit 3",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bombit3.jpg",
+      "url": "games/b/bombit-3/index.html"
+    },
+    {
+      "id": "bottle-flip",
+      "name": "Bottle Flip",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/bottle%20flip.png",
+      "url": "games/b/bottle-flip/index.html"
+    },
+    {
+      "id": "bounceback",
+      "name": "Bounceback",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bounceback.png",
+      "url": "games/b/bounceback/index.html"
+    },
+    {
+      "id": "bouncy-basketball",
+      "name": "Bouncy Basketball",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bouncy%20basketball.jpg",
+      "url": "games/b/bouncy-basketball/index.html"
+    },
+    {
+      "id": "bouncy-woods",
+      "name": "Bouncy Woods",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/bouncy%20woods.jpg",
+      "url": "games/b/bouncy-woods/index.html"
+    },
+    {
+      "id": "bowling-stars",
+      "name": "Bowling Stars",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bowling%20stars.jpg",
+      "url": "games/b/bowling-stars/index.html"
+    },
+    {
+      "id": "boxing",
+      "name": "Boxing",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/box.webp",
+      "url": "games/b/boxing/index.html"
+    },
+    {
+      "id": "brain-test-3-tricky-quests",
+      "name": "Brain Test 3 Tricky Quests",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/brain%20test%203%20tricky%20quests.png",
+      "url": "games/b/brain-test-3-tricky-quests/index.html"
+    },
+    {
+      "id": "brain-test-tricky-puzzles",
+      "name": "Brain Test Tricky Puzzles",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/brain%20test%20tricky%20puzzles.jpg",
+      "url": "games/b/brain-test-tricky-puzzles/index.html"
+    },
+    {
+      "id": "brawlguysio",
+      "name": "Brawlguys.io",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/brawlguys.io.jfif",
+      "url": "games/b/brawlguysio/index.html"
+    },
+    {
+      "id": "breaking-the-bank",
+      "name": "Breaking the Bank",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "games/b/breaking-the-bank/icon.jpg",
+      "url": "games/b/breaking-the-bank/index.html"
+    },
+    {
+      "id": "breaklock",
+      "name": "Breaklock",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/breaklock.png",
+      "url": "games/b/breaklock/index.html"
+    },
+    {
+      "id": "breakout",
+      "name": "Breakout",
+      "genre": "Retro",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/breakout.png",
+      "url": "games/b/breakout/index.html"
+    },
+    {
+      "id": "bridge-race",
+      "name": "Bridge Race",
+      "genre": "Platformer",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bridge%20race.jpg",
+      "url": "games/b/bridge-race/index.html"
+    },
+    {
+      "id": "bridge-tactics",
+      "name": "Bridge Tactics",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog3/img/bridge%20tactics.jpg",
+      "url": "games/b/bridge-tactics/index.html"
+    },
+    {
+      "id": "browserquest",
+      "name": "Browserquest",
+      "genre": "Adventure",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/BrowserQuest.webp",
+      "url": "games/b/browserquest/index.html"
+    },
+    {
+      "id": "bubble-scratch",
+      "name": "Bubble Scratch",
+      "genre": "Puzzle",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/img/bubble%20scratch.png",
+      "url": "games/b/bubble-scratch/index.html"
+    },
+    {
+      "id": "buckshot-roulette",
+      "name": "Buckshot Roulette",
+      "genre": "Action",
+      "emoji": "🎮",
+      "image": "games/b/buckshot-roulette/icon.jpg",
+      "url": "games/b/buckshot-roulette/index.html"
+    },
+    {
+      "id": "bumper-cars-soccer",
+      "name": "Bumper Cars Soccer",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog4/img/bumper%20cars%20soccer.jpg",
+      "url": "games/b/bumper-cars-soccer/index.html"
+    },
+    {
+      "id": "bumpyballio",
+      "name": "Bumpyball.io",
+      "genre": "Sports",
+      "emoji": "🎮",
+      "image": "https://iloveshorty.github.io/strongdog2/img/bumpyball.io.jfif",
+      "url": "games/b/bumpyballio/index.html"
     },
     {
       "id": "minecraft",
