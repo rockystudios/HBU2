@@ -101,6 +101,10 @@ Game Hub shows artwork without cropping or enlarging it beyond its original dime
 
 The emoji picker includes [Twemoji](https://github.com/twitter/twemoji) graphics by Twitter, Inc. and other contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and animated Otto robot GIFs by 小鹏 from [otto-emoji-gif-component](https://github.com/txp666/otto-emoji-gif-component), licensed under the MIT license included in `assets/emoji/otto/LICENSE`.
 
+## Group chats
+
+Use **New group** in Chat, enter a name and members like `@sigma, @rocky, @fdij`, and everyone is added (up to 5 people including you). Group chats need no Supabase changes: each message is sent as a normal DM to every member with a hidden group header, so nobody outside the group sees it. Everyone can create 3 groups per month (counted in the browser and rediscovered from your DMs). Only the creator can add or remove people. Sending takes about 2 seconds per member because of the DM cooldown.
+
 ## Home screen
 
 Use **Show apps** to filter by category, and **Manage pins** to pin favorite apps to the front or view only pinned apps. Pins are saved in this browser on this device. Player-made apps appear in the Player apps category when installed; unavailable apps stay hidden.
