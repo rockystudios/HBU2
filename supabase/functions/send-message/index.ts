@@ -820,7 +820,7 @@ const COMMANDS: Record<string, Cmd> = {
     },
   },
   device: {
-    roles: ["admin"], usage: "/device @user1 @user2", help: "Compare the users' last recorded IP addresses (only the owner sees it)",
+    roles: ["admin"], usage: "/device @user1 @user2", help: "Compare registered device IDs (only the owner sees it)",
     run: async ({ staff, rest }) => {
       if (staff.toLowerCase() !== "rocky") throw new UserError("Only the owner can use /device.", 403);
       if (rest.length !== 2 || rest.some((name) => !/^@?[A-Za-z0-9_]{3,20}$/.test(name))) {
@@ -828,16 +828,27 @@ const COMMANDS: Record<string, Cmd> = {
       }
       const accounts = await Promise.all(rest.map((name) => findAccount(name.replace(/^@/, ""))));
       if (accounts.some((account) => !account)) throw new UserError("One or both users do not exist.");
-      const rows = await Promise.all(accounts.map(async (account) => {
-        const [row] = await db(`accounts?select=last_ip,last_seen&username=eq.${enc(account!.username)}&limit=1`) ?? [];
-        return row;
+      const devices = await Promise.all(accounts.map(async (account) => {
+        const ids = new Set<string>();
+        let offset = 0;
+        while (true) {
+          const rows = await db(`hbu_device_accounts?select=device_id&username=ilike.${enc(likeEscape(account!.username))}&order=device_id.asc&limit=500&offset=${offset}`);
+          if (!Array.isArray(rows)) throw new Error("Invalid device account response.");
+          if (!rows.length) break;
+          for (const row of rows) {
+            if (typeof row.device_id !== "string" || !row.device_id) throw new Error("Invalid recorded device ID.");
+            ids.add(row.device_id);
+          }
+          offset += rows.length;
+        }
+        return ids;
       }));
-      const ips = rows.map((row) => typeof row?.last_ip === "string" ? row.last_ip.trim() : "");
-      if (!ips[0] || !ips[1]) return showLines(["IP comparison unavailable: one or both users have no recorded IP address."]);
+      if (!devices[0].size || !devices[1].size) return showLines(["Device comparison unavailable: one or both users have no registered device IDs."]);
       const names = accounts.map((account) => `@${account!.username}`).join(" and ");
+      const shared = [...devices[0]].some((id) => devices[1].has(id));
       return showLines([
-        `${names}: last recorded IP addresses are ${ips[0] === ips[1] ? "the same (true)" : "different (false)"}.`,
-        "A shared IP can mean a shared network, not necessarily the same device. IP addresses can change.",
+        `${names}: ${shared ? "share a registered device ID (true)" : "have no shared registered device IDs (false)"}.`,
+        "Device IDs identify browser storage, not a physical device or person; they can be reset or changed.",
       ]);
     },
   },
