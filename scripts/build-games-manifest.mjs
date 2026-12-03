@@ -19,8 +19,11 @@ function genreCase(value) {
 }
 
 async function findImage(dir, meta) {
-  const names = [meta.cover, meta.icon].filter(name => typeof name === "string" && !/^[a-z]+:|^\/\//i.test(name));
-  for (const name of IMAGE_NAMES) for (const ext of IMAGE_EXTS) names.push(`${name}.${ext}`);
+  const isLocal = name => typeof name === "string" && !/^[a-z]+:|^\/\//i.test(name);
+  const names = [meta.cover].filter(isLocal);
+  for (const ext of IMAGE_EXTS) names.push(`cover.${ext}`);
+  if (isLocal(meta.icon)) names.push(meta.icon);
+  for (const name of IMAGE_NAMES.slice(1)) for (const ext of IMAGE_EXTS) names.push(`${name}.${ext}`);
   let placeholder = false;
   for (const name of new Set(names)) {
     const file = path.join(dir, name);

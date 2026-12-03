@@ -82,6 +82,41 @@ test("Lunamix placeholders use game artwork without overriding real local images
   assert.equal(images.unsafe, "");
 });
 
+test("a local cover takes priority over an icon specified in metadata", async t => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const root = await mkdtemp(`${tmpdir()}/games-cover-`);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = `${root}/games/a/game`;
+  await mkdir(dir, { recursive: true });
+  await writeFile(`${dir}/index.html`, "<title>Game</title>");
+  await writeFile(`${dir}/game.json`, JSON.stringify({ icon: "icon.png" }));
+  await writeFile(`${dir}/icon.png`, "icon");
+  await writeFile(`${dir}/cover.png`, "cover");
+  const [game] = await buildManifest(root);
+  assert.equal(game.image, "games/a/game/cover.png");
+  await writeFile(`${dir}/game.json`, JSON.stringify({ cover: "art.webp", icon: "icon.png" }));
+  await writeFile(`${dir}/art.webp`, "art");
+  assert.equal((await buildManifest(root))[0].image, "games/a/game/art.webp");
+});
+
+test("live discovery prefers cover art even if an icon appears first", async () => {
+  const start = page.indexOf("    async function discoverNewGames(");
+  const end = page.indexOf("    async function loadGameManifest()", start);
+  assert.ok(start >= 0 && end > start);
+  const context = {
+    sessionStorage: { getItem: () => null, setItem() {} },
+    fetch: async () => ({ ok: true, json: async () => ({ tree: [
+      { path: "games/z/example/index.html" },
+      { path: "games/z/example/icon.png" },
+      { path: "games/z/example/cover.png" },
+    ] }) }),
+  };
+  vm.runInNewContext(page.slice(start, end), context);
+  const [game] = await context.discoverNewGames([]);
+  assert.equal(game.image, "games/z/example/cover.png");
+});
+
 test("Game Hub keeps the existing app and old Game Hub link working", () => {
   assert.match(page, /data-app="arcade" role="dialog" aria-label="Game Hub"/);
   assert.match(page, /"#gamehub": "arcade"/);

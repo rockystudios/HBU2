@@ -91,9 +91,13 @@ The Dev role has a `</>` chat badge and no staff access or extra commands by def
 
 ## Chat tips
 
+Ask `@mod-bot` in main chat for help with HBU apps, accounts, games, rewards, settings and privacy. The bot uses a brief feature guide rather than live account or server information, so it may not know newly added features or an answer; most users can ask once every five minutes.
+
 Mod-bot shows a rotating tip in the main chat after one minute with chat open, then every five minutes of main-chat viewing. Tips are local to the current session, are visible only to you, and are not posted to the database or shown in DMs.
 
 Direct messages are ordered by the latest sent or received message, with an unread dot for conversations containing a new incoming message. The dot clears after that conversation is loaded while Chat is visible. Read state is saved per account in this browser, not synchronized between devices. The inbox summary is used when available; otherwise the site checks individual conversations less frequently.
+
+Game Hub shows artwork without cropping or enlarging it beyond its original dimensions. To provide a sharper image for a local game, add a high-resolution `cover.png`, `cover.webp` or another supported `cover` image in its game folder, or set `cover` in `game.json`. Existing third-party artwork is limited by the source image's resolution.
 
 The emoji picker includes [Twemoji](https://github.com/twitter/twemoji) graphics by Twitter, Inc. and other contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and animated Otto robot GIFs by 小鹏 from [otto-emoji-gif-component](https://github.com/txp666/otto-emoji-gif-component), licensed under the MIT license included in `assets/emoji/otto/LICENSE`.
 

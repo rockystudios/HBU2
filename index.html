@@ -207,8 +207,7 @@
     .game-card { position: relative; width: 100%; padding: 0; overflow: hidden; display: block; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; background: var(--surface); cursor: pointer; text-align: left; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
     .game-card:hover, .game-card:focus-visible { transform: translateY(-5px); border-color: rgba(185,124,255,.65); box-shadow: 0 16px 40px rgba(0,0,0,.3), 0 0 32px rgba(168,85,247,.28); }
     .game-thumb { position: relative; aspect-ratio: 16 / 10; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 70% 20%, #7c3aed, #1a0f2e 70%); font-size: 64px; }
-    .game-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
-    .game-card:hover .game-thumb img { transform: scale(1.07); }
+    .game-thumb img { position: absolute; inset: 0; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
     .game-thumb::after { position: absolute; inset: 0; background: linear-gradient(to top, rgba(9,7,17,.75), transparent 55%); content: ""; }
     .play-badge { position: absolute; z-index: 1; right: 12px; bottom: 12px; padding: 6px 13px; border-radius: 99px; color: white; background: linear-gradient(105deg, #a855f7, #8b5cf6); box-shadow: 0 0 18px rgba(168,85,247,.5); font-size: 11px; font-weight: 800; opacity: 0; transform: translateY(6px); transition: opacity .2s ease, transform .2s ease; }
     .game-card:hover .play-badge, .game-card:focus-visible .play-badge { opacity: 1; transform: none; }
@@ -2917,7 +2916,9 @@
           const match = path.match(/^(games\/(?:[a-z0-9]|0-9)\/([^/]+))\/index\.html$/i);
           if (!match || urls.has(path)) continue;
           const [, base, slug] = match;
-          const image = paths.find(item => new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:cover|thumbnail|icon|logo|preview)\\.(?:png|jpe?g|webp|gif)$`, "i").test(item));
+          const imagePattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:cover|thumbnail|icon|logo|preview)\\.(?:png|jpe?g|webp|gif)$`, "i");
+          const images = paths.filter(item => imagePattern.test(item));
+          const image = images.find(item => /\/cover\./i.test(item)) || images[0];
           const id = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-");
           const game = {
             id,
