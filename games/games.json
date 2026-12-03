@@ -1345,6 +1345,14 @@
       "url": "games/b/bumpyballio/index.html"
     },
     {
+      "id": "doodle-telephone",
+      "name": "Doodle Telephone",
+      "genre": "Party",
+      "emoji": "📞",
+      "image": "games/d/doodle-telephone/cover.svg",
+      "url": "games/d/doodle-telephone/index.html"
+    },
+    {
       "id": "minecraft",
       "name": "Minecraft (Eaglercraft)",
       "genre": "Sandbox",
