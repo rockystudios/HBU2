@@ -105,7 +105,7 @@ The emoji picker includes [Twemoji](https://github.com/twitter/twemoji) graphics
 
 Use **Show apps** to filter by category, and **Manage pins** to pin favorite apps to the front or view only pinned apps. Pins are saved in this browser on this device. Player-made apps appear in the Player apps category when installed; unavailable apps stay hidden.
 
-When HBU's tab is hidden, a white privacy cover is displayed and removed when the tab becomes visible again. Fullscreen is exited when possible so the cover can appear. Browsers control tab previews and may capture them before the page receives the visibility event; this is not a security or lock-screen feature.
+When HBU's tab is hidden, a privacy cover displays `assets/privacy.png` and is removed when the tab becomes visible again. The cover stays white if the image is missing or fails to load. Fullscreen is exited when possible so the cover can appear. Browsers control tab previews and may capture them before the page receives the visibility event; this is not a security or lock-screen feature.
 
 ## Desktop tools
 
