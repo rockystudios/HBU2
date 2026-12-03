@@ -259,6 +259,14 @@
     .chat-convo.unread::after { content: ""; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 9px; height: 9px; border-radius: 50%; background: #c084fc; box-shadow: 0 0 10px rgba(168,85,247,.8); }
     .chat-convo.unread { padding-right: 28px; }
     .dm-new { margin-top: 6px; display: flex; gap: 6px; }
+    .group-new-toggle { width: 100%; margin-top: 6px; }
+    .group-new { margin-top: 6px; display: grid; gap: 6px; }
+    .group-new input, .group-panel input { min-height: 36px; padding: 6px 9px; font-size: 12px; }
+    .group-new[hidden], .group-panel[hidden] { display: none; }
+    .group-panel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12px; }
+    .group-chip { display: inline-flex; gap: 4px; align-items: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; }
+    .group-chip button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; }
+    .group-add { display: inline-flex; gap: 6px; }
     .dm-new input { min-height: 36px; padding: 6px 9px; font-size: 12px; }
     .chat-convo-title { padding: 10px 16px; border-bottom: 1px solid var(--line); color: #d7b4ff; font-size: 13px; font-weight: 750; }
     .chat-main { min-width: 0; }
@@ -1272,9 +1280,19 @@
                   <input id="dm-new-name" type="text" maxlength="20" placeholder="DM a username" autocomplete="off">
                   <button class="icon-button" type="submit">Go</button>
                 </form>
+                <button class="icon-button group-new-toggle" id="group-new-toggle" type="button" aria-expanded="false">👥 New group</button>
+                <form class="group-new" id="group-new-form" hidden>
+                  <label class="sr-only" for="group-new-name">Group name</label>
+                  <input id="group-new-name" type="text" maxlength="20" placeholder="Group name" autocomplete="off" required>
+                  <label class="sr-only" for="group-new-members">Members</label>
+                  <input id="group-new-members" type="text" maxlength="120" placeholder="@sigma, @rocky, @fdij" autocomplete="off" required>
+                  <button class="icon-button" id="group-new-submit" type="submit">Create group</button>
+                  <p class="app-note" id="group-new-status" role="status"></p>
+                </form>
               </nav>
               <div class="chat-main">
                 <div class="chat-convo-title" id="convo-title"># Main chat</div>
+                <div class="group-panel" id="group-panel" hidden></div>
                 <div class="poll-box" id="poll-box" hidden></div>
                 <div class="message-list" id="message-list" role="log" aria-live="polite" tabindex="0"></div>
                 <div class="typing-line" id="typing-line" aria-live="polite"></div>
@@ -3030,10 +3048,83 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) void hbuPresencePing(); });
     let account = null;
     let profileRequest = 0;
+    /* groups:start */
+    // Group chats need no server changes: every group message is an ordinary DM sent to each
+    // member with a hidden "[[g:id|name|members|nonce]]" header. The first member is the owner,
+    // and only the owner's headers can change the member list.
+    const GROUP_MAX_MEMBERS = 5;
+    const GROUP_MONTHLY_LIMIT = 3;
+    const GROUP_HEADER = /^\[\[g:([a-z0-9]{6,14})\|([^|\][\n]{1,20})\|([^|\][\s,]+(?:,[^|\][\s,]+)*)\|([a-z0-9]{1,10})\]\]([\s\S]*)$/;
+    const sameUser = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+
+    function parseGroupMessage(text) {
+      const match = typeof text === "string" ? GROUP_HEADER.exec(text) : null;
+      if (!match) return null;
+      const members = match[3].split(",");
+      if (members.length < 2 || members.length > GROUP_MAX_MEMBERS + 1 || new Set(members.map(name => name.toLowerCase())).size !== members.length) return null;
+      return { id: match[1], name: match[2], members, nonce: match[4], body: match[5] };
+    }
+
+    function groupHeader(group, nonce) {
+      return `[[g:${group.id}|${group.name}|${group.members.join(",")}|${nonce}]]`;
+    }
+
+    function parseMemberList(text) {
+      const seen = new Set();
+      const names = [];
+      for (const part of String(text).split(/[\s,]+/)) {
+        const name = part.replace(/^@+/, "");
+        if (name && !seen.has(name.toLowerCase())) { seen.add(name.toLowerCase()); names.push(name); }
+      }
+      return names;
+    }
+
+    function newGroupId(now = Date.now(), random = Math.random) {
+      return now.toString(36) + Math.floor(random() * 46656).toString(36).padStart(3, "0");
+    }
+
+    function groupMonth(id) {
+      const time = parseInt(id.slice(0, -3), 36);
+      return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 7) : "";
+    }
+
+    function groupsCreatedThisMonth(groups, me, now = Date.now()) {
+      const month = new Date(now).toISOString().slice(0, 7);
+      return Object.values(groups).filter(group => sameUser(group.members[0], me) && groupMonth(group.id) === month).length;
+    }
+
+    // Returns true when the message should be shown in the group. Mutates groups.
+    function applyGroupMessage(groups, me, sender, parsed, at) {
+      let group = groups[parsed.id];
+      if (sameUser(sender, parsed.members[0]) && (!group || sameUser(group.members[0], sender))) {
+        if (!group) {
+          if (!parsed.members.some(name => sameUser(name, me))) return false;
+          groups[parsed.id] = { id: parsed.id, name: parsed.name, members: parsed.members, past: [...parsed.members], left: false, updatedAt: at };
+        } else if (at >= group.updatedAt) {
+          group.name = parsed.name;
+          group.members = parsed.members;
+          group.updatedAt = at;
+          group.past = [...new Set([...group.past, ...parsed.members])];
+          group.left = !parsed.members.some(name => sameUser(name, me));
+        }
+        return true;
+      }
+      return !!group && [...group.members, ...group.past].some(name => sameUser(name, sender));
+    }
+    /* groups:end */
+
     let currentConvo = "everyone";
     let dmPartners = [];
     let convoActivity = {};
     let seenAt = {};
+    let groups = {};
+    let groupCache = {};
+    let groupScanAt = {};
+    let partnerLastAt = {};
+    let groupOnlyPartners = new Set();
+    const isGroupConvo = convo => typeof convo === "string" && convo.startsWith("g:");
+    const groupOf = convo => isGroupConvo(convo) ? groups[convo.slice(2)] : undefined;
+    const visibleGroups = () => Object.values(groups).filter(group => !group.left);
     let blockedUsers = [];
     const isBlocked = name => typeof name === "string" && name !== "mod-bot" && blockedUsers.includes(name.toLowerCase());
     let signupMode = false;
@@ -3784,7 +3875,7 @@
     }
 
     function applyBadge() {
-      const total = ["everyone", ...dmPartners].reduce((sum, convo) => sum + unreadCount(convo), 0);
+      const total = ["everyone", ...dmPartners, ...visibleGroups().map(group => `g:${group.id}`)].reduce((sum, convo) => sum + unreadCount(convo), 0);
       document.title = document.title.replace(/^\(\d+\) /, "");
       if (total && account) document.title = `(${total}) ${document.title}`;
       const chatBadge = document.querySelector("#badge-chat");
@@ -3795,7 +3886,11 @@
     }
 
     function renderConvos() {
-      const order = ["everyone", ...dmPartners.filter(name => !isBlocked(name) || convoKey(name) === convoKey(currentConvo)).sort(sortConversations)];
+      const order = [
+        "everyone",
+        ...visibleGroups().map(group => `g:${group.id}`).sort(sortConversations),
+        ...dmPartners.filter(name => convoKey(name) === convoKey(currentConvo) || (!isBlocked(name) && !groupOnlyPartners.has(convoKey(name)))).sort(sortConversations)
+      ];
       const items = [];
       for (const convo of order) {
         let button;
@@ -3806,20 +3901,242 @@
           button.type = "button";
           button.className = "chat-convo";
           button.dataset.convo = convo;
-          button.textContent = `✉ ${convo}`;
+          button.textContent = isGroupConvo(convo) ? `👥 ${groupOf(convo)?.name || "Group"}` : `✉ ${convo}`;
           button.addEventListener("click", () => openConvo(convo));
         }
         button.setAttribute("aria-pressed", String(convoKey(currentConvo) === convoKey(convo)));
         const unread = unreadCount(convo);
         button.classList.toggle("unread", unread > 0);
-        button.setAttribute("aria-label", `${convo === "everyone" ? "Main chat" : `Direct messages with ${convo}`}${unread ? ", unread" : ""}`);
+        button.setAttribute("aria-label", `${convoLabel(convo)}${unread ? ", unread" : ""}`);
         items.push(button);
       }
       dmList.replaceChildren(...items);
       applyBadge();
-      convoTitle.textContent = currentConvo === "everyone" ? "# Main chat" : `Direct messages with ${currentConvo}`;
+      convoTitle.textContent = currentConvo === "everyone" ? "# Main chat" : isGroupConvo(currentConvo) ? `👥 ${groupOf(currentConvo)?.name || "Group"}` : `Direct messages with ${currentConvo}`;
+      renderGroupPanel();
       if (appOpen("friends")) renderFriends();
     }
+
+    function convoLabel(convo) {
+      if (convo === "everyone") return "Main chat";
+      return isGroupConvo(convo) ? `Group chat ${groupOf(convo)?.name || ""}`.trim() : `Direct messages with ${convo}`;
+    }
+
+    const saveGroups = () => { if (account) writeLocal(`hbu-groups:${account.username.toLowerCase()}`, groups); };
+
+    function ingestGroupRows(rows) {
+      if (!account || !Array.isArray(rows)) return;
+      const latest = {};
+      const before = JSON.stringify(groups);
+      const sorted = rows.filter(row => parseGroupMessage(row.message)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      for (const row of sorted) {
+        const parsed = parseGroupMessage(row.message);
+        const at = Date.parse(row.created_at);
+        if (!Number.isFinite(at) || typeof row.user !== "string") continue;
+        if (applyGroupMessage(groups, account.username, row.user, parsed, at) && (!latest[parsed.id] || at >= latest[parsed.id].at)) {
+          latest[parsed.id] = { at, user: row.user, text: parsed.body };
+        }
+      }
+      for (const [id, info] of Object.entries(latest)) {
+        const key = `g:${id}`;
+        if (!convoActivity[key] || info.at >= convoActivity[key].at) convoActivity[key] = info;
+      }
+      if (JSON.stringify(groups) !== before) saveGroups();
+    }
+
+    // Reuses a partner's DM history until the inbox says it changed, so group chats stay cheap.
+    async function fetchPartnerDms(partner) {
+      const key = convoKey(partner);
+      const known = partnerLastAt[key];
+      const cached = groupCache[key];
+      if (cached && (known === undefined || cached.at === known)) return cached.rows;
+      const rows = await rpc("hbu_get_dms", { ...creds(), p_other: partner });
+      if (!Array.isArray(rows)) throw new Error("Unexpected message list.");
+      groupCache[key] = { at: known, rows };
+      return rows;
+    }
+
+    async function loadGroupMessages(group) {
+      const partners = group.members.filter(name => !sameUser(name, account.username));
+      const results = await Promise.all(partners.map(fetchPartnerDms));
+      for (const rows of results) ingestGroupRows(rows);
+      const shown = new Map();
+      for (const row of results.flat()) {
+        const parsed = parseGroupMessage(row.message);
+        if (!parsed || parsed.id !== group.id || ![...group.members, ...group.past].some(name => sameUser(name, row.user))) continue;
+        const key = `${row.user.toLowerCase()}:${parsed.nonce}`;
+        const old = shown.get(key);
+        if (!old || Date.parse(row.created_at) < Date.parse(old.created_at)) shown.set(key, { user: row.user, message: parsed.body, created_at: row.created_at });
+      }
+      return [...shown.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    }
+
+    function dropMissingGroup() {
+      if (!isGroupConvo(currentConvo)) return;
+      showToast("You are no longer in that group chat.");
+      openConvo("everyone");
+    }
+
+    async function sendGroupMessage(group, text, extra = []) {
+      if (!group) throw new Error("That group chat no longer exists.");
+      const nonce = Math.random().toString(36).slice(2, 8);
+      const payload = groupHeader(group, nonce) + text;
+      if (payload.length > 500) throw new Error("That message is too long for this group. Shorten it.");
+      const recipients = [...group.members.filter(name => !sameUser(name, account.username)), ...extra];
+      let first = null;
+      const failed = [];
+      for (const name of recipients) {
+        try {
+          let sent;
+          for (let attempt = 0; ; attempt++) {
+            try { sent = await sendMessage(payload, name); break; }
+            catch (error) { if (error.status === 429 && attempt < 3) await wait(2200); else throw error; }
+          }
+          first ||= sent;
+        } catch (error) {
+          failed.push(`${name} (${error.message})`);
+        }
+        delete groupCache[convoKey(name)];
+      }
+      if (!first) throw new Error(failed[0] || "Could not send.");
+      if (failed.length) showToast(`Not delivered to ${failed.join(", ")}`);
+      return { user: account.username, message: text, created_at: first.created_at || new Date().toISOString() };
+    }
+
+    async function resolveUsers(names) {
+      const found = [];
+      for (const name of names) {
+        try {
+          const info = await rpc("hbu_social_profile", { p_username: account.username, p_password: account.password, p_target: name });
+          found.push(info.username);
+        } catch (error) {
+          throw new Error(/does not exist/i.test(error.message) ? `@${name} does not exist.` : error.message);
+        }
+      }
+      return found;
+    }
+
+    async function createGroup(rawName, rawMembers) {
+      const me = account.username;
+      const name = rawName.trim();
+      if (!name || name.length > 20 || /[|\][\n]/.test(name)) throw new Error("Pick a group name up to 20 characters without | [ or ].");
+      if (groupsCreatedThisMonth(groups, me) >= GROUP_MONTHLY_LIMIT) throw new Error(`You can only create ${GROUP_MONTHLY_LIMIT} group chats per month.`);
+      const wanted = parseMemberList(rawMembers).filter(item => !sameUser(item, me));
+      if (!wanted.length) throw new Error("Add at least one other person, like @sigma, @rocky.");
+      if (wanted.length > GROUP_MAX_MEMBERS - 1) throw new Error(`Groups can have up to ${GROUP_MAX_MEMBERS} people including you.`);
+      const resolved = [...new Map((await resolveUsers(wanted)).map(item => [item.toLowerCase(), item])).values()].filter(item => !sameUser(item, me));
+      const group = { id: newGroupId(), name, members: [me, ...resolved], past: [me, ...resolved], left: false, updatedAt: 0 };
+      if (!parseGroupMessage(`${groupHeader(group, "aaaaaa")}x`)) throw new Error("One of those usernames can't be used in a group.");
+      const sent = await sendGroupMessage(group, `created the group "${name}"`);
+      group.updatedAt = Date.parse(sent.created_at) || Date.now();
+      groups[group.id] = group;
+      saveGroups();
+      openConvo(`g:${group.id}`);
+    }
+
+    async function changeGroupMembers(group, { add = [], remove = "" }) {
+      if (!sameUser(group.members[0], account.username)) throw new Error("Only the creator can change who is in the group.");
+      let members = [...group.members];
+      let extra = [];
+      let note;
+      if (remove) {
+        const target = members.slice(1).find(name => sameUser(name, remove));
+        if (!target) throw new Error("That person is not in the group.");
+        members = members.filter(name => name !== target);
+        extra = [target];
+        note = `removed @${target}`;
+      } else {
+        const resolved = (await resolveUsers(add)).filter(name => !members.some(item => sameUser(item, name)));
+        if (!resolved.length) throw new Error("Those people are already in the group.");
+        if (members.length + resolved.length > GROUP_MAX_MEMBERS) throw new Error(`Groups can have up to ${GROUP_MAX_MEMBERS} people including you.`);
+        members.push(...resolved);
+        note = `added ${resolved.map(name => `@${name}`).join(", ")}`;
+      }
+      const next = { ...group, members, past: [...new Set([...group.past, ...members])] };
+      const sent = await sendGroupMessage(next, note, extra);
+      Object.assign(group, next, { updatedAt: Date.parse(sent.created_at) || Date.now() });
+      saveGroups();
+      lastMessagesKey = "";
+      renderConvos();
+      loadMessages();
+    }
+
+    function renderGroupPanel() {
+      const panel = document.querySelector("#group-panel");
+      const group = groupOf(currentConvo);
+      panel.hidden = !group;
+      if (!group) { panel.replaceChildren(); return; }
+      const owner = account && sameUser(group.members[0], account.username);
+      const items = [];
+      group.members.forEach((name, index) => {
+        const chip = document.createElement("span");
+        chip.className = "group-chip";
+        chip.textContent = index === 0 ? `@${name} (creator)` : `@${name}`;
+        if (owner && index > 0) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.textContent = "✕";
+          remove.setAttribute("aria-label", `Remove ${name}`);
+          remove.addEventListener("click", async () => {
+            remove.disabled = true;
+            try { await changeGroupMembers(group, { remove: name }); }
+            catch (error) { showToast(error.message); remove.disabled = false; }
+          });
+          chip.append(remove);
+        }
+        items.push(chip);
+      });
+      if (owner && group.members.length < GROUP_MAX_MEMBERS) {
+        const form = document.createElement("form");
+        form.className = "group-add";
+        const input = document.createElement("input");
+        input.type = "text";
+        input.placeholder = "@add, @people";
+        input.maxLength = 60;
+        input.setAttribute("aria-label", "Add people to the group");
+        const button = document.createElement("button");
+        button.className = "icon-button";
+        button.type = "submit";
+        button.textContent = "Add";
+        form.append(input, button);
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const names = parseMemberList(input.value);
+          if (!names.length) return;
+          button.disabled = true;
+          try { await changeGroupMembers(group, { add: names }); }
+          catch (error) { showToast(error.message); button.disabled = false; }
+        });
+        items.push(form);
+      }
+      panel.replaceChildren(...items);
+    }
+
+    const groupNewToggle = document.querySelector("#group-new-toggle");
+    const groupNewForm = document.querySelector("#group-new-form");
+    const groupNewStatus = document.querySelector("#group-new-status");
+    groupNewToggle.addEventListener("click", () => {
+      groupNewForm.hidden = !groupNewForm.hidden;
+      groupNewToggle.setAttribute("aria-expanded", String(!groupNewForm.hidden));
+    });
+    groupNewForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!account) return;
+      const submit = document.querySelector("#group-new-submit");
+      submit.disabled = true;
+      groupNewStatus.textContent = "Creating...";
+      try {
+        await createGroup(document.querySelector("#group-new-name").value, document.querySelector("#group-new-members").value);
+        groupNewForm.reset();
+        groupNewForm.hidden = true;
+        groupNewToggle.setAttribute("aria-expanded", "false");
+        groupNewStatus.textContent = "";
+      } catch (error) {
+        groupNewStatus.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
 
     function openConvo(convo) {
       currentConvo = convo;
@@ -3827,6 +4144,8 @@
       serverMessages = [];
       lastMessagesKey = "";
       delete messageList.dataset.scrolled;
+      const group = groupOf(convo);
+      messageText.maxLength = group ? Math.max(20, 500 - groupHeader(group, "xxxxxx").length) : 500;
       renderConvos();
       loadMessages();
       messageText.focus();
@@ -4091,12 +4410,39 @@
         const inbox = await fetchInboxActivity(current);
         if (account !== current) return;
         mergePartners(inbox.map(row => row.partner));
+        const taggedRows = [];
         for (const row of inbox) {
           const at = Date.parse(row.last_at);
+          if (typeof row.partner === "string") {
+            partnerLastAt[convoKey(row.partner)] = row.last_at;
+            if (parseGroupMessage(row.last_message)) {
+              groupOnlyPartners.add(convoKey(row.partner));
+              taggedRows.push(row);
+              continue;
+            }
+            groupOnlyPartners.delete(convoKey(row.partner));
+          }
           if (typeof row.partner === "string" && typeof row.last_user === "string" && Number.isFinite(at)) {
             next[convoKey(row.partner)] = { at, user: row.last_user, text: row.last_message || "" };
           }
         }
+        for (const row of taggedRows.filter(item => groupScanAt[convoKey(item.partner)] !== item.last_at).slice(0, 3)) {
+          const key = convoKey(row.partner);
+          const seenBefore = groupScanAt[key] !== undefined;
+          try {
+            ingestGroupRows(await fetchPartnerDms(row.partner));
+            if (account !== current) return;
+            groupScanAt[key] = row.last_at;
+            const parsed = parseGroupMessage(row.last_message);
+            const group = groups[parsed.id];
+            if (inboxBaseline && seenBefore && group && !group.left && !sameUser(row.last_user, account.username) && !isBlocked(row.last_user) && !viewingConvo(`g:${group.id}`)) {
+              notify(`${row.last_user} in ${group.name}`, parseReply(stripEdit(parsed.body)).body.slice(0, 120), `g:${group.id}`);
+            }
+          } catch (error) {
+            console.warn("Could not read a group chat.", error);
+          }
+        }
+        if (isGroupConvo(currentConvo) && (!groupOf(currentConvo) || groupOf(currentConvo).left)) dropMissingGroup();
         const previous = convoActivity;
         convoActivity = { ...previous };
         for (const [key, info] of Object.entries(next)) {
@@ -4719,6 +5065,12 @@
         dmPartners = [];
         convoActivity = {};
         seenAt = readLocal(`hbu-seen:${account.username.toLowerCase()}`, {}) || {};
+        groups = readLocal(`hbu-groups:${account.username.toLowerCase()}`, {}) || {};
+        groupCache = {};
+        groupScanAt = {};
+        partnerLastAt = {};
+        groupOnlyPartners = new Set();
+        messageText.maxLength = 500;
         serverMessages = [];
         pendingMessages = [];
         lastMessagesKey = "";
@@ -5351,7 +5703,7 @@
         const partners = await rpc("hbu_dm_partners", creds());
         if (account !== current || !Array.isArray(partners)) return;
         const names = partners.map(item => item.partner).filter(Boolean);
-        if (currentConvo !== "everyone") names.push(currentConvo);
+        if (currentConvo !== "everyone" && !isGroupConvo(currentConvo)) names.push(currentConvo);
         mergePartners(names);
         renderConvos();
       } catch (error) {
@@ -5371,10 +5723,16 @@
           });
           if (!response.ok) throw new Error(`Could not load messages (${response.status}).`);
           messages = (await response.json()).reverse();
+        } else if (isGroupConvo(convo)) {
+          const group = groupOf(convo);
+          if (!group || group.left) { dropMissingGroup(); return; }
+          messages = await loadGroupMessages(group);
         } else {
-          messages = await rpc("hbu_get_dms", { ...creds(), p_other: convo });
+          messages = (await rpc("hbu_get_dms", { ...creds(), p_other: convo }));
+          if (Array.isArray(messages)) messages = messages.filter(row => !parseGroupMessage(row.message));
         }
         if (convo !== currentConvo || account !== current) return;
+        if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }
         if (!Array.isArray(messages)) throw new Error("Unexpected message list.");
         if (settle) settle();
         renderMessages(messages);
@@ -6236,7 +6594,9 @@
           let sent = null;
           for (let attempt = 0; ; attempt++) {
             try {
-              sent = await sendMessage(item.text, item.convo);
+              sent = isGroupConvo(item.convo)
+                ? await sendGroupMessage(groupOf(item.convo), item.text)
+                : await sendMessage(item.text, item.convo);
               break;
             } catch (error) {
               if (error.status === 429 && attempt < 3) await wait(2200);
