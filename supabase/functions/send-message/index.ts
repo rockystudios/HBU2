@@ -1655,15 +1655,15 @@ async function checkDeviceBeforeSignup(deviceId: unknown, username: string) {
 
 async function signup(req: Request, body: Record<string, unknown>) {
   const ipSubject = await requestIpSubject(req);
-  await requireRateLimit(ipSubject, "signup_ip", 3, 3600);
+  await requireRateLimit(ipSubject, "signup_ip", 30, 3600);
   if (typeof body.username === "string") {
-    await requireRateLimit(`signup-name:${body.username.trim().toLowerCase()}`, "signup_username", 2, 3600);
+    await requireRateLimit(`signup-name:${body.username.trim().toLowerCase()}`, "signup_username", 10, 3600);
   }
   const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64);
   if (ip) {
     const now = Date.now();
     const hits = (signupHits.get(ip) ?? []).filter((t) => now - t < 3600000);
-    if (hits.length >= 3) throw new UserError("Too many accounts from your network. Try again later.", 429);
+    if (hits.length >= 30) throw new UserError("Too many accounts from your network. Try again later.", 429);
     if (signupHits.size > 2000) signupHits.clear();
     signupHits.set(ip, [...hits, now]);
   }
