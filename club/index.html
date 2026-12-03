@@ -43,7 +43,7 @@
         </div>
         <div id="preview">
             <h2>Live Preview</h2>
-            <iframe id="live-preview" title="Live preview" sandbox="allow-scripts"></iframe>
+            <iframe id="live-preview" title="Live preview" sandbox="allow-scripts allow-popups"></iframe>
         </div>
     </div>
     <script>
@@ -51,6 +51,19 @@
         let folderHandle = null;
         let selection = 0;
         let pendingWrites = Promise.resolve();
+        const files = new Map();
+        let previewName = null;
+        let previewRequest = 0;
+        const TEXT_EXT = /\.(html?|css|js|mjs|json|svg|txt|md)$/i;
+        const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon' };
+        const NAV_SCRIPT = `document.addEventListener('click', function (event) {
+            var link = event.target.closest && event.target.closest('a[href]');
+            if (!link || event.defaultPrevented) return;
+            var href = link.getAttribute('href');
+            if (!href || href.charAt(0) === '#' || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.indexOf('//') === 0) return;
+            event.preventDefault();
+            parent.postMessage({ clubNavigate: href }, '*');
+        });`;
         const fileList = document.getElementById('file-list');
         const codeEditor = document.getElementById('code-editor');
         const editorLabel = document.getElementById('editor-label');
@@ -67,10 +80,17 @@
 
         async function loadFiles(folder) {
             const names = [];
+            const texts = new Map();
             for await (const entry of folder.values()) {
-                if (entry.kind === 'file') names.push(entry.name);
+                if (entry.kind !== 'file') continue;
+                names.push(entry.name);
+                if (TEXT_EXT.test(entry.name)) {
+                    try { texts.set(entry.name, await (await entry.getFile()).text()); } catch (error) { console.error(error); }
+                }
             }
             if (folder !== folderHandle) return;
+            files.clear();
+            for (const [name, text] of texts) files.set(name, text);
             names.sort((a, b) => a.localeCompare(b));
             fileList.replaceChildren();
             for (const name of names) {
@@ -114,6 +134,8 @@
                 selection++;
                 folderHandle = folder;
                 currentFileHandle = null;
+                previewName = null;
+                files.clear();
                 newFileButton.disabled = false;
                 deleteFileButton.disabled = true;
                 editorLabel.textContent = 'Scratch editor';
@@ -155,6 +177,8 @@
                 await pendingWrites;
                 await folder.removeEntry(handle.name);
                 if (folder !== folderHandle) return;
+                files.delete(handle.name);
+                if (previewName === handle.name) previewName = null;
                 if (currentFileHandle === handle) {
                     selection++;
                     currentFileHandle = null;
@@ -174,8 +198,9 @@
         });
 
         codeEditor.addEventListener('input', () => {
-            updatePreview();
             const handle = currentFileHandle;
+            if (handle && TEXT_EXT.test(handle.name)) files.set(handle.name, codeEditor.value);
+            updatePreview();
             if (!handle) return;
             const content = codeEditor.value;
             const write = pendingWrites.then(async () => {
@@ -186,9 +211,88 @@
             pendingWrites = write.catch(error => { showError(`Could not save ${handle.name}`, error); });
         });
 
-        function updatePreview() {
-            livePreview.srcdoc = codeEditor.value;
+        function findFile(path) {
+            let name = String(path).split('#')[0].split('?')[0];
+            try { name = decodeURIComponent(name); } catch (error) { /* keep the raw name */ }
+            name = name.replace(/^(\.\/|\/)+/, '');
+            if (files.has(name)) return name;
+            const lower = name.toLowerCase();
+            for (const key of files.keys()) if (key.toLowerCase() === lower) return key;
+            return null;
         }
+
+        async function dataUrlFor(name) {
+            const type = IMAGE_TYPES[(name.split('.').pop() || '').toLowerCase()];
+            if (!type || !folderHandle) return null;
+            try {
+                const file = await (await folderHandle.getFileHandle(name)).getFile();
+                return await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsDataURL(file);
+                });
+            } catch (error) { return null; }
+        }
+
+        // Inlines the folder's CSS, JS and images so every file works together in one preview page.
+        async function buildPage(html) {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            for (const link of doc.querySelectorAll('link[rel~="stylesheet"][href]')) {
+                const name = findFile(link.getAttribute('href'));
+                if (name === null) continue;
+                const style = doc.createElement('style');
+                style.textContent = files.get(name);
+                link.replaceWith(style);
+            }
+            for (const script of doc.querySelectorAll('script[src]')) {
+                const name = findFile(script.getAttribute('src'));
+                if (name === null) continue;
+                script.removeAttribute('src');
+                script.textContent = files.get(name).replace(/<\/script/gi, '<\\/script');
+            }
+            for (const element of doc.querySelectorAll('img[src], source[src], link[rel~="icon"][href]')) {
+                const attribute = element.hasAttribute('src') ? 'src' : 'href';
+                const name = findFile(element.getAttribute(attribute));
+                if (name === null) continue;
+                const url = await dataUrlFor(name);
+                if (url) element.setAttribute(attribute, url);
+            }
+            const nav = doc.createElement('script');
+            nav.textContent = NAV_SCRIPT;
+            doc.head.prepend(nav);
+            return '<!DOCTYPE html>' + doc.documentElement.outerHTML;
+        }
+
+        function pickPreviewPage() {
+            const name = currentFileHandle ? currentFileHandle.name : null;
+            if (name && /\.html?$/i.test(name)) { previewName = name; return name; }
+            if (previewName && files.has(previewName)) return previewName;
+            const pages = [...files.keys()].filter(key => /\.html?$/i.test(key));
+            return pages.find(key => /^index\.html?$/i.test(key)) || pages[0] || null;
+        }
+
+        async function updatePreview() {
+            const request = ++previewRequest;
+            const page = pickPreviewPage();
+            const html = page === null || page === (currentFileHandle && currentFileHandle.name) ? codeEditor.value : files.get(page);
+            const built = await buildPage(html);
+            if (request === previewRequest) livePreview.srcdoc = built;
+        }
+
+        window.addEventListener('message', async event => {
+            if (event.source !== livePreview.contentWindow || !event.data || typeof event.data.clubNavigate !== 'string') return;
+            const name = findFile(event.data.clubNavigate);
+            if (name === null) {
+                status.textContent = `No file named ${event.data.clubNavigate} in this folder.`;
+                return;
+            }
+            try {
+                await pendingWrites;
+                if (/\.html?$/i.test(name)) previewName = name;
+                await loadFile(await folderHandle.getFileHandle(name));
+            } catch (error) { showError('Could not open file', error); }
+        });
     </script>
 </body>
 </html>
