@@ -39,7 +39,7 @@ test("tab visibility adds and removes the privacy cover", () => {
   app.document.hidden = false;
   app.documentEvents.visibilitychange();
   assert.equal(app.classes.has("hbu-tab-hidden"), false);
-  assert.match(page, /html\.hbu-tab-hidden::after\s*\{[^}]*background:\s*#fff/);
+  assert.match(page, /html\.hbu-tab-hidden::after\s*\{[^}]*background:\s*#fff\s+url\(["']assets\/privacy\.png["']\)\s+center\s*\/\s*cover\s+no-repeat/);
 });
 
 test("initially hidden tabs and restored pages update the cover", () => {
