@@ -91,6 +91,8 @@ The Dev role has a `</>` chat badge and no staff access or extra commands by def
 
 ## Chat tips
 
+The owner can use `/device @user1 @user2` in main chat to privately compare the accounts' last recorded IP addresses. A shared IP can mean a shared network, not necessarily the same device, and addresses can change. If an address is missing, the result is unavailable.
+
 Ask `@mod-bot` in main chat for help with HBU apps, accounts, games, rewards, settings and privacy. The bot uses a brief feature guide rather than live account or server information, so it may not know newly added features or an answer; most users can ask once every five minutes.
 
 Mod-bot shows a rotating tip in the main chat after one minute with chat open, then every five minutes of main-chat viewing. Tips are local to the current session, are visible only to you, and are not posted to the database or shown in DMs.
