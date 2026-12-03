@@ -3845,6 +3845,13 @@
       try {
         const doc = tab.document;
         doc.title = "Clever";
+        const sourceIcon = document.querySelector('link[rel="icon"]');
+        if (sourceIcon) {
+          const icon = doc.createElement("link");
+          icon.rel = "icon";
+          icon.href = sourceIcon.href;
+          doc.head.append(icon);
+        }
         doc.documentElement.style.height = "100%";
         doc.body.style.cssText = "margin:0;height:100%;overflow:hidden";
         const frame = doc.createElement("iframe");

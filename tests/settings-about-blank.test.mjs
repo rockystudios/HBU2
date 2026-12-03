@@ -8,12 +8,12 @@ const start = page.indexOf('    document.querySelector("#about-blank-button").ad
 const end = page.indexOf("    function renderBlocked()", start);
 assert.ok(start >= 0 && end > start);
 
-function setup(tab) {
+function setup(tab, icon = { href: "https://example.com/HBU2/assets/logo.jpg" }) {
   let click;
   const notices = [];
   const opened = [];
   const context = {
-    document: { querySelector: () => ({ addEventListener: (_, handler) => { click = handler; } }) },
+    document: { querySelector: selector => selector === 'link[rel="icon"]' ? icon : ({ addEventListener: (_, handler) => { click = handler; } }) },
     window: {
       location: { href: "https://example.com/HBU2/index.html?mode=1#games" },
       open: (...args) => { opened.push(args); return tab; }
@@ -28,12 +28,15 @@ function setup(tab) {
 test("about:blank opens the current HBU URL in a full-page iframe", () => {
   const children = [];
   const frame = { style: {} };
+  const icons = [];
+  const icon = {};
   const tab = {
     opener: {},
     document: {
       documentElement: { style: {} },
+      head: { append: child => icons.push(child) },
       body: { style: {}, append: child => children.push(child) },
-      createElement: tag => { assert.equal(tag, "iframe"); return frame; }
+      createElement: tag => tag === "link" ? icon : frame
     }
   };
   const app = setup(tab);
@@ -42,7 +45,23 @@ test("about:blank opens the current HBU URL in a full-page iframe", () => {
   assert.equal(frame.src, "https://example.com/HBU2/index.html?mode=1#games");
   assert.equal(frame.allowFullscreen, true);
   assert.equal(children[0], frame);
+  assert.equal(icons.length, 1);
+  assert.equal(icon.rel, "icon");
+  assert.equal(icon.href, "https://example.com/HBU2/assets/logo.jpg");
   assert.equal(tab.opener, null);
+  assert.deepEqual(app.notices, []);
+});
+
+test("about:blank still opens when the original page has no favicon", () => {
+  const frame = { style: {} };
+  const tab = { document: {
+    documentElement: { style: {} },
+    body: { style: {}, append() {} },
+    createElement: () => frame
+  } };
+  const app = setup(tab, null);
+  app.click();
+  assert.equal(frame.src, "https://example.com/HBU2/index.html?mode=1#games");
   assert.deepEqual(app.notices, []);
 });
 
