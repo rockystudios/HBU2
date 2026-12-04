@@ -91,6 +91,10 @@ The Dev role has a `</>` chat badge and no staff access or extra commands by def
 
 ## Chat tips
 
+The **Notifications** app and bell button keep up to 100 recent non-error alerts in this browser, separately for each signed-in account. Opening the app marks them read; **Clear all** removes them. DMs, mentions, group messages, wheel reminders and other non-error toasts can appear there while HBU is open. Browser notification permission is separate. History is local, not synchronized, and inbox checks are periodic and limited; messages received while HBU is closed may not all create alerts.
+
+To announce new accounts, back up the database and run `supabase/signup-announcements.sql` in the Supabase SQL editor (or apply the updated `supabase/all.sql`). New signups then create a main-chat message from mod-bot and a private mod-bot DM to Rocky; no existing accounts are announced retroactively. Rocky's Notifications app picks up recent signup DMs when he signs in, with a browser-local seen list. The announcements and account insert occur in the same transaction, so an announcement insertion failure prevents that signup rather than leaving it half-created.
+
 The owner can use `/device @user1 @user2` in main chat to privately check whether the accounts share a registered device ID. Device IDs identify browser storage, not a physical device or person, and can be reset or changed. If either account has no registered device IDs, the result is unavailable.
 
 Ask `@mod-bot` in main chat for help with HBU apps, accounts, games, rewards, settings and privacy. The bot uses a brief feature guide rather than live account or server information, so it may not know newly added features or an answer; most users can ask once every five minutes.

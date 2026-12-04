@@ -801,6 +801,12 @@
     .app-icon-notes { background: linear-gradient(150deg, #fde68a, #d9a400); --glow: rgba(253,230,138,.45); }
     .app-icon-calculator { background: linear-gradient(150deg, #64748b, #1e293b); --glow: rgba(148,163,184,.4); }
     .app-icon-clock { background: linear-gradient(150deg, #fb7185, #be123c); --glow: rgba(251,113,133,.5); }
+    .app-icon-notifications { background: linear-gradient(150deg, #60a5fa, #7c3aed); --glow: rgba(96,165,250,.5); }
+    .notifications-dock { position: fixed; right: 16px; bottom: 16px; z-index: 4; border-radius: 999px; }
+    .notification-list { display: grid; gap: 10px; margin-top: 16px; }
+    .notification-entry { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .notification-entry p { margin: 4px 0; overflow-wrap: anywhere; }
+    .notification-entry small { opacity: .7; }
     .app-icon-owner { background: linear-gradient(150deg, #ffe066, #b45309); --glow: rgba(255,214,102,.55); }
     .owner-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; padding: 8px 0; margin-bottom: 8px; background: var(--panel, #120d1f); }
     .owner-tab { flex: 1; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.04); color: inherit; font-weight: 700; cursor: pointer; }
@@ -1047,6 +1053,10 @@
           <span class="app-glyph app-chat" aria-hidden="true"><span class="app-badge" id="badge-chat" hidden></span></span>
           <span class="app-label">Chat</span>
         </button>
+        <button class="app-icon" type="button" data-app="notifications">
+          <span class="app-glyph app-icon-notifications" aria-hidden="true"><span class="app-badge" id="badge-notifications" hidden></span></span>
+          <span class="app-label">Notifications</span>
+        </button>
         <button class="app-icon" type="button" data-app="voice">
           <span class="app-glyph app-icon-voice" aria-hidden="true"></span>
           <span class="app-label">Voice Rooms</span>
@@ -1169,6 +1179,24 @@
         <span>shhhh dont ask where i got the games</span>
       </footer>
     </main>
+    <button class="button button-primary notifications-dock" id="notifications-dock" type="button" aria-label="Open notifications">🔔 <span id="notifications-count"></span></button>
+    <section class="app-window" id="win-notifications" data-app="notifications" role="dialog" aria-label="Notifications" hidden>
+      <div class="win-titlebar">
+        <span class="win-title">Notifications</span>
+        <span class="win-controls">
+          <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
+          <button class="win-btn win-close" type="button" aria-label="Close Notifications" title="Close">✕</button>
+        </span>
+      </div>
+      <div class="win-body">
+        <section class="section">
+          <div class="section-heading"><div><h2>Notifications</h2><p>Saved on this browser. Alerts arrive while HBU is open.</p></div></div>
+          <button class="icon-button" id="notifications-clear" type="button">Clear all</button>
+          <div class="notification-list" id="notification-list" aria-live="polite"></div>
+        </section>
+      </div>
+      <span class="win-resize" aria-hidden="true"></span>
+    </section>
     <section class="app-window" id="win-arcade" data-app="arcade" role="dialog" aria-label="Game Hub" hidden>
       <div class="win-titlebar">
         <span class="win-title"><span aria-hidden="true">🕹️</span> Game Hub</span>
@@ -2818,10 +2846,13 @@
     const adminStatus = document.querySelector("#admin-status");
 
     const toastStack = document.querySelector("#toast-stack");
-    function showToast(text) {
+    let notificationReady = false;
+    function showToast(text, save = true) {
       const toast = document.createElement("div");
-      toast.className = "toast" + (/could not|cannot|wrong|failed|error|missing|only|must|already|not /i.test(text) ? " toast-error" : "");
+      const error = /could not|cannot|wrong|failed|error|missing|only|must|already|not |unavailable|blocked|denied|try again/i.test(text);
+      toast.className = "toast" + (error ? " toast-error" : "");
       toast.textContent = text;
+      if (notificationReady && save && !error && !/\b(loading|checking|sending|logging in|creating)\b/i.test(text)) addNotification("HBU", text);
       toastStack.append(toast);
       while (toastStack.children.length > 4) toastStack.firstChild.remove();
       window.setTimeout(() => toast.classList.add("toast-out"), 5000);
@@ -2855,7 +2886,7 @@
     [messageStatus, adminStatus].forEach(node => {
       new MutationObserver(() => {
         const text = node.textContent.trim();
-        if (text) showToast(text);
+        if (text) showToast(text, false);
       }).observe(node, { childList: true, characterData: true, subtree: true });
     });
     const adminTitle = document.querySelector("#admin-title");
@@ -3349,7 +3380,7 @@
     function signOutEverywhere() {
       if (!account) return;
       doSignOut();
-      showToast("Your password was changed, so you were signed out. Log in again.");
+      showToast("Your password was changed, so you were signed out. Log in again.", false);
     }
 
     async function sendMessage(message, receiver) {
@@ -4216,7 +4247,7 @@
           remove.addEventListener("click", async () => {
             remove.disabled = true;
             try { await changeGroupMembers(group, { remove: name }); }
-            catch (error) { showToast(error.message); remove.disabled = false; }
+            catch (error) { showToast(error.message, false); remove.disabled = false; }
           });
           chip.append(remove);
         }
@@ -4241,7 +4272,7 @@
           if (!names.length) return;
           button.disabled = true;
           try { await changeGroupMembers(group, { add: names }); }
-          catch (error) { showToast(error.message); button.disabled = false; }
+          catch (error) { showToast(error.message, false); button.disabled = false; }
         });
         items.push(form);
       }
@@ -4435,7 +4466,7 @@
       if (!account) return;
       const oldPw = document.querySelector("#pw-old").value;
       const newPw = document.querySelector("#pw-new").value;
-      if (newPw !== document.querySelector("#pw-new2").value) { showToast("The new passwords don't match."); return; }
+      if (newPw !== document.querySelector("#pw-new2").value) { showToast("The new passwords don't match.", false); return; }
       const submit = document.querySelector("#pw-submit");
       submit.disabled = true;
       try {
@@ -4479,7 +4510,8 @@
     notifyButton.addEventListener("click", askNotificationPermission);
 
     function notify(title, body, target) {
-      showToast(`${title}: ${body}`);
+      addNotification(title, body, target);
+      showToast(`${title}: ${body}`, false);
       if (!notifySupported || Notification.permission !== "granted") return;
       if (!document.hidden && document.hasFocus()) return;
       try {
@@ -4500,6 +4532,11 @@
 
     function viewingConvo(convo) {
       return !document.hidden && appOpen("chat") && convoKey(currentConvo) === convoKey(convo);
+    }
+
+    function chatNotice(title, body, convo) {
+      if (viewingConvo(convo)) addNotification(title, body, convo);
+      else notify(title, body, convo);
     }
 
     async function fetchInboxActivity(current) {
@@ -4541,23 +4578,55 @@
       }
     }
 
+    let notificationMainAt = null;
+    let notificationConvoAt = {};
     async function pollInbox() {
       if (!account || inboxBusy) return;
       inboxBusy = true;
       const current = account;
       try {
         const next = {};
+        let mainRows = [];
+        let mainChecked = false;
         try {
-          const latest = await fetch(`${supabaseMessagesUrl}?select=user,message,created_at&receiver=eq.everyone&order=created_at.desc&limit=1`, { headers: { apikey: supabaseAnonKey, "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") } });
+          const latest = await fetch(`${supabaseMessagesUrl}?select=user,message,created_at&receiver=eq.everyone&order=created_at.desc&limit=100`, { headers: { apikey: supabaseAnonKey, "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") } });
           if (!latest.ok) throw new Error(`Main chat request failed (${latest.status}).`);
-          const [row] = await latest.json();
+          mainRows = await latest.json();
+          if (!Array.isArray(mainRows)) throw new Error("Unexpected main chat history.");
+          mainChecked = true;
+          const [row] = mainRows;
           if (row) next.everyone = { at: new Date(row.created_at).getTime(), user: row.user, text: row.message };
         } catch (error) {
+          mainRows = [];
           console.warn("Could not check main chat activity.", error);
         }
         const inbox = await fetchInboxActivity(current);
         if (account !== current) return;
         mergePartners(inbox.map(row => row.partner));
+        if (isOwner()) {
+          const bot = inbox.find(row => sameUser(row.partner, "mod-bot"));
+          if (bot) {
+            try {
+              partnerLastAt[convoKey(bot.partner)] = bot.last_at;
+              const rows = await fetchPartnerDms(bot.partner);
+              if (account !== current) return;
+              const seenKey = "hbu-join-notifications:rocky";
+              const stored = readLocal(seenKey, []);
+              const seen = new Set(Array.isArray(stored) ? stored : []);
+              for (const row of rows) {
+                if (!sameUser(row.user, "mod-bot") || !/^[A-Za-z0-9_]{3,20} just joined!$/.test(row.message)) continue;
+                const id = `${row.created_at}:${row.message}`;
+                if (!seen.has(id)) {
+                  seen.add(id);
+                  notify("New HBU account", row.message, "mod-bot");
+                }
+              }
+              writeLocal(seenKey, [...seen].slice(-200));
+            } catch (error) {
+              console.warn("Could not check new-account notifications.", error);
+            }
+          }
+        }
         const taggedRows = [];
         for (const row of inbox) {
           const at = Date.parse(row.last_at);
@@ -4576,18 +4645,19 @@
         }
         for (const row of taggedRows.filter(item => groupScanAt[convoKey(item.partner)] !== item.last_at).slice(0, 3)) {
           const key = convoKey(row.partner);
-          const seenBefore = groupScanAt[key] !== undefined;
           try {
+            const parsed = parseGroupMessage(row.last_message);
+            const previousGroupAt = notificationConvoAt[`g:${parsed.id}`] || 0;
             await fetchPartnerDms(row.partner);
             ingestGroupRows(Object.values(groupCache).flatMap(cache => cache.rows));
             if (account !== current) return;
             groupScanAt[key] = row.last_at;
-            const parsed = parseGroupMessage(row.last_message);
             const group = groups[parsed.id];
-            if (inboxBaseline && seenBefore && group && !group.left && !sameUser(row.last_user, account.username) && !isBlocked(row.last_user) && !viewingConvo(`g:${group.id}`)) {
+            if (inboxBaseline && group && !group.left && !sameUser(row.last_user, account.username) && !isBlocked(row.last_user) && Date.parse(row.last_at) > previousGroupAt) {
               const text = parsed.body === GROUP_LEAVE ? "left the group" : parsed.body.startsWith(GROUP_ADD) ? `added ${parsed.body.slice(GROUP_ADD.length)}` : parsed.body;
-              notify(`${row.last_user} in ${group.name}`, parseReply(stripEdit(text)).body.slice(0, 120), `g:${group.id}`);
+              chatNotice(`${row.last_user} in ${group.name}`, parseReply(stripEdit(text)).body.slice(0, 120), `g:${group.id}`);
             }
+            notificationConvoAt[`g:${parsed.id}`] = Math.max(previousGroupAt, Date.parse(row.last_at) || 0);
           } catch (error) {
             console.warn("Could not read a group chat.", error);
           }
@@ -4599,19 +4669,29 @@
           if (!previous[key] || info.at >= previous[key].at) convoActivity[key] = info;
         }
         if (inboxBaseline) {
+          if (notificationMainAt !== null) {
+            for (const row of mainRows.reverse()) {
+              if (Date.parse(row.created_at) <= notificationMainAt || sameUser(row.user, account.username) || isBlocked(row.user)) continue;
+              if (mentionsMe(row.message)) chatNotice(`${row.user} mentioned you`, parseReply(stripEdit(row.message)).body.slice(0, 120), "everyone");
+            }
+          }
           for (const [key, info] of Object.entries(next)) {
-            const before = previous[key];
-            const isNew = !before || info.at > before.at;
+            const before = notificationConvoAt[key] || 0;
+            const isNew = info.at > before;
             const mine = info.user.toLowerCase() === account.username.toLowerCase();
             if (!isNew || mine || isBlocked(info.user)) continue;
             const convo = key === "everyone" ? "everyone" : dmPartners.find(name => convoKey(name) === key) || key;
-            if (viewingConvo(convo)) continue;
+            if (isOwner() && sameUser(info.user, "mod-bot") && /^[A-Za-z0-9_]{3,20} just joined!$/.test(info.text)) continue;
             if (convo === "everyone") {
-              if (mentionsMe(info.text)) notify(`${info.user} mentioned you`, parseReply(stripEdit(info.text)).body.slice(0, 120), "everyone");
+              continue;
             } else {
-              notify(`New message from ${info.user}`, parseReply(stripEdit(info.text)).body.slice(0, 120), convo);
+              chatNotice(`New message from ${info.user}`, parseReply(stripEdit(info.text)).body.slice(0, 120), convo);
             }
           }
+        }
+        if (mainChecked) notificationMainAt = next.everyone?.at ?? notificationMainAt ?? 0;
+        for (const [key, info] of Object.entries(next)) {
+          if (key !== "everyone") notificationConvoAt[key] = Math.max(notificationConvoAt[key] || 0, info.at);
         }
         inboxBaseline = true;
         renderConvos();
@@ -4633,9 +4713,10 @@
         const ready = Boolean(result.can_spin);
         const dayKey = `hbu-spin-notified:${account.username.toLowerCase()}`;
         const today = new Date().toISOString().slice(0, 10);
-        if (ready && readLocal(dayKey, "") !== today && !(appOpen("rewards") && !document.hidden)) {
+        if (ready && readLocal(dayKey, "") !== today) {
           writeLocal(dayKey, today);
-          notify("Daily wheel", "Your daily spin is ready! 🎡", "rewards");
+          if (appOpen("rewards") && !document.hidden) addNotification("Daily wheel", "Your daily spin is ready! 🎡", "rewards");
+          else notify("Daily wheel", "Your daily spin is ready! 🎡", "rewards");
         }
         lastSpinReady = ready;
         if (appOpen("rewards")) renderWallet();
@@ -4651,6 +4732,8 @@
     function startInbox() {
       stopInbox();
       inboxBaseline = false;
+      notificationMainAt = null;
+      notificationConvoAt = {};
       inboxFallbackAt = 0;
       updateNotifyButton();
       pollInbox();
@@ -4773,7 +4856,7 @@
       try {
         await saveAvatar(await resizeImage(file));
       } catch (error) {
-        showToast(error.message);
+        showToast(error.message, false);
       }
     });
     document.querySelector("#avatar-remove").addEventListener("click", () => saveAvatar(""));
@@ -5158,7 +5241,7 @@
       } catch (error) {
         spinning = false;
         spinNote.textContent = error.message;
-        showToast(error.message);
+        showToast(error.message, false);
         await refreshWallet();
       }
     });
@@ -5173,6 +5256,7 @@
 
     function showChat() {
       updateOwnerApp();
+      if (notificationReady) renderNotifications(false);
       if (!document.querySelector("#win-profiles").hidden) openProfiles();
       refreshWallet();
       void loadSponsoredAd();
@@ -5398,6 +5482,7 @@
     }
 
     const APP_LOGOS = {
+      notifications: '<path d="M17 44h30l-4-6V26a11 11 0 00-22 0v12z" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M27 50a5 5 0 0010 0M32 10v4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
       survival: '<path d="M32 9L18 29h7L14 44h36L39 29h7z" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M32 44v10M23 54h18" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
       voice: '<rect x="23" y="9" width="18" height="31" rx="9" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="3"/><path d="M16 31v2a16 16 0 0032 0v-2M32 49v7M24 56h16M27 21h10M27 28h10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
       calendar: '<rect x="11" y="15" width="42" height="39" rx="5" fill="#fff" fill-opacity=".18" stroke="#fff" stroke-width="3"/><path d="M11 26h42M21 9v12M43 9v12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M20 33h5v5h-5zM30 33h5v5h-5zM40 33h5v5h-5zM20 43h5v5h-5zM30 43h5v5h-5zM40 43h5v5h-5z" fill="#fff"/>',
@@ -6812,7 +6897,7 @@
         else if (!(result && result.silent)) showToast((result && result.notice) || "Done.");
         loadMessages();
       } catch (error) {
-        showToast(error.message);
+        showToast(error.message, false);
       }
     }
 
@@ -6891,8 +6976,68 @@
     updateUsageSummary();
 
     const windowEls = Object.fromEntries([...document.querySelectorAll(".app-window")].map(el => [el.dataset.app, el]));
+    const notificationList = document.querySelector("#notification-list");
+    const notificationKey = () => `hbu-notifications:${account ? account.username.toLowerCase() : "guest"}`;
+    function getNotifications() {
+      const entries = readLocal(notificationKey(), []);
+      return Array.isArray(entries) ? entries : [];
+    }
+    function addNotification(title, body, target = "") {
+      const entries = getNotifications();
+      entries.unshift({ title, body, target, at: new Date().toISOString(), unread: true });
+      writeLocal(notificationKey(), entries.slice(0, 100));
+      renderNotifications(false);
+    }
+    function renderNotifications(markRead) {
+      const entries = getNotifications();
+      if (markRead && entries.some(item => item.unread)) {
+        entries.forEach(item => { item.unread = false; });
+        writeLocal(notificationKey(), entries);
+      }
+      const count = entries.filter(item => item.unread).length;
+      const badge = document.querySelector("#badge-notifications");
+      badge.hidden = !count;
+      badge.textContent = count;
+      document.querySelector("#notifications-count").textContent = count ? String(count) : "";
+      notificationList.replaceChildren();
+      if (!entries.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No notifications yet.";
+        notificationList.append(empty);
+      }
+      for (const entry of entries) {
+        const row = document.createElement("div");
+        row.className = "notification-entry";
+        const title = document.createElement("strong");
+        title.textContent = entry.title;
+        const body = document.createElement("p");
+        body.textContent = entry.body;
+        const time = document.createElement("small");
+        time.textContent = new Date(entry.at).toLocaleString();
+        row.append(title, body, time);
+        if (entry.target && account) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "icon-button";
+          button.textContent = "Open";
+          button.addEventListener("click", () => {
+            if (entry.target === "rewards") openApp("rewards");
+            else { openApp("chat"); openConvo(entry.target); }
+          });
+          row.append(" ", button);
+        }
+        notificationList.append(row);
+      }
+    }
+    document.querySelector("#notifications-dock").addEventListener("click", () => openApp("notifications"));
+    document.querySelector("#notifications-clear").addEventListener("click", () => {
+      writeLocal(notificationKey(), []);
+      renderNotifications(false);
+    });
+    notificationReady = true;
+    renderNotifications(false);
     const windowSizes = { arcade: [940, 640], survival: [1280, 860], chat: [960, 640], settings: [760, 620], rewards: [820, 620], profiles: [520, 520], leaderboard: [520, 600], friends: [480, 560], notes: [520, 520], calculator: [400, 560], clock: [480, 640], themes: [560, 480], browser: [900, 640], proxy: [900, 640], paint: [720, 600], casino: [520, 620], quests: [520, 640], links: [620, 620], pet: [480, 640], clicker: [460, 680], achievements: [680, 620], requests: [620, 620], logs: [520, 560], social: [620, 700], creator: [1100, 700], store: [720, 620], owner: [560, 680], voice: [680, 640] };
-    Object.assign(windowSizes, { calendar: [620, 580], "music-player": [620, 580], weather: [620, 560], files: [620, 580], desktop: [520, 520], "owner-game-test": [640, 560] });
+    Object.assign(windowSizes, { notifications: [520, 580], calendar: [620, 580], "music-player": [620, 580], weather: [620, 560], files: [620, 580], desktop: [520, 520], "owner-game-test": [640, 560] });
     let windowZ = 10;
     let windowCount = 0;
     const appOpen = name => Boolean(windowEls[name]) && !windowEls[name].hidden;
@@ -7271,6 +7416,7 @@
         }
       },
       chat: { open: () => { if (account) { loadMessages(); renderConvos(); } } },
+      notifications: { open: () => renderNotifications(true) },
       voice: { open: () => { voiceActive.hidden = !voiceState.room; voiceLobby.hidden = Boolean(voiceState.room); if (!voiceState.room) void voiceLoadRooms(); } },
       settings: { open: () => renderSettings() },
       rewards: { open: () => { refreshWallet(); loadPlates(true); } },
@@ -7722,7 +7868,7 @@
     const appCategories = {
       games: ["arcade", "rewards", "leaderboard", "quests", "casino", "pet", "clicker", "achievements", "requests"],
       survival: ["survival"],
-      social: ["chat", "voice", "profiles", "friends", "social"],
+      social: ["chat", "notifications", "voice", "profiles", "friends", "social"],
       tools: ["settings", "notes", "calendar", "music-player", "weather", "files", "desktop", "calculator", "clock", "themes", "browser", "proxy", "paint", "creator", "store", "links", "logs", "owner"]
     };
     function layoutAppGrid() {
@@ -9811,7 +9957,7 @@
       event.preventDefault();
       const input = document.querySelector("#friends-name");
       const name = input.value.trim().replace(/^@/, "");
-      if (!account) { showToast("Log in from Chat first."); return; }
+      if (!account) { showToast("Log in from Chat first.", false); return; }
       if (!name || name.toLowerCase() === account.username.toLowerCase()) return;
       input.value = "";
       if (!dmPartners.some(n => n.toLowerCase() === name.toLowerCase())) dmPartners = [...dmPartners, name];
