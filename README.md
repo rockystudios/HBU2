@@ -111,6 +111,8 @@ Use **New group** in Chat, enter a name and members like `@sigma, @rocky, @fdij`
 
 Use **Show apps** to filter by category, and **Manage pins** to pin favorite apps to the front or view only pinned apps. Pins are saved in this browser on this device. Player-made apps appear in the Player apps category when installed; unavailable apps stay hidden.
 
+On small screens, HBU adapts the app windows and controls automatically. In chat, use **Conversations** to switch chats; tap **Send** to send a message. Some embedded third-party games or apps may still require a keyboard or their own mobile support.
+
 When HBU's tab is hidden, a privacy cover displays `assets/privacy.png` and is removed when the tab becomes visible again. The cover stays white if the image is missing or fails to load. Fullscreen is exited when possible so the cover can appear. Browsers control tab previews and may capture them before the page receives the visibility event; this is not a security or lock-screen feature.
 
 A **What's new** popup appears on load. Its OK button unlocks after 3 seconds; tick *Don't show this again* before OK to hide it permanently (saved in this browser only).

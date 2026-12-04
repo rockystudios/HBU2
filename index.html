@@ -909,6 +909,7 @@
     .soc-comment small { display:block; color:var(--muted); margin-top:3px; }
     .soc-comment-form { display:flex; gap:6px; }
     .soc-comment-form input { min-width:0; flex:1; }
+    .chat-conversations-toggle { display: none; }
 
   
 /* Phone-first HBU home screen: scroll the app library like a normal mobile home page. */
@@ -940,6 +941,45 @@
 @media(hover:none) and (pointer:coarse){
  .app-icon:hover{transform:none}.app-icon:active{transform:scale(.96)}
  .app-window,.win-titlebar{touch-action:pan-y}.win-btn,.icon-button,button{min-height:38px}
+}
+
+/* Compact windows also cover landscape phones, without changing desktop windows. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+ body { min-width: 0; }
+ #desktop { height: 100dvh; }
+ .app-window { position: fixed; inset: 0 !important; width: 100% !important; height: 100% !important; min-width: 0; min-height: 0; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+ .win-titlebar { min-height: calc(48px + env(safe-area-inset-top)); height: auto; padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); cursor: default; }
+ .win-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .win-btn { width: 44px; height: 44px; }
+ .win-resize, .win-full { display: none; }
+ .win-body { min-width: 0; padding: 12px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+ .win-body.fill { padding: 0; }
+ .win-body input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), .win-body textarea, .win-body select { font-size: 16px; }
+ .win-body img, .win-body video { max-width: 100%; }
+ .game-tools { grid-template-columns: 1fr; }
+ .game-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+ .creator { height: auto; min-height: 100%; padding: 0; }
+ .creator-main { grid-template-columns: 1fr; grid-template-rows: minmax(240px, auto) minmax(240px, auto); }
+ .creator-code, .creator-preview { min-height: 240px; }
+ .code-area { min-height: 180px; }
+ .paint-canvas { flex: none; height: auto; aspect-ratio: 3 / 2; }
+ .chat-conversations-toggle { display: inline-flex; }
+ .win-body.fill .section-heading { padding: 6px 12px; }
+ .chat-bar { flex-wrap: wrap; justify-content: flex-start; gap: 6px; padding: 6px 10px; }
+ .chat-bar-actions { justify-content: flex-start; gap: 4px; }
+ .chat-bar-actions .icon-button, .chat-conversations-toggle { min-height: 40px; height: auto; }
+ .win-body.fill .chat-layout, .win-body.fill .chat-layout.has-admin { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+ .win-body.fill .chat-sidebar { display: none; position: absolute; z-index: 15; inset: 0 auto 0 0; width: min(320px, 90%); max-height: none; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); box-shadow: 12px 0 30px rgba(0,0,0,.5); }
+ .win-body.fill .chat-layout.conversations-open .chat-sidebar { display: flex; }
+ .win-body.fill .admin-panel { position: absolute; z-index: 16; inset: 0 0 0 auto; width: min(320px, 90%); max-height: none; overflow-y: auto; background: var(--surface); box-shadow: -12px 0 30px rgba(0,0,0,.5); }
+ .chat-main { min-width: 0; min-height: 0; overflow: hidden; }
+ .chat-convo-title { padding: 6px 12px; }
+ .win-body.fill .message-list { min-height: 0; padding: 10px; overscroll-behavior: contain; }
+ .message-form { gap: 4px; padding: 6px; }
+ .message-form textarea { min-width: 0; flex: 1; }
+ .chat .message-form .chat-text-color { flex: 0 0 40px; width: 40px; height: 44px; padding: 2px; }
+ .message-form .button { padding: 8px; }
+ .emoji-popup { width: min(252px, 85vw); }
 }
 
 </style>
@@ -1265,6 +1305,7 @@
               <span>Signed in as <strong id="chat-user"></strong></span>
               <span class="active-users-pill" id="active-users-pill" title="People active in the last 2 minutes" aria-live="polite">Checking active users…</span>
               <span class="chat-bar-actions">
+                <button class="icon-button chat-conversations-toggle" id="chat-conversations-toggle" type="button" aria-expanded="false" aria-controls="chat-sidebar">Conversations</button>
                 <button class="icon-button" id="admin-toggle" type="button" aria-pressed="true" hidden>🛡 Admin board ▾</button>
                 <span class="view-menu">
                   <button class="icon-button" id="view-button" type="button" aria-haspopup="true" aria-expanded="false">View ▾</button>
@@ -1278,7 +1319,7 @@
               </span>
             </div>
             <div class="chat-layout">
-              <nav class="chat-sidebar" aria-label="Conversations">
+              <nav class="chat-sidebar" id="chat-sidebar" aria-label="Conversations">
                 <div id="dm-list">
                   <button class="chat-convo" id="convo-main" type="button" data-convo="everyone" aria-pressed="true"># Main chat</button>
                 </div>
@@ -2596,7 +2637,8 @@
     const hideCurses = document.querySelector("#hide-curses");
     const adminToggle = document.querySelector("#admin-toggle");
     let hideCurseWords = readLocal("hbu-hide-curses", "off") === "on";
-    let adminBoardShown = readLocal("hbu-admin-board", "on") !== "off";
+    const mobileQuery = window.matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");
+    let adminBoardShown = !mobileQuery.matches && readLocal("hbu-admin-board", "on") !== "off";
     hideCurses.checked = hideCurseWords;
     viewButton.addEventListener("click", event => {
       event.stopPropagation();
@@ -2746,10 +2788,25 @@
     const tabLogin = document.querySelector("#tab-login");
     const tabSignup = document.querySelector("#tab-signup");
     const dmList = document.querySelector("#dm-list");
+    const conversationsToggle = document.querySelector("#chat-conversations-toggle");
     const dmNewForm = document.querySelector("#dm-new-form");
     const dmNewName = document.querySelector("#dm-new-name");
     const convoMain = document.querySelector("#convo-main");
     const convoTitle = document.querySelector("#convo-title");
+    function setConversationsOpen(open) {
+      chatLayout.classList.toggle("conversations-open", open);
+      conversationsToggle.setAttribute("aria-expanded", String(open));
+    }
+    conversationsToggle.addEventListener("click", () => {
+      setConversationsOpen(!chatLayout.classList.contains("conversations-open"));
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && chatLayout.classList.contains("conversations-open")) {
+        setConversationsOpen(false);
+        conversationsToggle.focus();
+      }
+    });
+    mobileQuery.addEventListener("change", () => setConversationsOpen(false));
     const chatLayout = document.querySelector(".chat-layout");
     const adminPanel = document.querySelector("#admin-panel");
     const adminBanSection = document.querySelector("#admin-ban-section");
@@ -4154,6 +4211,7 @@
     });
 
     function openConvo(convo) {
+      setConversationsOpen(false);
       currentConvo = convo;
       setReply(null);
       serverMessages = [];
@@ -4163,7 +4221,7 @@
       messageText.maxLength = group ? Math.max(20, 500 - groupHeader(group, "xxxxxx").length) : 500;
       renderConvos();
       loadMessages();
-      messageText.focus();
+      if (!mobileQuery.matches) messageText.focus();
     }
 
     const settingsLogin = document.querySelector("#settings-login");
@@ -6597,7 +6655,7 @@
     window.setInterval(pollTyping, 2000);
 
     messageText.addEventListener("keydown", event => {
-      if (event.key === "Enter" && !event.shiftKey) {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !mobileQuery.matches) {
         event.preventDefault();
         messageForm.requestSubmit();
       }
@@ -6743,7 +6801,6 @@
     const windowEls = Object.fromEntries([...document.querySelectorAll(".app-window")].map(el => [el.dataset.app, el]));
     const windowSizes = { arcade: [940, 640], survival: [1280, 860], chat: [960, 640], settings: [760, 620], rewards: [820, 620], profiles: [520, 520], leaderboard: [520, 600], friends: [480, 560], notes: [520, 520], calculator: [400, 560], clock: [480, 640], themes: [560, 480], browser: [900, 640], proxy: [900, 640], paint: [720, 600], casino: [520, 620], quests: [520, 640], links: [620, 620], pet: [480, 640], clicker: [460, 680], achievements: [680, 620], requests: [620, 620], logs: [520, 560], social: [620, 700], creator: [1100, 700], store: [720, 620], owner: [560, 680], voice: [680, 640] };
     Object.assign(windowSizes, { calendar: [620, 580], "music-player": [620, 580], weather: [620, 560], files: [620, 580], desktop: [520, 520], "owner-game-test": [640, 560] });
-    const mobileQuery = window.matchMedia("(max-width: 700px)");
     let windowZ = 10;
     let windowCount = 0;
     const appOpen = name => Boolean(windowEls[name]) && !windowEls[name].hidden;
@@ -7162,6 +7219,7 @@
       const win = windowEls[name];
       if (!win || win.hidden) return;
       win.hidden = true;
+      if (name === "chat") setConversationsOpen(false);
       win.classList.remove("maximized");
       if (name === "owner") {
         window.clearInterval(ownerPresenceTimer);
