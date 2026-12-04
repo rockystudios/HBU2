@@ -5256,6 +5256,7 @@
 
     let serverMessages = [];
     let pendingMessages = [];
+    let chatSendRevision = 0;
     let localTips = [];
     let tipElapsed = 0;
     let tipNext = 60000;
@@ -5874,6 +5875,8 @@
       if (!account) return;
       const convo = currentConvo;
       const current = account;
+      const revision = chatSendRevision;
+      if (pendingMessages.some(item => item.convo === convo)) return;
       try {
         let messages;
         if (convo === "everyone") {
@@ -5890,7 +5893,7 @@
           messages = (await rpc("hbu_get_dms", { ...creds(), p_other: convo }));
           if (Array.isArray(messages)) messages = messages.filter(row => !parseGroupMessage(row.message));
         }
-        if (convo !== currentConvo || account !== current) return;
+        if (convo !== currentConvo || account !== current || revision !== chatSendRevision || pendingMessages.some(item => item.convo === convo)) return;
         if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }
         if (!Array.isArray(messages)) throw new Error("Unexpected message list.");
         if (settle) settle();
@@ -6793,6 +6796,7 @@
           }
           if (item.convo === currentConvo && !messageText.value) messageText.value = item.text;
         }
+        if (item.convo === currentConvo && !pendingMessages.some(other => other.convo === item.convo)) void loadMessages();
       }
       queueRunning = false;
     }
@@ -6822,6 +6826,7 @@
         return;
       }
       pendingMessages.push({ text: replyPrefix() + message, convo: currentConvo, at: new Date().toISOString() });
+      chatSendRevision++;
       setReply(null);
       messageStatus.textContent = "";
       messageText.value = "";
