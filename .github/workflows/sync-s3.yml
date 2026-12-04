@@ -1,0 +1,42 @@
+name: Sync website to S3
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: s3-website
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main and AWS role
+        env:
+          ROLE_ARN: ${{ vars.AWS_S3_ROLE_ARN }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow on main."
+            exit 1
+          fi
+          if [ -z "$ROLE_ARN" ]; then
+            echo "::error::Set the AWS_S3_ROLE_ARN repository variable; see README.md S3 deployment."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Stage tracked website files
+        run: |
+          mkdir "$RUNNER_TEMP/hbu-s3-site"
+          python3 scripts/stage-s3-site.py "$RUNNER_TEMP/hbu-s3-site"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_S3_ROLE_ARN }}
+          aws-region: us-east-2
+      - name: Sync website without deleting existing objects
+        run: aws s3 sync "$RUNNER_TEMP/hbu-s3-site/" s3://hbu2/ --no-progress

@@ -3126,6 +3126,8 @@
     // and only the owner's headers can change the member list.
     const GROUP_MAX_MEMBERS = 5;
     const GROUP_MONTHLY_LIMIT = 3;
+    const GROUP_LEAVE = "[[hbu-group-leave-v1]]";
+    const GROUP_ADD = "[[hbu-group-add-v1]]";
     const GROUP_HEADER = /^\[\[g:([a-z0-9]{6,14})\|([^|\][\n]{1,20})\|([^|\][\s,]+(?:,[^|\][\s,]+)*)\|([a-z0-9]{1,10})\]\]([\s\S]*)$/;
     const sameUser = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
 
@@ -3133,7 +3135,7 @@
       const match = typeof text === "string" ? GROUP_HEADER.exec(text) : null;
       if (!match) return null;
       const members = match[3].split(",");
-      if (members.length < 2 || members.length > GROUP_MAX_MEMBERS + 1 || new Set(members.map(name => name.toLowerCase())).size !== members.length) return null;
+      if (members.length < 1 || members.length > GROUP_MAX_MEMBERS + 1 || new Set(members.map(name => name.toLowerCase())).size !== members.length) return null;
       return { id: match[1], name: match[2], members, nonce: match[4], body: match[5] };
     }
 
@@ -3168,16 +3170,46 @@
     // Returns true when the message should be shown in the group. Mutates groups.
     function applyGroupMessage(groups, me, sender, parsed, at) {
       let group = groups[parsed.id];
+      if (group && parsed.body === GROUP_LEAVE && parsed.members.some(name => sameUser(name, sender))
+          && [...group.members, ...group.past].some(name => sameUser(name, sender))) {
+        group.departures ||= {};
+        const key = sender.toLowerCase();
+        if (at <= (group.rejoined?.[key] || 0)) return true;
+        if (at > (group.departures[key] || 0)) group.departures[key] = at;
+        if (sameUser(sender, group.members[0])) group.closed = true;
+        else group.members = group.members.filter(name => !sameUser(name, sender));
+        group.left = group.closed || sameUser(sender, me) || !group.members.some(name => sameUser(name, me));
+        return true;
+      }
       if (sameUser(sender, parsed.members[0]) && (!group || sameUser(group.members[0], sender))) {
         if (!group) {
           if (!parsed.members.some(name => sameUser(name, me))) return false;
-          groups[parsed.id] = { id: parsed.id, name: parsed.name, members: parsed.members, past: [...parsed.members], left: false, updatedAt: at };
-        } else if (at >= group.updatedAt) {
-          group.name = parsed.name;
-          group.members = parsed.members;
-          group.updatedAt = at;
+          group = groups[parsed.id] = { id: parsed.id, name: parsed.name, members: parsed.members, ownerMembers: parsed.members, past: [...parsed.members], left: false, updatedAt: at };
+          if (parsed.body === GROUP_LEAVE) return applyGroupMessage(groups, me, sender, parsed, at);
+          if (parsed.body.startsWith(GROUP_ADD)) {
+            group.rejoined = {};
+            for (const name of parseMemberList(parsed.body.slice(GROUP_ADD.length))) {
+              if (parsed.members.some(member => sameUser(member, name))) group.rejoined[name.toLowerCase()] = at;
+            }
+          }
+        } else {
+          group.departures ||= {};
+          group.rejoined ||= {};
+          if (parsed.body.startsWith(GROUP_ADD)) {
+            for (const name of parseMemberList(parsed.body.slice(GROUP_ADD.length))) {
+              if (parsed.members.some(member => sameUser(member, name)) && at > (group.rejoined[name.toLowerCase()] || 0)) {
+                group.rejoined[name.toLowerCase()] = at;
+              }
+            }
+          }
+          if (at >= group.updatedAt) {
+            group.name = parsed.name;
+            group.ownerMembers = parsed.members;
+            group.updatedAt = at;
+          }
+          group.members = (group.ownerMembers || group.members).filter((name, index) => index === 0 || (group.departures[name.toLowerCase()] || 0) <= (group.rejoined[name.toLowerCase()] || 0));
           group.past = [...new Set([...group.past, ...parsed.members])];
-          group.left = !parsed.members.some(name => sameUser(name, me));
+          group.left = !!group.closed || !group.members.some(name => sameUser(name, me));
         }
         return true;
       }
@@ -4006,7 +4038,7 @@
         const at = Date.parse(row.created_at);
         if (!Number.isFinite(at) || typeof row.user !== "string") continue;
         if (applyGroupMessage(groups, account.username, row.user, parsed, at) && (!latest[parsed.id] || at >= latest[parsed.id].at)) {
-          latest[parsed.id] = { at, user: row.user, text: parsed.body };
+          latest[parsed.id] = { at, user: row.user, text: parsed.body === GROUP_LEAVE ? "left the group" : parsed.body.replace(GROUP_ADD, "added ") };
         }
       }
       for (const [id, info] of Object.entries(latest)) {
@@ -4033,12 +4065,13 @@
       const results = await Promise.all(partners.map(fetchPartnerDms));
       for (const rows of results) ingestGroupRows(rows);
       const shown = new Map();
-      for (const row of results.flat()) {
+      for (const row of [...results.flat(), ...Object.values(groupCache).flatMap(cache => cache.rows)]) {
         const parsed = parseGroupMessage(row.message);
         if (!parsed || parsed.id !== group.id || ![...group.members, ...group.past].some(name => sameUser(name, row.user))) continue;
         const key = `${row.user.toLowerCase()}:${parsed.nonce}`;
         const old = shown.get(key);
-        if (!old || Date.parse(row.created_at) < Date.parse(old.created_at)) shown.set(key, { user: row.user, message: parsed.body, created_at: row.created_at });
+        const text = parsed.body === GROUP_LEAVE ? "left the group" : parsed.body.startsWith(GROUP_ADD) ? `added ${parsed.body.slice(GROUP_ADD.length)}` : parsed.body;
+        if (!old || Date.parse(row.created_at) < Date.parse(old.created_at)) shown.set(key, { user: row.user, message: text, created_at: row.created_at });
       }
       return [...shown.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     }
@@ -4050,7 +4083,7 @@
     }
 
     async function sendGroupMessage(group, text, extra = []) {
-      if (!group) throw new Error("That group chat no longer exists.");
+      if (!group || group.left || group.closed) throw new Error("You are no longer in that group chat.");
       const nonce = Math.random().toString(36).slice(2, 8);
       const payload = groupHeader(group, nonce) + text;
       if (payload.length > 500) throw new Error("That message is too long for this group. Shorten it.");
@@ -4070,9 +4103,9 @@
         }
         delete groupCache[convoKey(name)];
       }
-      if (!first) throw new Error(failed[0] || "Could not send.");
-      if (failed.length) showToast(`Not delivered to ${failed.join(", ")}`);
-      return { user: account.username, message: text, created_at: first.created_at || new Date().toISOString() };
+      if (!first) throw new Error(failed.length ? `Could not confirm delivery to: ${failed.join(", ")}` : "No other group members to send to.");
+      if (failed.length) showToast(`Could not confirm delivery to ${failed.join(", ")}`);
+      return { user: account.username, message: text, created_at: first.created_at || new Date().toISOString(), failedRecipients: failed };
     }
 
     async function resolveUsers(names) {
@@ -4104,6 +4137,7 @@
       groups[group.id] = group;
       saveGroups();
       openConvo(`g:${group.id}`);
+      if (sent.failedRecipients.length) addLocalNote(["Group creation could not be confirmed for everyone.", ...sent.failedRecipients, "Contact the affected members; they may not see this group."]);
     }
 
     async function changeGroupMembers(group, { add = [], remove = "" }) {
@@ -4122,15 +4156,45 @@
         if (!resolved.length) throw new Error("Those people are already in the group.");
         if (members.length + resolved.length > GROUP_MAX_MEMBERS) throw new Error(`Groups can have up to ${GROUP_MAX_MEMBERS} people including you.`);
         members.push(...resolved);
-        note = `added ${resolved.map(name => `@${name}`).join(", ")}`;
+        note = GROUP_ADD + resolved.map(name => `@${name}`).join(", ");
       }
-      const next = { ...group, members, past: [...new Set([...group.past, ...members])] };
+      const next = { ...group, members, ownerMembers: members, past: [...new Set([...group.past, ...members])] };
       const sent = await sendGroupMessage(next, note, extra);
+      if (note.startsWith(GROUP_ADD)) {
+        next.rejoined = { ...group.rejoined };
+        for (const name of parseMemberList(note.slice(GROUP_ADD.length))) next.rejoined[name.toLowerCase()] = Date.parse(sent.created_at) || Date.now();
+      }
       Object.assign(group, next, { updatedAt: Date.parse(sent.created_at) || Date.now() });
       saveGroups();
       lastMessagesKey = "";
       renderConvos();
       loadMessages();
+      if (sent.failedRecipients.length) addLocalNote(["Membership change could not be confirmed for everyone.", ...sent.failedRecipients, "Contact the affected members; their group view may be out of date."]);
+    }
+
+    async function leaveGroup(group) {
+      if (!group || group.left || group.closed) throw new Error("You are no longer in that group.");
+      const owner = sameUser(group.members[0], account.username);
+      if (!confirm(owner ? "Close this group for everyone? This cannot be undone." : "Leave this group? The creator must add you again to rejoin.")) return;
+      if (owner && group.members.length === 1) {
+        group.closed = true;
+        group.left = true;
+        saveGroups();
+        openConvo("everyone");
+        showToast("Group closed.");
+        return;
+      }
+      const sent = await sendGroupMessage(group, GROUP_LEAVE);
+      const parsed = { id: group.id, members: [...group.members], body: GROUP_LEAVE };
+      applyGroupMessage(groups, account.username, account.username, parsed, Date.parse(sent.created_at) || Date.now());
+      saveGroups();
+      openConvo("everyone");
+      if (sent.failedRecipients.length) {
+        showToast(`Could not confirm your ${owner ? "group closure" : "departure"} to ${sent.failedRecipients.join(", ")}. Contact them to let them know.`);
+        addLocalNote([`Your ${owner ? "group closure" : "departure"} could not be confirmed for everyone.`, ...sent.failedRecipients, "Contact them to let them know; their group view may be out of date."]);
+      } else {
+        showToast(owner ? "Group closed." : "You left the group.");
+      }
     }
 
     function renderGroupPanel() {
@@ -4181,6 +4245,17 @@
         });
         items.push(form);
       }
+      const leave = document.createElement("button");
+      leave.type = "button";
+      leave.className = "icon-button";
+      leave.textContent = owner ? "Close group" : "Leave group";
+      leave.addEventListener("click", async () => {
+        leave.disabled = true;
+        try { await leaveGroup(group); }
+        catch (error) { showToast(`Could not leave: ${error.message}`); }
+        finally { leave.disabled = false; }
+      });
+      items.push(leave);
       panel.replaceChildren(...items);
     }
 
@@ -4503,13 +4578,15 @@
           const key = convoKey(row.partner);
           const seenBefore = groupScanAt[key] !== undefined;
           try {
-            ingestGroupRows(await fetchPartnerDms(row.partner));
+            await fetchPartnerDms(row.partner);
+            ingestGroupRows(Object.values(groupCache).flatMap(cache => cache.rows));
             if (account !== current) return;
             groupScanAt[key] = row.last_at;
             const parsed = parseGroupMessage(row.last_message);
             const group = groups[parsed.id];
             if (inboxBaseline && seenBefore && group && !group.left && !sameUser(row.last_user, account.username) && !isBlocked(row.last_user) && !viewingConvo(`g:${group.id}`)) {
-              notify(`${row.last_user} in ${group.name}`, parseReply(stripEdit(parsed.body)).body.slice(0, 120), `g:${group.id}`);
+              const text = parsed.body === GROUP_LEAVE ? "left the group" : parsed.body.startsWith(GROUP_ADD) ? `added ${parsed.body.slice(GROUP_ADD.length)}` : parsed.body;
+              notify(`${row.last_user} in ${group.name}`, parseReply(stripEdit(text)).body.slice(0, 120), `g:${group.id}`);
             }
           } catch (error) {
             console.warn("Could not read a group chat.", error);
@@ -5645,7 +5722,7 @@
         if (message.deliveryStatus) {
           const delivery = document.createElement("small");
           delivery.className = "message-delivery-status";
-          delivery.textContent = message.deliveryStatus === "delivered" ? "✓ Delivered" : "Sending…";
+          delivery.textContent = message.deliveryStatus === "partial" ? "⚠ Delivery not confirmed for everyone" : message.deliveryStatus === "delivered" ? "✓ Delivered" : "Sending…";
           entry.append(delivery);
         }
         messageList.append(entry);
@@ -6692,10 +6769,15 @@
           }
           if (item.convo === currentConvo) {
             if (sent && typeof sent.message === "string") {
-              serverMessages = [...serverMessages, { user: sent.user || account.username, message: sent.message, created_at: sent.created_at, deliveryStatus: "delivered" }];
+              serverMessages = [...serverMessages, { user: sent.user || account.username, message: sent.message, created_at: sent.created_at, deliveryStatus: sent.failedRecipients?.length ? "partial" : "delivered" }];
             }
             drawMessages();
           } else {
+            drawMessages();
+          }
+          if (sent?.failedRecipients?.length) {
+            localNotes.push({ id: Date.now() + Math.random(), convo: item.convo, lines: ["Could not confirm delivery to these recipients:", ...sent.failedRecipients, "Check with them before retrying; avoid resending to the whole group."] });
+            lastMessagesKey = "";
             drawMessages();
           }
         } catch (error) {
@@ -6704,7 +6786,12 @@
           drawMessages();
           messageStatus.textContent = `Could not send: ${error.message}`;
           showToast(`Could not send: ${error.message}`);
-          if (!messageText.value) messageText.value = item.text;
+          if (isGroupConvo(item.convo)) {
+            localNotes.push({ id: Date.now() + Math.random(), convo: item.convo, lines: [`Could not confirm group delivery: ${error.message}`, "Check with recipients before retrying; a network error can hide a successful send."] });
+            lastMessagesKey = "";
+            drawMessages();
+          }
+          if (item.convo === currentConvo && !messageText.value) messageText.value = item.text;
         }
       }
       queueRunning = false;

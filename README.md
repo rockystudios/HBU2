@@ -107,6 +107,47 @@ The emoji picker includes [Twemoji](https://github.com/twitter/twemoji) graphics
 
 Use **New group** in Chat, enter a name and members like `@sigma, @rocky, @fdij`, and everyone is added (up to 5 people including you). Group chats need no Supabase changes: each message is sent as a normal DM to every member with a hidden group header, so nobody outside the group sees it. Everyone can create 3 groups per month (counted in the browser and rediscovered from your DMs). Only the creator can add or remove people. Sending takes about 2 seconds per member because of the DM cooldown.
 
+Use **Leave group** to leave; the creator can add you back. The creator instead has **Close group**, which closes it for everyone. Delivery warnings name recipients whose messages could not be confirmed; check with them before retrying so others do not get duplicates. Group membership and leaving are implemented by cooperating clients using DMs, not enforced by the server: missed updates, old clients, or modified clients can leave members out of sync or continue sending DM copies. Closing or leaving does not erase existing messages.
+
+## S3 deployment
+
+The **Sync website to S3** GitHub Actions workflow copies tracked public website files to the existing `hbu2` bucket in `us-east-2` whenever `main` changes, and can also be run manually. It does not deploy backend code, alter bucket public-access settings, or delete S3 objects removed from GitHub. It will fail until the following one-time setup is complete:
+
+1. In AWS IAM, add the OpenID Connect identity provider `https://token.actions.githubusercontent.com` with audience `sts.amazonaws.com` if it does not already exist. Note your AWS account ID.
+2. Create an IAM role for **Web identity**, selecting that provider and audience. Edit its trust policy to the following, replacing `ACCOUNT_ID` with your AWS account ID:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Principal": { "Federated": "arn:aws:iam::ACCOUNT_ID:oidc-provider/token.actions.githubusercontent.com" },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+         "StringEquals": {
+           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+           "token.actions.githubusercontent.com:sub": "repo:rockystudios/HBU2:ref:refs/heads/main"
+         }
+       }
+     }]
+   }
+   ```
+
+3. Add this inline permissions policy to the role. It lets GitHub list and upload to `hbu2`, but not delete objects or manage the bucket:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": "arn:aws:s3:::hbu2" },
+       { "Effect": "Allow", "Action": ["s3:PutObject"], "Resource": "arn:aws:s3:::hbu2/*" }
+     ]
+   }
+   ```
+
+4. Copy the role ARN (not AWS access keys). In GitHub, open **Settings → Secrets and variables → Actions → Variables**, create `AWS_S3_ROLE_ARN`, and paste the ARN as its value.
+5. In **Actions → Sync website to S3**, choose **Run workflow** on `main` and inspect the run. Future pushes to `main` deploy automatically. The bucket must already be configured to serve the website; this workflow does not change public access. The S3 website endpoint uses HTTP, not HTTPS.
+
 ## Home screen
 
 Use **Show apps** to filter by category, and **Manage pins** to pin favorite apps to the front or view only pinned apps. Pins are saved in this browser on this device. Player-made apps appear in the Player apps category when installed; unavailable apps stay hidden.
