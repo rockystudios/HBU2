@@ -38,7 +38,7 @@
 
     <section class="panel">
       <strong>Important privacy note</strong>
-      <p>HBU direct messages are currently stored as readable text in the database. They are <strong>not end-to-end encrypted</strong>. The /spy command has been removed, but removing that command does not encrypt existing or new messages. Do not send passwords, addresses, phone numbers, private photos, or other sensitive information in chats.</p>
+      <p>New one-to-one DMs are encrypted in the sender's browser before they are sent to HBU. The database stores ciphertext, and the private encryption key is stored only in password-encrypted form. Existing DMs sent before encryption was enabled remain readable plaintext. Group chats and public/school chat rooms are not end-to-end encrypted. This first implementation has not had an independent security audit; keep your device and account secure and do not use HBU as a place to store highly sensitive information.</p>
     </section>
 
     <h2>1. Information HBU collects</h2>
@@ -65,7 +65,7 @@
     <div class="item">
       <h3>Chat messages and direct messages</h3>
       <p><strong>Why:</strong> To deliver chat features, display conversation history, and support moderation and safety operations.</p>
-      <p><strong>Storage:</strong> Stored in the Supabase database as readable text, not end-to-end encrypted. HBU currently retrieves up to the most recent 100 messages for a DM conversation view; this is a display limit, not a promise that older database records are automatically deleted. Do not share sensitive information in chats.</p>
+      <p><strong>Storage:</strong> New one-to-one DMs are encrypted in the browser using ECDH P-256 key agreement and AES-GCM before being stored in Supabase. Each account's private key is wrapped with a key derived from that account password using PBKDF2 and AES-GCM. HBU stores the public key and encrypted private-key package, not the unwrapped private key. Messages sent before this feature was enabled remain plaintext. Group chats and public/school rooms remain readable by the service. The 100-message DM view limit is not a deletion schedule. DMs are not passed through the server's normal text-filtering step because their contents are encrypted. If an account password is reset and the encrypted private key cannot be unlocked, the account may permanently lose access to its earlier encrypted DMs; the platform cannot recover the private key.</p>
     </div>
     <div class="item">
       <h3>Technical and security information</h3>

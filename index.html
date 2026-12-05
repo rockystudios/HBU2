@@ -1568,7 +1568,7 @@
       <h2 id="site-info-title">About HBU Game Hub & privacy</h2>
       <p>Games are provided by their original publishers and may load third-party content. HbuOS does not assign age ratings; check the publisher's information and supervise younger players as appropriate.</p>
       <p>Favorites, recent games, and basic usage counts are saved only in this browser on this device. HbuOS does not send analytics to a tracking service. Publishers may collect data when you play their games; review their privacy information. HBU may display advertiser-submitted images after Rocky approves the request. The advertiser's destination opens when you click an approved ad.</p>
-      <p>Accounts, chat messages, and DMs are stored in Supabase. Passwords are hashed, but DMs are not end-to-end encrypted, so avoid sharing private information. The General Main Chat is for accounts outside the Arlington community. Arlington-area accounts use Arlington Main Chat, and each school chat is limited to accounts with that school saved. Chat rooms require sign-in; Rocky can access every chat room. Every message is checked by an AI moderator (mod-bot, using OpenAI): curse words are removed, hateful messages can lead to a chat ban of up to a week, and you can ask it questions with @mod-bot in the main chat. Arlington-area accounts can choose their school to access the appropriate chat rooms.</p>
+      <p>Accounts and chats are stored in Supabase. New one-to-one DMs are encrypted in the browser before storage; old DMs, group chats, and public/school rooms are not end-to-end encrypted. The General Main Chat is for accounts outside the Arlington community. Arlington-area accounts use Arlington Main Chat, and each school chat is limited to accounts with that school saved. Chat rooms require sign-in; Rocky can access every chat room. Every message is checked by an AI moderator (mod-bot, using OpenAI): curse words are removed, hateful messages can lead to a chat ban of up to a week, and you can ask it questions with @mod-bot in the main chat. Arlington-area accounts can choose their school to access the appropriate chat rooms.</p>
       <div class="site-info-actions">
         <p id="usage-summary" aria-live="polite"></p>
         <button class="icon-button" id="clear-data-button" type="button">Clear saved data</button>
@@ -7000,6 +7000,7 @@
 
     document.querySelector("#logout-button").addEventListener("click", doSignOut);
     function doSignOut() {
+      window.HBUDmCrypto?.lock();
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       setChatFull(false);
       hideRolePolicyGate();
@@ -7151,7 +7152,7 @@
       event.preventDefault();
       const message = messageText.value.trim();
       if (!account || !message) return;
-      if (/^\/(help|rules|poll|endpoll|spy|sum|rd|warn|sugban|ban|unban|mute|unmute|kick|clear|purge|announce|lock|unlock|slowmode|botban|botunban|banlist|mutelist|device|whois|warns|addword|delword|words|staff|me|shrug|tableflip|unflip|roll|flip|8ball|hug|highfive)(\s|$)/i.test(message)) {
+      if (/^\/(help|rules|poll|endpoll|sum|rd|warn|sugban|ban|unban|mute|unmute|kick|clear|purge|announce|lock|unlock|slowmode|botban|botunban|banlist|mutelist|device|whois|warns|addword|delword|words|staff|me|shrug|tableflip|unflip|roll|flip|8ball|hug|highfive)(\s|$)/i.test(message)) {
         messageText.value = "";
         runCommand(message);
         return;
