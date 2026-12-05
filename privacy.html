@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090711">
+  <title>HBU Privacy Policy</title>
+  <style>
+    :root { color-scheme: dark; --bg:#090711; --surface:#100e1b; --line:rgba(190,160,255,.18); --text:#f7f3ff; --muted:#aaa2b8; --purple:#c084fc; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px 18px 60px; color:var(--text); background:radial-gradient(ellipse at 80% 0%,rgba(116,50,196,.16),transparent 34rem),var(--bg); font:15px/1.7 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(850px,100%); margin:0 auto; }
+    a { color:#d7b4ff; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:28px; }
+    .top a { text-decoration:none; font-weight:750; }
+    .pill { color:#d7b4ff; font-size:12px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; }
+    h1 { margin:8px 0 6px; font-size:clamp(34px,7vw,52px); line-height:1.05; letter-spacing:-1.8px; }
+    h2 { margin:30px 0 8px; font-size:21px; }
+    h3 { margin:18px 0 4px; font-size:16px; }
+    p, li { color:#d0c9dc; }
+    .muted, .date { color:var(--muted); }
+    .panel { margin:20px 0; padding:16px 18px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.035); }
+    .item { padding:12px 0; border-bottom:1px solid var(--line); }
+    .item:last-child { border-bottom:0; }
+    .item p { margin:4px 0; }
+    ul { padding-left:22px; }
+    footer { margin-top:38px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="top"><a href="index.html">← Back to HBU</a><span class="pill">Privacy</span></nav>
+    <header>
+      <h1>HBU Privacy Policy</h1>
+      <p class="date">Last updated: December 5, 2026</p>
+      <p>This policy explains what information HBU currently collects, why it is used, and what is known about how it is stored. HBU is a community platform used by students, including people under 13. A parent or legal guardian should review this policy with a child before the child creates an account.</p>
+    </header>
+
+    <section class="panel">
+      <strong>Important privacy note</strong>
+      <p>HBU direct messages are currently stored as readable text in the database. They are <strong>not end-to-end encrypted</strong>. The /spy command has been removed, but removing that command does not encrypt existing or new messages. Do not send passwords, addresses, phone numbers, private photos, or other sensitive information in chats.</p>
+    </section>
+
+    <h2>1. Information HBU collects</h2>
+    <div class="item">
+      <h3>Account username</h3>
+      <p><strong>Why:</strong> To identify your account and display who sent a message.</p>
+      <p><strong>Storage:</strong> Stored as account information in the Supabase database.</p>
+    </div>
+    <div class="item">
+      <h3>Password</h3>
+      <p><strong>Why:</strong> To authenticate access to your account.</p>
+      <p><strong>Storage:</strong> HBU stores a bcrypt password hash rather than the readable password. Never share your password with another user.</p>
+    </div>
+    <div class="item">
+      <h3>Student ID / lunch number</h3>
+      <p><strong>Why:</strong> When provided, it is used for school-community account administration and eligibility checks.</p>
+      <p><strong>Storage:</strong> Stored as text in Supabase. A scheduled database task clears the stored student ID after 10 days. The cleanup runs daily, so removal may occur at the next scheduled run after the 10-day period.</p>
+    </div>
+    <div class="item">
+      <h3>School and community selection</h3>
+      <p><strong>Why:</strong> To place accounts in the appropriate community and apply chat access rules.</p>
+      <p><strong>Storage:</strong> The selected school is stored as readable text in the Supabase database. It is not stored as a hashed integer.</p>
+    </div>
+    <div class="item">
+      <h3>Chat messages and direct messages</h3>
+      <p><strong>Why:</strong> To deliver chat features, display conversation history, and support moderation and safety operations.</p>
+      <p><strong>Storage:</strong> Stored in the Supabase database as readable text, not end-to-end encrypted. HBU currently retrieves up to the most recent 100 messages for a DM conversation view; this is a display limit, not a promise that older database records are automatically deleted. Do not share sensitive information in chats.</p>
+    </div>
+    <div class="item">
+      <h3>Technical and security information</h3>
+      <p><strong>Why:</strong> To help operate the service, protect accounts, and investigate suspicious activity.</p>
+      <p><strong>Storage:</strong> HBU records the most recent IP address associated with an account and a last-seen time in Supabase. The IP update is rate-limited to at most once every 10 minutes. The site also uses browser storage for some local settings and session information.</p>
+    </div>
+    <div class="item">
+      <h3>Voice rooms</h3>
+      <p><strong>Why:</strong> To let users communicate in live voice rooms.</p>
+      <p><strong>Processing:</strong> Voice-room audio is transmitted through LiveKit. This policy does not promise that audio is immediately deleted or specify LiveKit's retention practices. HBU's current implementation does not provide a user-facing voice recording feature.</p>
+    </div>
+    <div class="item">
+      <h3>Messages sent to mod-bot</h3>
+      <p><strong>Why:</strong> To generate a reply when a user asks @mod-bot a question.</p>
+      <p><strong>Processing:</strong> Requests to mod-bot are processed using OpenAI. Do not include sensitive personal information in a mod-bot request.</p>
+    </div>
+
+    <h2>2. Browser storage</h2>
+    <p>HBU saves some session information and preferences in the browser on the device being used. Browser storage can remain until the user signs out, clears site data, or the browser removes it. Other people who can use the same device or browser profile may be able to access information left there.</p>
+
+    <h2>3. Other websites and games</h2>
+    <p>HBU can link to or load games and other content operated by third parties. Those providers may collect information under their own privacy policies. HBU does not control their data practices; review their policies before using third-party content.</p>
+
+    <h2>4. Data security and retention</h2>
+    <p>HBU uses Supabase for account and chat data. Passwords are hashed, but chat messages and school selections described above are not encrypted end-to-end or stored as cryptographic hashes. HBU does not currently promise a fixed deletion schedule for chat history or IP records. Student IDs are the exception described above and are cleared by a scheduled 10-day retention task.</p>
+
+    <h2>5. Parents and legal guardians</h2>
+    <p>Because HBU is used by children, parents or legal guardians should contact HBU before a child uses the service if they have questions about collection or use of the child's information. A parent or legal guardian may request information about, or deletion of, a child's personal information and may ask HBU to stop further collection, subject to applicable law and technical limitations.</p>
+    <p><strong>Privacy contact:</strong> <a href="mailto:rockystudios4@gmail.com">rockystudios4@gmail.com</a></p>
+
+    <h2>6. Changes to this policy</h2>
+    <p>This policy may be updated when HBU's features or data practices change. The date at the top indicates the most recent update. If a feature's actual behavior differs from this policy, the actual behavior must be corrected or the policy must be updated before HBU claims otherwise.</p>
+
+    <footer>
+      This is an informational privacy notice and is not a substitute for review by a parent or legal guardian and qualified privacy counsel. HBU should not be presented as COPPA-compliant until its child-directed data practices, parental notice and consent processes, and required rights are fully implemented and reviewed.
+    </footer>
+  </main>
+</body>
+</html>
