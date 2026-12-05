@@ -125,8 +125,8 @@
         <div class="hbu-gate-status" id="hbu-gate-status">Checking approximate location from your internet connection…</div>
       </div>
       <div class="hbu-gate-note">
-        Location is estimated from your IP address and can be wrong, especially with VPNs or mobile networks.
-        The IP lookup is handled by ipwho.is. HBU does not save your IP address or exact coordinates.
+        Location is estimated from your IP address using a rough 25 km radius around central Arlington. It can be wrong, especially with VPNs or mobile networks.
+        Your IP address is sent to ipwho.is for the lookup; HBU does not save the returned IP address or coordinates.
         Choosing a school is self-reported and does not verify enrollment or identity.
       </div>
     </section>
