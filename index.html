@@ -4011,7 +4011,8 @@
     }
 
     function applyBadge() {
-      const total = ["everyone", ...dmPartners, ...visibleGroups().map(group => `g:${group.id}`)].reduce((sum, convo) => sum + unreadCount(convo), 0);
+      const mainRoom = !isOwner() && arlingtonProfile?.arlington_eligible === true ? "arlington:main" : "everyone";
+      const total = [mainRoom, ...dmPartners, ...visibleGroups().map(group => `g:${group.id}`)].reduce((sum, convo) => sum + unreadCount(convo), 0);
       document.title = document.title.replace(/^\(\d+\) /, "");
       if (total && account) document.title = `(${total}) ${document.title}`;
       const chatBadge = document.querySelector("#badge-chat");
@@ -4022,11 +4023,14 @@
     }
 
     function renderConvos() {
-      const schoolRooms = arlingtonProfile?.arlington_eligible === true && arlingtonProfile?.school
+      const isArlingtonMember = arlingtonProfile?.arlington_eligible === true;
+      const schoolRooms = isArlingtonMember && arlingtonProfile?.school
         ? ["arlington:main", `school:${arlingtonProfile.school}`]
-        : [];
+        : isOwner()
+          ? ["arlington:main", "school:hb-woodlawn", "school:swanson", "school:kenmore", "school:barrett"]
+          : [];
       const order = [
-        "everyone",
+        ...(isOwner() || !isArlingtonMember ? ["everyone"] : []),
         ...schoolRooms,
         ...visibleGroups().map(group => `g:${group.id}`).sort(sortConversations),
         ...dmPartners.filter(name => convoKey(name) === convoKey(currentConvo) || (!isBlocked(name) && !groupOnlyPartners.has(convoKey(name)))).sort(sortConversations)
@@ -4616,13 +4620,13 @@
         let mainRows = [];
         let mainChecked = false;
         try {
-          const latest = await fetch(`${supabaseMessagesUrl}?select=user,message,created_at&receiver=eq.everyone&order=created_at.desc&limit=100`, { headers: { apikey: supabaseAnonKey, "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") } });
-          if (!latest.ok) throw new Error(`Main chat request failed (${latest.status}).`);
-          mainRows = await latest.json();
+          const mainRoom = !isOwner() && arlingtonProfile?.arlington_eligible === true ? "arlington:main" : "everyone";
+          const latest = await adminCall("load_chat", { receiver: "everyone" });
+          mainRows = latest?.messages;
           if (!Array.isArray(mainRows)) throw new Error("Unexpected main chat history.");
           mainChecked = true;
-          const [row] = mainRows;
-          if (row) next.everyone = { at: new Date(row.created_at).getTime(), user: row.user, text: row.message };
+          const [row] = [...mainRows].reverse();
+          if (row) next[mainRoom] = { at: new Date(row.created_at).getTime(), user: row.user, text: row.message };
         } catch (error) {
           mainRows = [];
           console.warn("Could not check main chat activity.", error);
@@ -5298,6 +5302,12 @@
         arlington_checked_at: result.arlington_checked_at || null,
         school: result.school || null
       };
+      if (!isOwner()) {
+        const desiredMain = arlingtonProfile.arlington_eligible === true ? "arlington:main" : "everyone";
+        if (currentConvo === "everyone" || currentConvo === "arlington:main") {
+          currentConvo = desiredMain;
+        }
+      }
       renderConvos();
       return arlingtonProfile;
     }
@@ -6131,13 +6141,10 @@
       if (pendingMessages.some(item => item.convo === convo)) return;
       try {
         let messages;
-        if (convo === "everyone") {
-          const response = await fetch(`${supabaseMessagesUrl}?select=id,user,message,text_color,created_at&receiver=eq.everyone&order=created_at.desc&limit=100`, {
-            headers: { apikey: supabaseAnonKey, "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") }
-          });
-          if (!response.ok) throw new Error(`Could not load messages (${response.status}).`);
-          messages = (await response.json()).reverse();
-        } else if (convo === "arlington:main" || convo.startsWith("school:")) {
+        if (convo === "everyone" || convo === "arlington:main" || convo.startsWith("school:")) {
+          const result = await adminCall("load_chat", { receiver: convo });
+          messages = result?.messages;
+        } else if (isGroupConvo(convo)) {
           const result = await adminCall("load_chat", { receiver: convo });
           messages = result?.messages;
         } else if (isGroupConvo(convo)) {
