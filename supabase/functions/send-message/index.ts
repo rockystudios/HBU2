@@ -301,45 +301,62 @@ async function db(path: string, init: RequestInit = {}) {
   return await res.json().catch(() => null);
 }
 
-async function screenMainChatMessage(message: string): Promise<{ approved: boolean; reason: string }> {
+async function screenMainChatMessage(message: string, username: string): Promise<{ approved: boolean; reason: string }> {
   const normalizedMessage = message.trim();
-  const lowerMessage = normalizedMessage.toLowerCase();
-  const obviousDatingLanguage = /\b(date|dating|girlfriend|boyfriend|crush|flirt|flirting|kiss|kissing|romance|romantic|marry|marriage|soulmate)\b|\bask\s+me\s+out\b|\bgo\s+out\s+with\s+me\b/i.test(normalizedMessage);
-  const obviousContactOrIdentifier = /\b\d{5,}\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|https?:\/\/|www\./i.test(normalizedMessage);
-
-  // Harmless status updates are common in chat and should never be mistaken for dating or privacy violations.
+  const harmlessFiller = /^(?:uh+h+|um+m+|ok(?:ay)?|k|lol+|lmao|bruh+|idk|ikr|ngl|fr|huh+|hi+|hey+|yo+|gg|ty|thx|thanks|wow+|😭+|😂+|💀+|[!?.,;:\s]+)$/i.test(normalizedMessage);
   const harmlessUpdate = /^(i\s+)?(just\s+)?(made|posted|finished|fixed|added|published)\s+(a\s+)?(new\s+)?(update|announcement|change|post|fix|feature)[.!?]*$/i.test(normalizedMessage);
-  if (harmlessUpdate && !obviousContactOrIdentifier) {
-    return { approved: true, reason: "" };
-  }
-
-  // Short, low-risk chat fragments (e.g. "uhhhh", "ok", or keyboard mashing)
-  // are not personal-data disclosures and should not be sent for AI interpretation.
-  if (normalizedMessage.length > 0 && normalizedMessage.length <= 16 &&
-      !obviousDatingLanguage && !obviousContactOrIdentifier) {
+  if ((harmlessFiller || harmlessUpdate) && normalizedMessage.length <= 80) {
     return { approved: true, reason: "" };
   }
 
   if (!OPENAI_KEY) throw new UserError("The main-chat safety checker is unavailable. Your message was not sent. Please try again later.", 503);
+
+  const priorRows = await db(
+    "mod_log?select=action,created_at&username=eq." + enc(username) + "&action=ilike." + enc("auto-ban hate speech%") + "&order=created_at.desc&limit=10",
+  ).catch(() => []);
+  const priorHateSpeechBans = Array.isArray(priorRows) ? priorRows.length : 0;
+
   const prompt = [
-    "You are HBU main-chat safety checker. Review a public community chat message before it is delivered.",
-    "BLOCK only when the message clearly exposes or solicits private personal information: phone numbers, home addresses, precise live locations, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, private schedules/routines, or combinations that clearly identify or locate a person.",
-    "Also BLOCK messages whose actual meaning is to arrange or pursue dating or romance, such as asking someone out, seeking a date, matchmaking, flirting, romantic solicitation, or trying to start a romantic relationship. HBU main chat is not for dating.",
-    "Judge the meaning and intent of the complete message, not isolated words. Do not use keyword matching. Words such as date, update, crush, love, meet, or names can appear in harmless contexts; do not block them unless the message actually has a dating/romantic purpose or exposes/solicits private information.",
-    "ALLOW ordinary announcements and status updates, including 'I made an update'; normal conversation; platonic friendship; family discussion; harmless first-name mentions; general school/community conversation; warnings not to share private information; fictional safety examples; educational discussion; short replies; filler words (such as uhhh, umm, ok, lol); typos; incomplete thoughts; gibberish; and keyboard smashing.",
-    "Use a very high threshold for blocking or review. Do not treat a message as unsafe merely because it is unusual, short, misspelled, nonsensical, or hard to interpret. If the message does not clearly expose/solicit private information or actually pursue dating/romance, ALLOW it.",
-    "Only return review when there is a specific, plausible privacy or dating concern in the message that cannot be resolved from its meaning. Never review a harmless status update or ordinary conversation.",
-    "Return ONLY JSON with decision allow, block, or review and a short sender-facing reason. Do not repeat sensitive information."
+    "You are HBU chat safety and hate-speech moderator. Evaluate the meaning and intent of this one public chat message.",
+    "BLOCK hateful slurs and hate speech, including the N-word and anti-Black racial slurs, homophobic slurs, anti-LGBTQ+ slurs, and slurs targeting protected groups. This includes altered spellings, spacing, symbols, and obvious attempts to evade filters when used as an insult or attack.",
+    "Also BLOCK targeted harassment or demeaning attacks against someone based on race, ethnicity, religion, nationality, sexual orientation, gender identity, or disability. Do not block neutral educational discussion, reporting or condemning a slur, or someone asking for help because they were targeted. Do not repeat slurs in your reason.",
+    "For HBU main chat, also BLOCK messages whose actual purpose is dating or romance, including asking someone out, seeking a date, matchmaking, flirting, or romantic solicitation. HBU main chat is not for dating.",
+    "BLOCK messages that clearly expose or solicit private personal information: phone numbers, home addresses, precise live locations, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, or private schedules/routines.",
+    "Do not use keyword matching alone. Judge the complete message. Words such as date, update, crush, love, meet, and names can appear in harmless contexts. Allow ordinary announcements including I made an update, platonic friendship, normal conversation, harmless mentions, warnings, fictional examples, educational discussion, typos, incomplete thoughts, and gibberish.",
+    "If there is no clear violation, return allow. Use review only when a specific plausible violation exists but the intent is genuinely unclear. Do not punish uncertain cases.",
+    "If and only if the message clearly contains hateful slurs or targeted hate speech, return decision block, violation_category hate_speech, severity mild/moderate/severe, and choose ban_hours from exactly 1, 24, 168, or 720. Choose the duration based on severity and the user's prior confirmed hate-speech bans. First-time less severe targeted hate can receive 1 or 24 hours; explicit slurs or severe targeted hate should receive at least 24 hours; repeated violations should receive longer bans, up to 720 hours. Do not choose a ban for privacy-only or dating-only violations.",
+    "This user has " + priorHateSpeechBans + " prior recorded automatic hate-speech ban(s).",
+    "Return ONLY JSON with fields: decision (allow/block/review), violation_category (hate_speech/privacy/dating/other/none), severity (mild/moderate/severe/none), ban_hours (1/24/168/720/0), and a short sender-facing reason. Never repeat slurs or sensitive details."
   ].join(" ");
+
   try {
-    const raw = await openai([{ role: "system", content: prompt }, { role: "user", content: message.slice(0, MAX_LENGTH) }], true, 120);
+    const raw = await openai([{ role: "system", content: prompt }, { role: "user", content: normalizedMessage.slice(0, MAX_LENGTH) }], true, 180);
     const parsed = JSON.parse(raw);
     const decision = parsed?.decision;
+    const category = parsed?.violation_category;
     const reason = typeof parsed?.reason === "string" ? parsed.reason.trim().slice(0, 220) : "";
     if (decision === "allow") return { approved: true, reason: "" };
-    if (decision === "block") return { approved: false, reason: reason || "This message is not allowed in HBU main chat. Please remove the private information or dating-related content." };
-    if (decision === "review") return { approved: false, reason: reason || "I could not confidently check this message. Please reword it and try again." };
-    throw new Error("Main-chat safety checker returned an invalid decision");
+    if (decision === "review") {
+      throw new UserError("Message not sent: " + (reason || "I couldn't confidently check this message. Please reword it and try again."), 422);
+    }
+    if (decision !== "block") throw new Error("Safety checker returned an invalid decision");
+
+    if (category === "hate_speech") {
+      const allowedDurations = [1, 24, 168, 720];
+      const selectedDuration = Number(parsed?.ban_hours);
+      const banHours = allowedDurations.includes(selectedDuration) ? selectedDuration : 24;
+      const banReason = "Hate speech or hateful slur";
+      await applyBan(username, banHours, banReason);
+      await log({
+        username,
+        action: "auto-ban hate speech " + describeDuration(banHours),
+        reason: banReason + "; severity " + String(parsed?.severity || "unspecified").slice(0, 20),
+      });
+      await botPost("🚫 @" + username + " was banned for " + describeDuration(banHours) + " for hate speech. No slurs are repeated here.");
+      throw new UserError("Message not sent. Hate speech is not allowed. You have been banned from chat for " + describeDuration(banHours) + ".", 403);
+    }
+
+    throw new UserError("Message not sent: " + (reason || "This message violates HBU chat rules. Please reword it."), 422);
   } catch (error) {
     if (error instanceof UserError) throw error;
     console.error("Main-chat safety check failed:", error instanceof Error ? error.message : "unknown error");
@@ -2174,7 +2191,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const isPublicOrSchoolRoom = target === "everyone" || target === "arlington:main" || target.startsWith("school:");
     const isMainChat = target === "everyone" || target === "arlington:main";
     if (isMainChat) {
-      const safetyResult = await screenMainChatMessage(text);
+      const safetyResult = await screenMainChatMessage(text, realName);
       if (!safetyResult.approved) {
         throw new UserError("Message not sent: " + safetyResult.reason, 422);
       }
