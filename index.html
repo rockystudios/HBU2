@@ -5878,11 +5878,15 @@
     function drawMessages() {
       const pending = pendingMessages
         .filter(item => item.convo === currentConvo && account)
-        .map(item => ({ user: account.username, message: item.text, created_at: item.at, pending: true, deliveryStatus: item.status || "sending" }));
+        .map(item => ({ user: account.username, message: item.text, created_at: item.at, pending: true }));
       const tips = currentConvo === "everyone" ? localTips : [];
       const messages = [...serverMessages, ...pending, ...tips]
         .filter(item => !isBlocked(item.user) && !(hideCurseWords && typeof item.message === "string" && item.message.includes("***")));
-      if (tips.length) messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      messages.sort((a, b) => {
+        const aTime = Date.parse(a.created_at);
+        const bTime = Date.parse(b.created_at);
+        return (Number.isFinite(aTime) ? aTime : 0) - (Number.isFinite(bTime) ? bTime : 0);
+      });
       const key = JSON.stringify(editing ? editing.id : null) + JSON.stringify(localNotes) + JSON.stringify(messages) + JSON.stringify(avatarByUser).length + blockedUsers.join(",") + hideCurseWords + JSON.stringify(roleByUser) + JSON.stringify(roleDefs);
       if (key === lastMessagesKey) return;
       lastMessagesKey = key;
