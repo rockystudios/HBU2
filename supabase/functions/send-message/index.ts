@@ -1901,7 +1901,11 @@ async function handleRequest(req: Request): Promise<Response> {
       throw new UserError("Missing username, password or message.");
     }
     const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction || isSchoolAction) ? "" : message.trim();
-    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && (!text || text.length > MAX_LENGTH)) throw new UserError("Message must be 1-500 characters.");
+    const isEncryptedDmPayload = text.startsWith("HBU_E2EE_V1:");
+    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction &&
+        (!text || (isEncryptedDmPayload ? text.length > 2500 : text.length > MAX_LENGTH))) {
+      throw new UserError(isEncryptedDmPayload ? "Encrypted message is too large." : "Message must be 1-500 characters.");
+    }
 
     const ipSubject = await requestIpSubject(req);
     await requireRateLimit(ipSubject, "send_message_endpoint", 600, 60);
@@ -2056,6 +2060,10 @@ async function handleRequest(req: Request): Promise<Response> {
         throw new UserError("You can only message people in your own community. Rocky can message everyone.", 403);
       }
       target = found.username;
+      const isGroupPayload = text.startsWith("[[g:");
+      if (!isGroupPayload && !isEncryptedDmPayload) {
+        throw new UserError("Direct messages must use end-to-end encryption. Refresh HBU and try again.", 400);
+      }
     } else {
       target = typeof receiver === "string" ? receiver : "everyone";
       if (target === "everyone" && !isAdmin(realName) && account?.arlington_eligible === true) {
@@ -2139,8 +2147,11 @@ async function handleRequest(req: Request): Promise<Response> {
       }
     }
 
-    const clean = (await censor(text)).slice(0, MAX_LENGTH);
-    if (clean !== text) void log({ username: realName, receiver: target, original: text, edited: clean, action: "filtered" });
+    // Encrypted DMs are opaque ciphertext; never pass them through text filters or logs.
+    const clean = isEncryptedDmPayload && wantsDm ? text : (await censor(text)).slice(0, MAX_LENGTH);
+    if (!(isEncryptedDmPayload && wantsDm) && clean !== text) {
+      void log({ username: realName, receiver: target, original: text, edited: clean, action: "filtered" });
+    }
 
     await db("messages", {
       method: "POST",

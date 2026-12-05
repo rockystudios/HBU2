@@ -8,6 +8,7 @@
   <link rel="icon" href="assets/logo.jpg">
   <link rel="apple-touch-icon" href="assets/logo.jpg">
   <title>Clever</title>
+  <script src="assets/dm-crypto.js"></script>
   <script>
     (() => {
       function coverHiddenTab() {
@@ -3389,11 +3390,18 @@
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 30000);
       let response, body;
+      const isRoom = receiver === "everyone" || receiver === "arlington:main" || (typeof receiver === "string" && receiver.startsWith("school:"));
+      const isGroupEnvelope = typeof message === "string" && message.startsWith("[[g:");
+      let outboundMessage = message;
+      if (!isRoom && !isGroupEnvelope) {
+        if (!window.HBUDmCrypto) throw new Error("DM encryption is unavailable. Refresh HBU and try again.");
+        outboundMessage = await window.HBUDmCrypto.encryptFor(message, receiver, account, rpc);
+      }
       try {
         response = await fetch(`${supabaseFunctionsUrl}/send-message`, {
           method: "POST",
           headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
-          body: JSON.stringify({ username: account.username, password: account.password, device_id: hbuDeviceId(), text_color: chatTextColor?.value || null, receiver, message }),
+          body: JSON.stringify({ username: account.username, password: account.password, device_id: hbuDeviceId(), text_color: chatTextColor?.value || null, receiver, message: outboundMessage }),
           signal: controller.signal
         });
         body = await response.json().catch(error => {
@@ -3412,7 +3420,7 @@
         error.status = response.status;
         throw error;
       }
-      return body;
+      return { ...body, message };
     }
 
     let staffRole = "user";
@@ -4509,6 +4517,13 @@
         await rpc("hbu_change_password", { p_username: account.username, p_password: oldPw, p_new: newPw });
         account = { username: account.username, password: newPw };
         saveSession();
+        try {
+          await window.HBUDmCrypto.rewrapForPassword(newPw, account, rpc);
+        } catch (keyError) {
+          console.error("DM key rewrap failed after password change.", keyError);
+          showToast("Password changed, but your DM key could not be re-wrapped. Keep this browser signed in and contact support before signing out.", false);
+          return;
+        }
         event.target.reset();
         showToast("Password changed. Your other browsers were signed out.");
       } catch (error) {
@@ -6185,6 +6200,7 @@
       const current = account;
       const revision = chatSendRevision;
       if (pendingMessages.some(item => item.convo === convo)) return;
+      if (window.HBUDmCrypto) await window.HBUDmCrypto.prepare(current, rpc);
       try {
         let messages;
         if (convo === "everyone" || convo === "arlington:main" || convo.startsWith("school:")) {
@@ -6196,7 +6212,10 @@
           messages = await loadGroupMessages(group);
         } else {
           messages = (await rpc("hbu_get_dms", { ...creds(), p_other: convo }));
-          if (Array.isArray(messages)) messages = messages.filter(row => !parseGroupMessage(row.message));
+          if (Array.isArray(messages)) {
+            messages = messages.filter(row => !parseGroupMessage(row.message));
+            messages = await window.HBUDmCrypto.decryptForRows(messages, account.username, convo, account, rpc);
+          }
         }
         if (convo !== currentConvo || account !== current || revision !== chatSendRevision || pendingMessages.some(item => item.convo === convo)) return;
         if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }
