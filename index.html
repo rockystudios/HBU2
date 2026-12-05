@@ -5924,7 +5924,7 @@
         const entry = document.createElement("article");
         entry.className = "message-entry";
         const longGap = !!prev && when - prev.when >= HOUR;
-        const joined = !message.pending && !message.localTip && !prev?.localTip && !prev?.pending && !newDay && !longGap && prev.user === message.user;
+        const joined = !message.pending && message.user !== account?.username && !message.localTip && !prev?.localTip && !prev?.pending && !newDay && !longGap && prev.user === message.user;
         if (joined) entry.classList.add("joined");
         else if (longGap) entry.classList.add("gap-long");
         prev = { user: message.user, when, localTip: message.localTip, pending: message.pending };
