@@ -4593,9 +4593,18 @@
       return !document.hidden && appOpen("chat") && convoKey(currentConvo) === convoKey(convo);
     }
 
+    function chatNotificationPreview(value) {
+      const body = parseReply(stripEdit(String(value ?? ""))).body;
+      if (body.startsWith("HBU_E2EE_V1:")) {
+        return "🔒 Encrypted message — open HBU to read.";
+      }
+      return body.slice(0, 120);
+    }
+
     function chatNotice(title, body, convo) {
-      if (viewingConvo(convo)) addNotification(title, body, convo);
-      else notify(title, body, convo);
+      const preview = chatNotificationPreview(body);
+      if (viewingConvo(convo)) addNotification(title, preview, convo);
+      else notify(title, preview, convo);
     }
 
     async function fetchInboxActivity(current) {
@@ -4714,7 +4723,7 @@
             const group = groups[parsed.id];
             if (inboxBaseline && group && !group.left && !sameUser(row.last_user, account.username) && !isBlocked(row.last_user) && Date.parse(row.last_at) > previousGroupAt) {
               const text = parsed.body === GROUP_LEAVE ? "left the group" : parsed.body.startsWith(GROUP_ADD) ? `added ${parsed.body.slice(GROUP_ADD.length)}` : parsed.body;
-              chatNotice(`${row.last_user} in ${group.name}`, parseReply(stripEdit(text)).body.slice(0, 120), `g:${group.id}`);
+              chatNotice(`${row.last_user} in ${group.name}`, text, `g:${group.id}`);
             }
             notificationConvoAt[`g:${parsed.id}`] = Math.max(previousGroupAt, Date.parse(row.last_at) || 0);
           } catch (error) {
@@ -4744,7 +4753,7 @@
             if (convo === "everyone") {
               continue;
             } else {
-              chatNotice(`New message from ${info.user}`, parseReply(stripEdit(info.text)).body.slice(0, 120), convo);
+              chatNotice(`New message from ${info.user}`, info.text, convo);
             }
           }
         }
