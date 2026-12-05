@@ -1566,7 +1566,7 @@
       <h2 id="site-info-title">About HBU Game Hub & privacy</h2>
       <p>Games are provided by their original publishers and may load third-party content. HbuOS does not assign age ratings; check the publisher's information and supervise younger players as appropriate.</p>
       <p>Favorites, recent games, and basic usage counts are saved only in this browser on this device. HbuOS does not send analytics to a tracking service. Publishers may collect data when you play their games; review their privacy information. HBU may display advertiser-submitted images after Rocky approves the request. The advertiser's destination opens when you click an approved ad.</p>
-      <p>Accounts, chat messages, and DMs are stored in Supabase. Passwords are hashed, but DMs are not end-to-end encrypted, so avoid sharing private information. The General Main Chat is for accounts outside the Arlington community. Arlington-area accounts use Arlington Main Chat, and each school chat is limited to accounts with that school saved. Chat rooms require sign-in; Rocky can access every chat room. Every message is checked by an AI moderator (mod-bot, using OpenAI): curse words are removed, hateful messages can lead to a chat ban of up to a week, and you can ask it questions with @mod-bot in the main chat. Arlington-area accounts are asked for a lunch number or student ID after choosing a school. The ID is stored with the account and is not displayed in chats or profiles.</p>
+      <p>Accounts, chat messages, and DMs are stored in Supabase. Passwords are hashed, but DMs are not end-to-end encrypted, so avoid sharing private information. The General Main Chat is for accounts outside the Arlington community. Arlington-area accounts use Arlington Main Chat, and each school chat is limited to accounts with that school saved. Chat rooms require sign-in; Rocky can access every chat room. Every message is checked by an AI moderator (mod-bot, using OpenAI): curse words are removed, hateful messages can lead to a chat ban of up to a week, and you can ask it questions with @mod-bot in the main chat. Arlington-area accounts can choose their school to access the appropriate chat rooms.</p>
       <div class="site-info-actions">
         <p id="usage-summary" aria-live="polite"></p>
         <button class="icon-button" id="clear-data-button" type="button">Clear saved data</button>
@@ -5304,9 +5304,7 @@
         arlington_check_completed: result.arlington_check_completed === true,
         arlington_eligible: result.arlington_eligible === true,
         arlington_checked_at: result.arlington_checked_at || null,
-        school: result.school || null,
-
-        student_id_set: result.student_id_set === true
+        school: result.school || null
       };
       let mainRoomChanged = false;
       if (!isOwner()) {
@@ -5350,88 +5348,51 @@
         return el;
       };
 
-      if (mode === "school" || mode === "student_id") {
-        const needsSchool = mode === "school";
-        heading.textContent = needsSchool ? "Which school do you go to?" : "One more thing…";
-        description.textContent = needsSchool
-          ? "Choose your school. Then enter your lunch number or student ID to finish setting up Arlington chat."
-          : "Enter your lunch number or student ID to finish setting up your Arlington account.";
+      if (mode === "school") {
+        heading.textContent = "Which school do you go to?";
+        description.textContent = "Choose your school to unlock Arlington Main Chat and your school's private chat. This is saved to your HBU account.";
         const select = document.createElement("select");
         select.setAttribute("aria-label", "Choose your school");
         select.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;";
-        if (needsSchool) {
-          const placeholder = document.createElement("option");
-          placeholder.value = "";
-          placeholder.textContent = "Select your school…";
-          select.append(placeholder);
-          for (const school of ARLINGTON_SCHOOLS) {
-            const option = document.createElement("option");
-            option.value = school.value;
-            option.textContent = school.label;
-            select.append(option);
-          }
-        } else {
-          const selected = ARLINGTON_SCHOOLS.find(school => school.value === arlingtonProfile?.school);
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select your school…";
+        select.append(placeholder);
+        for (const school of ARLINGTON_SCHOOLS) {
           const option = document.createElement("option");
-          option.value = arlingtonProfile?.school || "";
-          option.textContent = selected?.label || "Your saved school";
+          option.value = school.value;
+          option.textContent = school.label;
           select.append(option);
-          select.disabled = true;
         }
-
-        const idLabel = document.createElement("label");
-        idLabel.textContent = "Lunch number / student ID";
-        idLabel.style.cssText = "display:grid;gap:7px;margin-top:14px;color:#c9c1d8;font-size:13px;font-weight:700;";
-        const studentIdInput = document.createElement("input");
-        studentIdInput.type = "text";
-        studentIdInput.name = "student_id";
-        studentIdInput.autocomplete = "off";
-        studentIdInput.spellcheck = false;
-        studentIdInput.maxLength = 30;
-        studentIdInput.placeholder = "Enter your lunch number or student ID";
-        studentIdInput.setAttribute("aria-label", "Lunch number or student ID");
-        studentIdInput.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;font:inherit;";
-        idLabel.append(studentIdInput);
-
-        const privacyNote = document.createElement("p");
-        privacyNote.textContent = "Your ID is kept private and is not shown in chats or on your profile.";
-        privacyNote.style.cssText = "margin:10px 0 0;color:#9c96ad;font-size:12px;line-height:1.45;";
-
-        const save = button("Save and continue");
-        const updateReady = () => {
-          const validId = /^[A-Za-z0-9-]{2,30}$/.test(studentIdInput.value.trim());
-          save.disabled = !select.value || !validId;
-          save.style.opacity = save.disabled ? ".5" : "1";
-        };
+        const save = button("Save school and continue");
         save.disabled = true;
         save.style.opacity = ".5";
-        select.addEventListener("change", updateReady);
-        studentIdInput.addEventListener("input", updateReady);
+        select.addEventListener("change", () => {
+          save.disabled = !select.value;
+          save.style.opacity = save.disabled ? ".5" : "1";
+        });
         save.addEventListener("click", async () => {
-          const studentId = studentIdInput.value.trim();
-          if (!select.value || !/^[A-Za-z0-9-]{2,30}$/.test(studentId)) return;
+          if (!select.value) return;
           save.disabled = true;
-          status.textContent = "Saving your school details…";
+          status.textContent = "Saving your school…";
           try {
-            const result = await adminCall("set_school", { school: select.value, student_id: studentId });
+            const result = await adminCall("set_school", { school: select.value });
             arlingtonProfile = {
               arlington_check_completed: result.arlington_check_completed === true,
               arlington_eligible: result.arlington_eligible === true,
               arlington_checked_at: result.arlington_checked_at || null,
-              school: result.school || select.value,
-              student_id_set: result.student_id_set === true
+              school: result.school || select.value
             };
             closeArlingtonPrompt();
             renderConvos();
             loadMessages();
-            showToast("School details saved to your HBU account.");
+            showToast("School saved to your HBU account.");
           } catch (error) {
             status.textContent = error.message;
             save.disabled = false;
-            updateReady();
           }
         });
-        card.append(select, idLabel, privacyNote, save, status);
+        card.append(select, save, status);
       } else if (mode === "retry") {
         heading.textContent = "Check your Arlington area";
         description.textContent = "HBU checks the approximate location of your internet connection once. If it cannot get a result, you can retry or continue using General Main Chat.";
@@ -5444,7 +5405,6 @@
             closeArlingtonPrompt();
             if (profile?.arlington_eligible) {
               if (!profile.school) showArlingtonPrompt("school");
-              else if (profile.student_id_set !== true) showArlingtonPrompt("student_id");
             } else {
               showToast("General Main Chat is ready. Arlington chats aren't available for this connection.", false);
             }
@@ -5471,8 +5431,6 @@
           showArlingtonPrompt("retry");
         } else if (profile.arlington_eligible === true && !profile.school) {
           showArlingtonPrompt("school");
-        } else if (profile.arlington_eligible === true && profile.student_id_set !== true) {
-          showArlingtonPrompt("student_id");
         }
       } catch (error) {
         console.warn("Could not load Arlington school profile.", error);
@@ -6295,9 +6253,7 @@
           arlington_check_completed: result.arlington_check_completed === true,
           arlington_eligible: result.arlington_eligible === true,
           arlington_checked_at: result.arlington_checked_at || null,
-          school: result.school || null,
-
-          student_id_set: result.student_id_set === true
+          school: result.school || null
         };
         saveSession();
         askNotificationPermission();
