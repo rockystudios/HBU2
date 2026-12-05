@@ -1714,7 +1714,110 @@ async function signup(req: Request, body: Record<string, unknown>) {
     throw new UserError(err?.message ?? "Could not create the account.", 400);
   }
   await enforceDevice(String(body.username), String(body.password), body.device_id);
-  return json({ ok: true, username: body.username });
+  const schoolProfile = await getArlingtonProfile(req, String(body.username));
+  return json({ ok: true, username: body.username, ...schoolProfile });
+}
+
+
+const ARLINGTON_SCHOOL_SLUGS = new Set(["hb-woodlawn", "swanson", "kenmore", "barrett"]);
+const ARLINGTON_CENTER = { latitude: 38.87997, longitude: -77.10677 };
+const ARLINGTON_RADIUS_KM = 25;
+
+function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = radians(b.latitude - a.latitude);
+  const dLon = radians(b.longitude - a.longitude);
+  const lat1 = radians(a.latitude);
+  const lat2 = radians(b.latitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+async function getArlingtonProfile(req: Request, username: string) {
+  let [profile] = await db(
+    `accounts?select=arlington_check_completed,arlington_eligible,arlington_checked_at,school&username=eq.${enc(username)}&limit=1`,
+  ) ?? [];
+  if (!profile) throw new UserError("Could not load your school settings.", 503);
+
+  if (profile.arlington_check_completed !== true) {
+    const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? "")
+      .split(",")[0].trim();
+    if (ip) {
+      try {
+        const response = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) throw new Error(`Location service returned HTTP ${response.status}`);
+        const location = await response.json();
+        if (location?.success !== true || !Number.isFinite(Number(location.latitude)) ||
+            !Number.isFinite(Number(location.longitude))) {
+          throw new Error("Location service could not estimate this connection.");
+        }
+        const eligible = location.country_code === "US" &&
+          distanceKm(ARLINGTON_CENTER, {
+            latitude: Number(location.latitude),
+            longitude: Number(location.longitude),
+          }) <= ARLINGTON_RADIUS_KM;
+        await db(`accounts?username=eq.${enc(username)}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            arlington_check_completed: true,
+            arlington_eligible: eligible,
+            arlington_checked_at: new Date().toISOString(),
+          }),
+        });
+        profile = {
+          ...profile,
+          arlington_check_completed: true,
+          arlington_eligible: eligible,
+          arlington_checked_at: new Date().toISOString(),
+        };
+      } catch (error) {
+        console.error("One-time Arlington location check could not complete.", error);
+      }
+    }
+  }
+  return profile;
+}
+
+async function setSchoolForAccount(req: Request, username: string, schoolValue: unknown) {
+  const school = typeof schoolValue === "string" ? schoolValue.trim().toLowerCase() : "";
+  if (!ARLINGTON_SCHOOL_SLUGS.has(school)) throw new UserError("Choose one of the available Arlington schools.");
+  const profile = await getArlingtonProfile(req, username);
+  if (profile.arlington_check_completed !== true || profile.arlington_eligible !== true) {
+    throw new UserError("The Arlington location check has not confirmed this connection is in the Arlington area.", 403);
+  }
+  if (profile.school && profile.school !== school) {
+    throw new UserError("Your school is already saved on this account. Contact an administrator if it needs to be changed.", 403);
+  }
+  if (!profile.school) {
+    await db(`accounts?username=eq.${enc(username)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ school }),
+    });
+  }
+  return { ...profile, school };
+}
+
+async function loadPrivateChat(req: Request, username: string, roomValue: unknown) {
+  const room = typeof roomValue === "string" ? roomValue : "";
+  if (room !== "arlington:main" && !/^school:[a-z0-9-]+$/.test(room)) {
+    throw new UserError("Unknown chat room.");
+  }
+  const profile = await getArlingtonProfile(req, username);
+  if (profile.arlington_check_completed !== true || profile.arlington_eligible !== true || !profile.school) {
+    throw new UserError("This chat is only available to Arlington-area school members.", 403);
+  }
+  if (room.startsWith("school:") && room.slice(7) !== profile.school) {
+    throw new UserError("That school chat is only available to members of that school.", 403);
+  }
+  const rows = await db(
+    `messages?select=id,user,message,text_color,created_at&receiver=eq.${enc(room)}&deleted_at=is.null&order=created_at.desc&limit=100`,
+  );
+  return Array.isArray(rows) ? rows.reverse() : [];
 }
 
 async function loginAccount(req: Request, body: Record<string, unknown>) {
@@ -1745,7 +1848,8 @@ async function loginAccount(req: Request, body: Record<string, unknown>) {
   }
   if (typeof result !== "string") throw new Error("Login returned an invalid username.");
   await enforceDevice(result, String(body.password), body.device_id);
-  return json({ username: result });
+  const schoolProfile = await getArlingtonProfile(req, result);
+  return json({ username: result, ...schoolProfile });
 }
 
 async function handleRequest(req: Request): Promise<Response> {
@@ -1771,13 +1875,14 @@ async function handleRequest(req: Request): Promise<Response> {
     if (action === "login") return await loginAccount(req, body);
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
     const isPresenceAction = action === "presence_ping";
+    const isSchoolAction = action === "get_chat_profile" || action === "set_school" || action === "load_chat";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
-    if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && typeof message !== "string")) {
+    if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && typeof message !== "string")) {
       throw new UserError("Missing username, password or message.");
     }
-    const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction) ? "" : message.trim();
-    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && (!text || text.length > MAX_LENGTH)) throw new UserError("Message must be 1-500 characters.");
+    const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction || isSchoolAction) ? "" : message.trim();
+    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && (!text || text.length > MAX_LENGTH)) throw new UserError("Message must be 1-500 characters.");
 
     const ipSubject = await requestIpSubject(req);
     await requireRateLimit(ipSubject, "send_message_endpoint", 600, 60);
@@ -1795,8 +1900,16 @@ async function handleRequest(req: Request): Promise<Response> {
     }
     const realName: string = await loginRes.json();
     await enforceDevice(realName, password, body.device_id);
-    recordIp(req, realName);
     await requireRateLimit(`account:${realName.toLowerCase()}`, "hbu_endpoint", 240, 60);
+    if (action === "get_chat_profile") {
+      return json(await getArlingtonProfile(req, realName));
+    }
+    if (action === "set_school") {
+      return json({ ok: true, ...(await setSchoolForAccount(req, realName, body.school)) });
+    }
+    if (action === "load_chat") {
+      return json({ messages: await loadPrivateChat(req, realName, body.receiver) });
+    }
     if (isPresenceAction) {
       await requireRateLimit(`account:${realName.toLowerCase()}`, "presence_ping", 15, 60);
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbu_presence_ping`, {
@@ -1881,9 +1994,11 @@ async function handleRequest(req: Request): Promise<Response> {
     }
 
     // Run the independent checks at the same time so sending stays fast.
-    const wantsDm = typeof receiver === "string" && receiver.toLowerCase() !== "everyone";
+    const isChatRoom = receiver === "everyone" || receiver === "arlington:main" ||
+      (typeof receiver === "string" && /^school:[a-z0-9-]+$/.test(receiver));
+    const wantsDm = !isChatRoom;
     const [accountRows, found, lastRows, muteRows, settings] = await Promise.all([
-      db(`accounts?select=banned_until,ban_reason&username=eq.${enc(realName)}`),
+      db(`accounts?select=banned_until,ban_reason,arlington_check_completed,arlington_eligible,school&username=eq.${enc(realName)}`),
       wantsDm ? findAccount(receiver) : Promise.resolve(undefined),
       db(`messages?select=created_at&user=eq.${enc(realName)}&order=created_at.desc&limit=1`),
       db(`accounts?select=muted_until&username=eq.${enc(realName)}`).catch(() => []),
@@ -1902,16 +2017,34 @@ async function handleRequest(req: Request): Promise<Response> {
       if (!found) throw new UserError("That user does not exist.");
       if (found.username === realName) throw new UserError("You cannot DM yourself.");
       target = found.username;
+    } else {
+      target = receiver;
+      if (target !== "everyone") {
+        if (account?.arlington_check_completed !== true || account?.arlington_eligible !== true || !account?.school) {
+          throw new UserError("This chat is only available to Arlington-area school members.", 403);
+        }
+        if (target === "arlington:main" && !ARLINGTON_SCHOOL_SLUGS.has(account.school)) {
+          throw new UserError("Your Arlington school profile is incomplete.", 403);
+        }
+        if (target.startsWith("school:") && target.slice(7) !== account.school) {
+          throw new UserError("That school chat is only available to members of that school.", 403);
+        }
+      }
     }
 
-    if (target === "everyone" && !isAdmin(realName) && mutedUntil && new Date(mutedUntil) > new Date()) {
+    if (target !== "everyone" && !wantsDm && target !== "arlington:main" && !target.startsWith("school:")) {
+      throw new UserError("Unknown chat room.");
+    }
+
+    if ((target === "everyone" || target === "arlington:main" || target.startsWith("school:")) && !isAdmin(realName) && mutedUntil && new Date(mutedUntil) > new Date()) {
       throw new UserError(`You are muted from the main chat until ${new Date(mutedUntil).toUTCString()}. You can still send DMs.`, 403);
     }
 
-    if (target === "everyone") await spamCheck(realName, text);
+    const isPublicOrSchoolRoom = target === "everyone" || target === "arlington:main" || target.startsWith("school:");
+    if (isPublicOrSchoolRoom) await spamCheck(realName, text);
 
     let waitMs = COOLDOWN_MS;
-    if (target === "everyone" && (settings.locked || settings.slow > 0) && !isAdmin(realName)) {
+    if (isPublicOrSchoolRoom && (settings.locked || settings.slow > 0) && !isAdmin(realName)) {
       const senderRole = await roleOf(realName);
       if (!(await isStaffRole(senderRole))) {
         if (settings.locked) throw new UserError("The chat is locked right now. Only moderators can talk.", 403);
@@ -1925,7 +2058,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
     const asksBot = target === "everyone" && /@mod-bot\b/i.test(text);
     let botBlocked = false;
-    if (target === "everyone" && /@everyone\b/i.test(text) && !(await isStaffRole(await roleOf(realName)))) {
+    if (isPublicOrSchoolRoom && /@everyone\b/i.test(text) && !(await isStaffRole(await roleOf(realName)))) {
       throw new UserError("Only moderators can use @everyone.", 403);
     }
     if (asksBot && !isAdmin(realName)) {
