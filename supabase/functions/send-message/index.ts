@@ -302,13 +302,23 @@ async function db(path: string, init: RequestInit = {}) {
 }
 
 async function screenMainChatMessage(message: string): Promise<{ approved: boolean; reason: string }> {
+  const normalizedMessage = message.trim();
+  const obviousDatingLanguage = /\\b(date|dating|girlfriend|boyfriend|crush|flirt|flirting|kiss|kissing|romance|romantic|marry|marriage|soulmate)\\b|\\bask\\s+me\\s+out\\b|\\bgo\\s+out\\s+with\\s+me\\b/i.test(normalizedMessage);
+  const obviousContactOrIdentifier = /[0-9@]|https?:\\/\\/|www\\./i.test(normalizedMessage);
+  // Very short, low-risk chat fragments (e.g. "uhhhh", "ok", or keyboard mashing)
+  // should not be sent to the AI for interpretation; they are not personal-data disclosures.
+  if (normalizedMessage.length > 0 && normalizedMessage.length <= 16 &&
+      !obviousDatingLanguage && !obviousContactOrIdentifier) {
+    return { approved: true, reason: "" };
+  }
   if (!OPENAI_KEY) throw new UserError("The main-chat safety checker is unavailable. Your message was not sent. Please try again later.", 503);
   const prompt = [
     "You are HBU main-chat safety checker. Review a public community chat message before it is delivered.",
     "BLOCK messages that expose or solicit private personal information: phone numbers, home addresses, precise live locations, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, private schedules/routines, or combinations that clearly identify or locate a person.",
     "Also BLOCK anything related to dating or romance, including asking someone out, finding a date, matchmaking, flirting, romantic solicitation, or trying to start a romantic relationship. HBU main chat is not for dating.",
-    "Do NOT block ordinary platonic friendship, family discussion, harmless first-name mentions, general school/community conversation, warnings not to share private information, fictional safety examples, or educational discussion that is not trying to arrange dating. Do not infer private information that is not present.",
-    "If uncertain whether a message exposes private information or is dating-related, return review and ask the sender to reword it.",
+    "Do NOT block ordinary platonic friendship, family discussion, harmless first-name mentions, general school/community conversation, warnings not to share private information, fictional safety examples, educational discussion that is not trying to arrange dating, short replies, filler words (such as uhhh, umm, ok, lol), typos, incomplete thoughts, gibberish, or keyboard smashing. These are allowed unless they clearly contain private information or dating requests.",
+    "Use a high threshold for blocking or review. Do not treat a message as unsafe merely because it is unusual, short, misspelled, nonsensical, or hard to interpret. If there is no clear evidence of private-information exposure/solicitation or dating/romance, allow it.",
+    "Only return review when the message contains a plausible privacy or dating concern that genuinely cannot be resolved from context. Do not send harmless casual messages for review.",
     "Return ONLY JSON with decision allow, block, or review and a short sender-facing reason. Do not repeat sensitive information."
   ].join(" ");
   try {
