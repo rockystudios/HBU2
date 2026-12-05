@@ -5387,7 +5387,7 @@
 
         const save = button("Save school and continue");
         const updateReady = () => {
-          const validId = /^\\d{7}$/.test(studentIdInput.value.trim());
+          const validId = /^[0-9]{7}$/.test(studentIdInput.value.trim());
           save.disabled = !select.value || !validId;
           save.style.opacity = save.disabled ? ".5" : "1";
           studentIdInput.setCustomValidity(validId || !studentIdInput.value ? "" : "Enter exactly 7 numbers.");
@@ -5397,7 +5397,7 @@
         select.addEventListener("change", updateReady);
         studentIdInput.addEventListener("input", updateReady);
         save.addEventListener("click", async () => {
-          if (!select.value || !/^\\d{7}$/.test(studentIdInput.value.trim())) {
+          if (!select.value || !/^[0-9]{7}$/.test(studentIdInput.value.trim())) {
             status.textContent = "Your lunch number or student ID must be exactly 7 numbers.";
             updateReady();
             return;
