@@ -166,7 +166,7 @@ async function handleVoiceAction(
     for (const room of rooms.filter((item) => item.name.startsWith(VOICE_ROOM_PREFIX))) {
       const metadata = voiceRoomMetadata(room.metadata);
       const roomCommunity = await voiceRoomCommunity(metadata);
-      if (!isAdmin(username) && roomCommunity !== "all" && roomCommunity !== currentCommunity) continue;
+      if (!isAdmin(username) && roomCommunity !== currentCommunity) continue;
       const maxParticipants = Number(room.maxParticipants || metadata.capacity || 5);
       visibleRooms.push({
         name: room.name,
@@ -217,7 +217,7 @@ async function handleVoiceAction(
     const metadata = voiceRoomMetadata(room.metadata);
     const roomCommunity = await voiceRoomCommunity(metadata);
     const currentCommunity = isAdmin(username) ? "all" : profile?.arlington_eligible === true ? "arlington" : "general";
-    if (!isAdmin(username) && roomCommunity !== "all" && roomCommunity !== currentCommunity) {
+    if (!isAdmin(username) && roomCommunity !== currentCommunity) {
       throw new UserError("You can only join voice rooms in your own community.", 403);
     }
     const kickedUsers = Array.isArray(metadata.kickedUsers)
