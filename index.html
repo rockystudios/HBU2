@@ -4568,13 +4568,13 @@
     }
     notifyButton.addEventListener("click", askNotificationPermission);
 
-    function notify(title, body, target) {
+    function notify(title, body, target, browserBody = body) {
       addNotification(title, body, target);
       showToast(`${title}: ${body}`, false);
       if (!notifySupported || Notification.permission !== "granted") return;
       if (!document.hidden && document.hasFocus()) return;
       try {
-        const popup = new Notification(title, { body, tag: target, icon: "assets/logo.jpg" });
+        const popup = new Notification(title, { body: browserBody, tag: target, icon: "assets/logo.jpg" });
         popup.onclick = () => {
           window.focus();
           if (target === "rewards") location.hash = "rewards";
@@ -4602,9 +4602,11 @@
     }
 
     function chatNotice(title, body, convo) {
+      const rawBody = parseReply(stripEdit(String(body ?? ""))).body;
+      const encrypted = rawBody.startsWith("HBU_E2EE_V1:");
       const preview = chatNotificationPreview(body);
       if (viewingConvo(convo)) addNotification(title, preview, convo);
-      else notify(title, preview, convo);
+      else notify(title, preview, convo, encrypted ? "Encrypted message" : preview);
     }
 
     async function fetchInboxActivity(current) {
