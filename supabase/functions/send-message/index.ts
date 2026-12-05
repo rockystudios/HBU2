@@ -1803,16 +1803,22 @@ async function setSchoolForAccount(req: Request, username: string, schoolValue: 
 }
 
 async function loadPrivateChat(req: Request, username: string, roomValue: unknown) {
-  const room = typeof roomValue === "string" ? roomValue : "";
-  if (room !== "arlington:main" && !/^school:[a-z0-9-]+$/.test(room)) {
+  let room = typeof roomValue === "string" ? roomValue : "";
+  if (room !== "everyone" && room !== "arlington:main" && !/^school:[a-z0-9-]+$/.test(room)) {
     throw new UserError("Unknown chat room.");
   }
   const profile = await getArlingtonProfile(req, username);
-  if (profile.arlington_check_completed !== true || profile.arlington_eligible !== true || !profile.school) {
-    throw new UserError("This chat is only available to Arlington-area school members.", 403);
+  const owner = isAdmin(username);
+  if (room === "everyone" && !owner && profile.arlington_eligible === true) {
+    room = "arlington:main";
   }
-  if (room.startsWith("school:") && room.slice(7) !== profile.school) {
-    throw new UserError("That school chat is only available to members of that school.", 403);
+  if (room === "arlington:main" || room.startsWith("school:")) {
+    if (!owner && (profile.arlington_check_completed !== true || profile.arlington_eligible !== true || !profile.school)) {
+      throw new UserError("This chat is only available to Arlington-area school members.", 403);
+    }
+    if (!owner && room.startsWith("school:") && room.slice(7) !== profile.school) {
+      throw new UserError("That school chat is only available to members of that school.", 403);
+    }
   }
   const rows = await db(
     `messages?select=id,user,message,text_color,created_at&receiver=eq.${enc(room)}&deleted_at=is.null&order=created_at.desc&limit=100`,
@@ -2016,18 +2022,30 @@ async function handleRequest(req: Request): Promise<Response> {
     if (wantsDm) {
       if (!found) throw new UserError("That user does not exist.");
       if (found.username === realName) throw new UserError("You cannot DM yourself.");
+      const [recipientProfile] = await db(
+        `accounts?select=arlington_eligible&username=eq.${enc(found.username)}&limit=1`,
+      ) ?? [];
+      if (!recipientProfile) throw new UserError("That user does not exist.");
+      if (!isAdmin(realName) && !isAdmin(found.username) &&
+          (account?.arlington_eligible === true) !== (recipientProfile.arlington_eligible === true)) {
+        throw new UserError("You can only message people in your own community. Rocky can message everyone.", 403);
+      }
       target = found.username;
     } else {
       target = typeof receiver === "string" ? receiver : "everyone";
-      if (target !== "everyone") {
-        if (account?.arlington_check_completed !== true || account?.arlington_eligible !== true || !account?.school) {
+      if (target === "everyone" && !isAdmin(realName) && account?.arlington_eligible === true) {
+        target = "arlington:main";
+      }
+      if (target === "arlington:main" || target.startsWith("school:")) {
+        if (!isAdmin(realName) &&
+            (account?.arlington_check_completed !== true || account?.arlington_eligible !== true || !account?.school)) {
           throw new UserError("This chat is only available to Arlington-area school members.", 403);
         }
-        if (target === "arlington:main" && !ARLINGTON_SCHOOL_SLUGS.has(account.school)) {
-          throw new UserError("Your Arlington school profile is incomplete.", 403);
-        }
-        if (target.startsWith("school:") && target.slice(7) !== account.school) {
+        if (!isAdmin(realName) && target.startsWith("school:") && target.slice(7) !== account.school) {
           throw new UserError("That school chat is only available to members of that school.", 403);
+        }
+        if (isAdmin(realName) && target.startsWith("school:") && !ARLINGTON_SCHOOL_SLUGS.has(target.slice(7))) {
+          throw new UserError("Unknown school chat.");
         }
       }
     }
