@@ -4138,10 +4138,14 @@
       return [...shown.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     }
 
+    function defaultMainConvo() {
+      return !isOwner() && arlingtonProfile?.arlington_eligible === true ? "arlington:main" : "everyone";
+    }
+
     function dropMissingGroup() {
       if (!isGroupConvo(currentConvo)) return;
       showToast("You are no longer in that group chat.");
-      openConvo("everyone");
+      openConvo(defaultMainConvo());
     }
 
     async function sendGroupMessage(group, text, extra = []) {
@@ -4242,7 +4246,7 @@
         group.closed = true;
         group.left = true;
         saveGroups();
-        openConvo("everyone");
+        openConvo(defaultMainConvo());
         showToast("Group closed.");
         return;
       }
@@ -4250,7 +4254,7 @@
       const parsed = { id: group.id, members: [...group.members], body: GROUP_LEAVE };
       applyGroupMessage(groups, account.username, account.username, parsed, Date.parse(sent.created_at) || Date.now());
       saveGroups();
-      openConvo("everyone");
+      openConvo(defaultMainConvo());
       if (sent.failedRecipients.length) {
         showToast(`Could not confirm your ${owner ? "group closure" : "departure"} to ${sent.failedRecipients.join(", ")}. Contact them to let them know.`);
         addLocalNote([`Your ${owner ? "group closure" : "departure"} could not be confirmed for everyone.`, ...sent.failedRecipients, "Contact them to let them know; their group view may be out of date."]);
@@ -6125,9 +6129,16 @@
       try {
         const partners = await rpc("hbu_dm_partners", creds());
         if (account !== current || !Array.isArray(partners)) return;
-        const names = partners.map(item => item.partner).filter(Boolean);
-        if (currentConvo !== "everyone" && !isGroupConvo(currentConvo)) names.push(currentConvo);
-        mergePartners(names);
+        const names = partners.map(item => item.partner).filter(name => typeof name === "string" && name);
+        dmPartners = [...new Map(names.map(name => [convoKey(name), name])).values()];
+        if (!isGroupConvo(currentConvo) && currentConvo !== "everyone" &&
+            currentConvo !== "arlington:main" && !currentConvo.startsWith("school:") &&
+            !dmPartners.some(name => convoKey(name) === convoKey(currentConvo))) {
+          currentConvo = defaultMainConvo();
+          serverMessages = [];
+          lastMessagesKey = "";
+          loadMessages();
+        }
         renderConvos();
       } catch (error) {
         console.warn("Could not refresh DM partners.", error);
@@ -6143,9 +6154,6 @@
       try {
         let messages;
         if (convo === "everyone" || convo === "arlington:main" || convo.startsWith("school:")) {
-          const result = await adminCall("load_chat", { receiver: convo });
-          messages = result?.messages;
-        } else if (isGroupConvo(convo)) {
           const result = await adminCall("load_chat", { receiver: convo });
           messages = result?.messages;
         } else if (isGroupConvo(convo)) {
