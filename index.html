@@ -3150,6 +3150,7 @@
     window.setInterval(hbuPresencePing, 45000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) void hbuPresencePing(); });
     let account = null;
+    let arlingtonProfile = null;
     let profileRequest = 0;
     /* groups:start */
     // Group chats need no server changes: every group message is an ordinary DM sent to each
@@ -3970,7 +3971,7 @@
       signupMode = signup;
       tabLogin.setAttribute("aria-pressed", String(!signup));
       tabSignup.setAttribute("aria-pressed", String(signup));
-      studentIdLabel.hidden = !signup;
+      studentIdLabel.hidden = true;
       authStudentId.required = false;
       authSubmit.textContent = signup ? "Create account" : "Log in";
       authPassword.autocomplete = signup ? "new-password" : "current-password";
@@ -4021,8 +4022,12 @@
     }
 
     function renderConvos() {
+      const schoolRooms = arlingtonProfile?.arlington_eligible === true && arlingtonProfile?.school
+        ? ["arlington:main", `school:${arlingtonProfile.school}`]
+        : [];
       const order = [
         "everyone",
+        ...schoolRooms,
         ...visibleGroups().map(group => `g:${group.id}`).sort(sortConversations),
         ...dmPartners.filter(name => convoKey(name) === convoKey(currentConvo) || (!isBlocked(name) && !groupOnlyPartners.has(convoKey(name)))).sort(sortConversations)
       ];
@@ -4036,7 +4041,11 @@
           button.type = "button";
           button.className = "chat-convo";
           button.dataset.convo = convo;
-          button.textContent = isGroupConvo(convo) ? `👥 ${groupOf(convo)?.name || "Group"}` : `✉ ${convo}`;
+          button.textContent = convo === "arlington:main"
+            ? "🏫 Arlington Main"
+            : convo.startsWith("school:")
+              ? `🎓 ${schoolDisplayName(convo.slice(7))}`
+              : isGroupConvo(convo) ? `👥 ${groupOf(convo)?.name || "Group"}` : `✉ ${convo}`;
           button.addEventListener("click", () => openConvo(convo));
         }
         button.setAttribute("aria-pressed", String(convoKey(currentConvo) === convoKey(convo)));
@@ -4047,13 +4056,31 @@
       }
       dmList.replaceChildren(...items);
       applyBadge();
-      convoTitle.textContent = currentConvo === "everyone" ? "# Main chat" : isGroupConvo(currentConvo) ? `👥 ${groupOf(currentConvo)?.name || "Group"}` : `Direct messages with ${currentConvo}`;
+      convoTitle.textContent = currentConvo === "everyone"
+        ? "# General Main Chat"
+        : currentConvo === "arlington:main"
+          ? "🏫 Arlington Main Chat"
+          : currentConvo.startsWith("school:")
+            ? `🎓 ${schoolDisplayName(currentConvo.slice(7))} Chat`
+            : isGroupConvo(currentConvo) ? `👥 ${groupOf(currentConvo)?.name || "Group"}` : `Direct messages with ${currentConvo}`;
       renderGroupPanel();
       if (appOpen("friends")) renderFriends();
     }
 
+    function schoolDisplayName(slug) {
+      const names = {
+        "hb-woodlawn": "HB-Woodlawn",
+        swanson: "Swanson",
+        kenmore: "Kenmore",
+        barrett: "Barrett"
+      };
+      return names[slug] || "School";
+    }
+
     function convoLabel(convo) {
-      if (convo === "everyone") return "Main chat";
+      if (convo === "everyone") return "General Main Chat";
+      if (convo === "arlington:main") return "Arlington Main Chat";
+      if (convo.startsWith("school:")) return `${schoolDisplayName(convo.slice(7))} School Chat`;
       return isGroupConvo(convo) ? `Group chat ${groupOf(convo)?.name || ""}`.trim() : `Direct messages with ${convo}`;
     }
 
@@ -5254,6 +5281,145 @@
       document.querySelector("#owner-icon").hidden = !isOwner();
     }
 
+
+    const ARLINGTON_SCHOOLS = [
+      { value: "hb-woodlawn", label: "HB-Woodlawn" },
+      { value: "swanson", label: "Swanson" },
+      { value: "kenmore", label: "Kenmore" },
+      { value: "barrett", label: "Barrett" }
+    ];
+
+    async function refreshArlingtonProfile() {
+      if (!account) return null;
+      const result = await adminCall("get_chat_profile");
+      arlingtonProfile = {
+        arlington_check_completed: result.arlington_check_completed === true,
+        arlington_eligible: result.arlington_eligible === true,
+        arlington_checked_at: result.arlington_checked_at || null,
+        school: result.school || null
+      };
+      renderConvos();
+      return arlingtonProfile;
+    }
+
+    function closeArlingtonPrompt() {
+      document.querySelector("#hbu-arlington-prompt")?.remove();
+    }
+
+    function showArlingtonPrompt(mode) {
+      closeArlingtonPrompt();
+      const overlay = document.createElement("div");
+      overlay.id = "hbu-arlington-prompt";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.style.cssText = "position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:20px;background:rgba(5,4,12,.88);backdrop-filter:blur(12px);";
+      const card = document.createElement("section");
+      card.style.cssText = "width:min(100%,460px);padding:28px;border:1px solid rgba(190,160,255,.3);border-radius:20px;background:#100e1b;color:#f7f3ff;box-shadow:0 25px 90px rgba(0,0,0,.5);";
+      const heading = document.createElement("h2");
+      heading.style.cssText = "margin:0 0 10px;font-size:26px;";
+      const description = document.createElement("p");
+      description.style.cssText = "margin:0 0 18px;color:#aaa2b8;line-height:1.5;";
+      const status = document.createElement("p");
+      status.style.cssText = "min-height:22px;margin:12px 0 0;color:#d7b4ff;font-size:13px;";
+      card.append(heading, description);
+
+      const button = (label) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.textContent = label;
+        el.style.cssText = "width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:linear-gradient(105deg,#a855f7,#8b5cf6);color:white;font-weight:800;cursor:pointer;";
+        return el;
+      };
+
+      if (mode === "school") {
+        heading.textContent = "Which school do you go to?";
+        description.textContent = "Choose your school to unlock Arlington Main Chat and your school's private chat. This is saved to your HBU account.";
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", "Choose your school");
+        select.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;";
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select your school…";
+        select.append(placeholder);
+        for (const school of ARLINGTON_SCHOOLS) {
+          const option = document.createElement("option");
+          option.value = school.value;
+          option.textContent = school.label;
+          select.append(option);
+        }
+        const save = button("Save school and continue");
+        save.disabled = true;
+        save.style.opacity = ".5";
+        select.addEventListener("change", () => {
+          save.disabled = !select.value;
+          save.style.opacity = save.disabled ? ".5" : "1";
+        });
+        save.addEventListener("click", async () => {
+          if (!select.value) return;
+          save.disabled = true;
+          status.textContent = "Saving your school…";
+          try {
+            const result = await adminCall("set_school", { school: select.value });
+            arlingtonProfile = {
+              arlington_check_completed: result.arlington_check_completed === true,
+              arlington_eligible: result.arlington_eligible === true,
+              arlington_checked_at: result.arlington_checked_at || null,
+              school: result.school || select.value
+            };
+            closeArlingtonPrompt();
+            renderConvos();
+            showToast("School saved to your HBU account.");
+          } catch (error) {
+            status.textContent = error.message;
+            save.disabled = false;
+          }
+        });
+        card.append(select, save, status);
+      } else if (mode === "retry") {
+        heading.textContent = "Check your Arlington area";
+        description.textContent = "HBU checks the approximate location of your internet connection once. If it cannot get a result, you can retry or continue using General Main Chat.";
+        const retry = button("Retry location check");
+        retry.addEventListener("click", async () => {
+          retry.disabled = true;
+          status.textContent = "Checking approximate location…";
+          try {
+            const profile = await refreshArlingtonProfile();
+            closeArlingtonPrompt();
+            if (profile?.arlington_eligible) {
+              if (!profile.school) showArlingtonPrompt("school");
+            } else {
+              showToast("General Main Chat is ready. Arlington chats aren't available for this connection.", false);
+            }
+          } catch (error) {
+            status.textContent = error.message;
+            retry.disabled = false;
+          }
+        });
+        const general = button("Continue to General Main Chat");
+        general.style.background = "#201a30";
+        general.addEventListener("click", closeArlingtonPrompt);
+        card.append(retry, general, status);
+      }
+      overlay.append(card);
+      document.body.append(overlay);
+      if (mode === "school") card.querySelector("select")?.focus();
+    }
+
+    async function refreshArlingtonProfileAndPrompt() {
+      try {
+        const profile = await refreshArlingtonProfile();
+        if (!account) return;
+        if (profile?.arlington_check_completed !== true) {
+          showArlingtonPrompt("retry");
+        } else if (profile.arlington_eligible === true && !profile.school) {
+          showArlingtonPrompt("school");
+        }
+      } catch (error) {
+        console.warn("Could not load Arlington school profile.", error);
+        showArlingtonPrompt("retry");
+      }
+    }
+
     function showChat() {
       updateOwnerApp();
       if (notificationReady) renderNotifications(false);
@@ -5294,6 +5460,7 @@
       }
       if (account) {
         chatUser.textContent = account.username;
+        void refreshArlingtonProfileAndPrompt();
         setupStaff();
         currentConvo = "everyone";
         dmPartners = [];
@@ -5970,6 +6137,9 @@
           });
           if (!response.ok) throw new Error(`Could not load messages (${response.status}).`);
           messages = (await response.json()).reverse();
+        } else if (convo === "arlington:main" || convo.startsWith("school:")) {
+          const result = await adminCall("load_chat", { receiver: convo });
+          messages = result?.messages;
         } else if (isGroupConvo(convo)) {
           const group = groupOf(convo);
           if (!group || group.left) { dropMissingGroup(); return; }
@@ -6060,6 +6230,12 @@
         const realName = result?.username;
         if (typeof realName !== "string" || !realName) throw new Error("The account service returned an invalid username.");
         account = { username: realName, password };
+        arlingtonProfile = {
+          arlington_check_completed: result.arlington_check_completed === true,
+          arlington_eligible: result.arlington_eligible === true,
+          arlington_checked_at: result.arlington_checked_at || null,
+          school: result.school || null
+        };
         saveSession();
         askNotificationPermission();
         authForm.reset();
@@ -6762,6 +6938,7 @@
       window.clearInterval(rolePolicyTimer);
       clearOwnerAi();
       account = null;
+      arlingtonProfile = null;
       closeApp("owner");
       closeApp("owner-game-test");
       localNotes = [];
