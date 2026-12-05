@@ -1996,7 +1996,7 @@ async function handleRequest(req: Request): Promise<Response> {
     // Run the independent checks at the same time so sending stays fast.
     const isChatRoom = receiver === "everyone" || receiver === "arlington:main" ||
       (typeof receiver === "string" && /^school:[a-z0-9-]+$/.test(receiver));
-    const wantsDm = !isChatRoom;
+    const wantsDm = typeof receiver === "string" && !isChatRoom;
     const [accountRows, found, lastRows, muteRows, settings] = await Promise.all([
       db(`accounts?select=banned_until,ban_reason,arlington_check_completed,arlington_eligible,school&username=eq.${enc(realName)}`),
       wantsDm ? findAccount(receiver) : Promise.resolve(undefined),
@@ -2018,7 +2018,7 @@ async function handleRequest(req: Request): Promise<Response> {
       if (found.username === realName) throw new UserError("You cannot DM yourself.");
       target = found.username;
     } else {
-      target = receiver;
+      target = typeof receiver === "string" ? receiver : "everyone";
       if (target !== "everyone") {
         if (account?.arlington_check_completed !== true || account?.arlington_eligible !== true || !account?.school) {
           throw new UserError("This chat is only available to Arlington-area school members.", 403);
