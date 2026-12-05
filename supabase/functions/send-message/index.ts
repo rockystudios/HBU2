@@ -1809,6 +1809,9 @@ async function loadPrivateChat(req: Request, username: string, roomValue: unknow
   }
   const profile = await getArlingtonProfile(req, username);
   const owner = isAdmin(username);
+  if (!owner && profile.arlington_check_completed !== true) {
+    throw new UserError("Your community location check is incomplete. Retry the check before using chat.", 403);
+  }
   if (room === "everyone" && !owner && profile.arlington_eligible === true) {
     room = "arlington:main";
   }
@@ -2017,15 +2020,22 @@ async function handleRequest(req: Request): Promise<Response> {
       throw new UserError(`You are banned from chatting until ${new Date(account.banned_until).toUTCString()}.${reason}`, 403);
     }
 
+    if (!isAdmin(realName) && account?.arlington_check_completed !== true) {
+      throw new UserError("Your community location check is incomplete. Retry the check before sending messages.", 403);
+    }
     const mutedUntil = muteRows?.[0]?.muted_until;
     let target = "everyone";
     if (wantsDm) {
       if (!found) throw new UserError("That user does not exist.");
       if (found.username === realName) throw new UserError("You cannot DM yourself.");
       const [recipientProfile] = await db(
-        `accounts?select=arlington_eligible&username=eq.${enc(found.username)}&limit=1`,
+        `accounts?select=arlington_eligible,arlington_check_completed&username=eq.${enc(found.username)}&limit=1`,
       ) ?? [];
       if (!recipientProfile) throw new UserError("That user does not exist.");
+      if (!isAdmin(realName) && !isAdmin(found.username) &&
+          (account?.arlington_check_completed !== true || recipientProfile.arlington_check_completed !== true)) {
+        throw new UserError("Both accounts must complete the community location check before direct messaging.", 403);
+      }
       if (!isAdmin(realName) && !isAdmin(found.username) &&
           (account?.arlington_eligible === true) !== (recipientProfile.arlington_eligible === true)) {
         throw new UserError("You can only message people in your own community. Rocky can message everyone.", 403);
