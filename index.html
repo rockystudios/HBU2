@@ -3401,15 +3401,20 @@
       const isRoom = receiver === "everyone" || receiver === "arlington:main" || (typeof receiver === "string" && receiver.startsWith("school:"));
       const isGroupEnvelope = typeof message === "string" && message.startsWith("[[g:");
       let outboundMessage = message;
-      if (!isRoom && !isGroupEnvelope) {
-        if (!window.HBUDmCrypto) throw new Error("DM encryption is unavailable. Refresh HBU and try again.");
-        outboundMessage = await window.HBUDmCrypto.encryptFor(message, receiver, account, rpc);
+      let privacyText = "";
+      if (!isRoom) {
+        privacyText = isGroupEnvelope ? (parseGroupMessage(message)?.body || "") : message;
+        if (!isGroupEnvelope) {
+          if (!window.HBUDmCrypto) throw new Error("DM encryption is unavailable. Refresh HBU and try again.");
+          outboundMessage = await window.HBUDmCrypto.encryptFor(message, receiver, account, rpc);
+        }
+        if (!privacyText.trim()) throw new Error("The DM privacy checker could not read this message. Please try again.");
       }
       try {
         response = await fetch(`${supabaseFunctionsUrl}/send-message`, {
           method: "POST",
           headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
-          body: JSON.stringify({ username: account.username, password: account.password, device_id: hbuDeviceId(), text_color: chatTextColor?.value || null, receiver, message: outboundMessage }),
+          body: JSON.stringify({ username: account.username, password: account.password, device_id: hbuDeviceId(), text_color: chatTextColor?.value || null, receiver, message: outboundMessage, ...(!isRoom ? { privacy_text: privacyText } : {}) }),
           signal: controller.signal
         });
         body = await response.json().catch(error => {

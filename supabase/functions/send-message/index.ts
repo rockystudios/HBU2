@@ -301,6 +301,31 @@ async function db(path: string, init: RequestInit = {}) {
   return await res.json().catch(() => null);
 }
 
+async function screenDmPrivacy(message: string): Promise<{ approved: boolean; reason: string }> {
+  if (!OPENAI_KEY) throw new UserError("The DM privacy checker is unavailable. Your message was not sent. Please try again later.", 503);
+  const prompt = [
+    "You are HBU private-message safety checker. Decide whether this message exposes, requests, or helps reveal sensitive personal information about a real person.",
+    "BLOCK clear disclosure or solicitation of phone numbers, home addresses, precise live locations, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, private schedules/routines, or combinations that clearly identify or locate a person.",
+    "Do NOT block general discussion, warnings, fictional examples, statements like do not share your address, ordinary first names, or harmless mentions of people. Do not infer private data that is not present.",
+    "If uncertain whether private information is being exposed or requested, return review.",
+    "Return ONLY JSON with decision allow, block, or review and a short sender-facing reason. Do not repeat sensitive information."
+  ].join(" ");
+  try {
+    const raw = await openai([{ role: "system", content: prompt }, { role: "user", content: message.slice(0, MAX_LENGTH) }], true, 120);
+    const parsed = JSON.parse(raw);
+    const decision = parsed?.decision;
+    const reason = typeof parsed?.reason === "string" ? parsed.reason.trim().slice(0, 220) : "";
+    if (decision === "allow") return { approved: true, reason: "" };
+    if (decision === "block") return { approved: false, reason: reason || "This message appears to share private personal information. Remove it before sending." };
+    if (decision === "review") return { approved: false, reason: reason || "I could not confidently check this message. Please reword it without private personal details." };
+    throw new Error("Privacy checker returned an invalid decision");
+  } catch (error) {
+    if (error instanceof UserError) throw error;
+    console.error("DM privacy check failed:", error instanceof Error ? error.message : "unknown error");
+    throw new UserError("The DM privacy checker could not complete the check. Your message was not sent. Please try again.", 503);
+  }
+}
+
 async function openai(messages: unknown[], asJson: boolean, maxTokens: number): Promise<string> {
   if (!OPENAI_KEY) throw new Error("OPENAI_API_KEY is not set");
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -309,6 +334,7 @@ async function openai(messages: unknown[], asJson: boolean, maxTokens: number): 
     body: JSON.stringify({
       model: MODEL,
       messages,
+      store: false,
       temperature: 0.2,
       max_tokens: maxTokens,
       ...(asJson ? { response_format: { type: "json_object" } } : {}),
@@ -2063,6 +2089,14 @@ async function handleRequest(req: Request): Promise<Response> {
       const isGroupPayload = text.startsWith("[[g:");
       if (!isGroupPayload && !isEncryptedDmPayload) {
         throw new UserError("Direct messages must use end-to-end encryption. Refresh HBU and try again.", 400);
+      }
+      const privacyText = typeof body.privacy_text === "string" ? body.privacy_text.trim() : "";
+      if (!privacyText || privacyText.length > MAX_LENGTH) {
+        throw new UserError("The DM privacy check could not read this message. Refresh HBU and try again.", 400);
+      }
+      const privacyResult = await screenDmPrivacy(privacyText);
+      if (!privacyResult.approved) {
+        throw new UserError("Message not sent: " + privacyResult.reason, 422);
       }
     } else {
       target = typeof receiver === "string" ? receiver : "everyone";
