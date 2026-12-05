@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090711">
+  <title>HBU · Google Sign-in Test</title>
+  <link rel="icon" href="assets/logo.jpg">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090711;
+      --surface: #151222;
+      --line: rgba(190, 160, 255, .18);
+      --text: #f7f3ff;
+      --muted: #aaa2b8;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(116, 50, 196, .2), transparent 34rem),
+        var(--bg);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .card {
+      width: min(100%, 430px);
+      padding: 34px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(21, 18, 34, .94);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .4), 0 0 45px rgba(168, 85, 247, .12);
+      text-align: center;
+    }
+    .logo {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 17px;
+      background: linear-gradient(145deg, #c084fc, #7c3aed);
+      box-shadow: 0 0 28px rgba(168, 85, 247, .35);
+      font-size: 30px;
+      font-weight: 900;
+    }
+    h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.8px; }
+    .sub { margin: 0 0 24px; color: var(--muted); }
+    button {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 11px;
+      color: #202124;
+      background: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 750;
+    }
+    button:hover { background: #f0f0f0; }
+    button:disabled { cursor: wait; opacity: .65; }
+    .google-g { font-size: 20px; font-weight: 900; }
+    #status {
+      min-height: 24px;
+      margin: 18px 0 0;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    #status.error { color: #ff9ba8; }
+    #status.success { color: #8ff0b0; }
+    .account {
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.035);
+      overflow-wrap: anywhere;
+    }
+    .account strong { display: block; margin-bottom: 4px; }
+    .back { display: inline-block; margin-top: 22px; color: #d7b4ff; text-decoration: none; }
+    .back:hover { text-decoration: underline; }
+    .note { margin: 22px 0 0; color: #8f879e; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="logo" aria-hidden="true">H</div>
+    <h1>Google sign-in test</h1>
+    <p class="sub">Test signing in to HBU with your Google account.</p>
+    <button id="google-sign-in" type="button">
+      <span class="google-g" aria-hidden="true">G</span>
+      Continue with Google
+    </button>
+    <p id="status" role="status" aria-live="polite">Choose your Google account to begin.</p>
+    <div class="account" id="account-info" hidden>
+      <strong>Google account connected</strong>
+      <span id="account-email"></span>
+    </div>
+    <a class="back" href="./">← Back to HBU</a>
+    <p class="note">This is a standalone sign-in test. It does not create an HBU username or change the normal HBU login.</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (() => {
+      const PROJECT_URL = "https://xvkjvuxhawlljakfkllu.supabase.co";
+      const PUBLISHABLE_KEY = "sb_publishable_uyxd5lS77wdXpD56QF_lgg_zaujLjZZ";
+      const button = document.querySelector("#google-sign-in");
+      const status = document.querySelector("#status");
+      const accountInfo = document.querySelector("#account-info");
+      const accountEmail = document.querySelector("#account-email");
+
+      function setStatus(message, type = "") {
+        status.textContent = message;
+        status.className = type;
+      }
+
+      if (!window.supabase?.createClient) {
+        button.disabled = true;
+        setStatus("Could not load the sign-in library. Refresh and try again.", "error");
+        return;
+      }
+
+      const client = window.supabase.createClient(PROJECT_URL, PUBLISHABLE_KEY);
+
+      async function showExistingSession() {
+        try {
+          const { data, error } = await client.auth.getSession();
+          if (error) throw error;
+          if (data.session?.user) {
+            accountEmail.textContent = data.session.user.email || "Google account signed in";
+            accountInfo.hidden = false;
+            setStatus("You are signed in. Google OAuth is working.", "success");
+            button.textContent = "Sign in with a different Google account";
+          }
+        } catch (error) {
+          setStatus(error.message || "Could not check the current sign-in.", "error");
+        }
+      }
+
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        setStatus("Opening Google sign-in...");
+        try {
+          const { error } = await client.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: window.location.href,
+              queryParams: { prompt: "select_account" }
+            }
+          });
+          if (error) throw error;
+          setStatus("Redirecting to Google...");
+        } catch (error) {
+          setStatus(error.message || "Google sign-in could not start.", "error");
+          button.disabled = false;
+        }
+      });
+
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_IN" && session?.user) {
+          accountEmail.textContent = session.user.email || "Google account signed in";
+          accountInfo.hidden = false;
+          setStatus("Google sign-in successful!", "success");
+          button.disabled = false;
+        }
+      });
+
+      showExistingSession();
+    })();
+  </script>
+</body>
+</html>
