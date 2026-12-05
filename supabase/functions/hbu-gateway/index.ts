@@ -129,9 +129,23 @@ async function hashedIp(req: Request) {
   return `ip:${hash}`;
 }
 
-function isMessageHistoryRead(path: string, method: string) {
-  return (method === "GET" && path.startsWith("/rest/v1/messages")) ||
-    (method === "POST" && /^\/rest\/v1\/rpc\/hbu_(?:inbox|dm_partners|get_dms)(?:\?|$)/.test(path));
+function isMessageHistoryRead(path: string, method: string, body: Uint8Array | null) {
+  if ((method === "GET" && path.startsWith("/rest/v1/messages")) ||
+      (method === "POST" && /^\/rest\/v1\/rpc\/hbu_(?:inbox|dm_partners|get_dms)(?:\?|$)/.test(path))) {
+    return true;
+  }
+
+  // load_chat is a read-only action carried through send-message.
+  // Exempt it from gateway usage buckets so refreshing/loading chat history
+  // cannot exhaust the device request quota. Writes remain rate-limited.
+  if (method === "POST" && path.startsWith("/functions/v1/send-message") && body) {
+    try {
+      return JSON.parse(new TextDecoder().decode(body)).action === "load_chat";
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 Deno.serve(async (req: Request) => {
@@ -187,7 +201,7 @@ Deno.serve(async (req: Request) => {
     console.error("HBU2 bad-auth check failed:", error);
   }
 
-  if (!isMessageHistoryRead(target, req.method)) {
+  if (!isMessageHistoryRead(target, req.method, body)) {
     try {
       const ip = clientIp;
       const route = getRouteLimit(pathname, req.method, body);
