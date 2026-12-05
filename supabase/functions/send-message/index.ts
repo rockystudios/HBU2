@@ -935,22 +935,6 @@ const COMMANDS: Record<string, Cmd> = {
       return showLines([`🧹 Filtered words (${rows.length}):`, rows.map((r: { word: string }) => r.word).join(", ") || "none"]);
     },
   },
-  spy: {
-    roles: ["admin"], usage: "/spy @user1 @user2", help: "Read the whole DM between two people (admin only, only you see it)",
-    run: async ({ staff, rest }) => {
-      if (!isAdmin(staff)) throw new UserError("Only the admin can use /spy.", 403);
-      const [a, b] = await Promise.all(rest.slice(0, 2).map((n) => findAccount(n.replace(/^@/, ""))));
-      if (rest.length < 2 || !a || !b) throw new UserError("Usage: /spy @user1 @user2 (both users must exist)");
-      const pair = (x: string, y: string) => `and(user.eq.${x},receiver.eq.${y})`;
-      const rows = await db(`messages?select=user,message,created_at&or=(${enc(pair(a.username, b.username))},${enc(pair(b.username, a.username))})&order=created_at.desc&limit=100`) ?? [];
-      if (!rows.length) return showLines([`🕵 ${a.username} ↔ ${b.username}`, "No messages between them."]);
-      const lines = rows.reverse().map((m: { user: string; message: string; created_at: string }) => {
-        const d = new Date(m.created_at);
-        return `[${d.toISOString().slice(5, 16).replace("T", " ")}] ${m.user}: ${m.message}`;
-      });
-      return showLines([`🕵 ${a.username} ↔ ${b.username} (last ${rows.length}, only you can see this)`, ...lines]);
-    },
-  },
   rd: {
     roles: ["admin"], usage: "/rd", help: "Show the last 20 deleted main chat messages (owner only, only you see it)",
     run: async ({ staff }) => {
