@@ -301,6 +301,32 @@ async function db(path: string, init: RequestInit = {}) {
   return await res.json().catch(() => null);
 }
 
+async function screenMainChatMessage(message: string): Promise<{ approved: boolean; reason: string }> {
+  if (!OPENAI_KEY) throw new UserError("The main-chat safety checker is unavailable. Your message was not sent. Please try again later.", 503);
+  const prompt = [
+    "You are HBU main-chat safety checker. Review a public community chat message before it is delivered.",
+    "BLOCK messages that expose or solicit private personal information: phone numbers, home addresses, precise live locations, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, private schedules/routines, or combinations that clearly identify or locate a person.",
+    "Also BLOCK anything related to dating or romance, including asking someone out, finding a date, matchmaking, flirting, romantic solicitation, or trying to start a romantic relationship. HBU main chat is not for dating.",
+    "Do NOT block ordinary platonic friendship, family discussion, harmless first-name mentions, general school/community conversation, warnings not to share private information, fictional safety examples, or educational discussion that is not trying to arrange dating. Do not infer private information that is not present.",
+    "If uncertain whether a message exposes private information or is dating-related, return review and ask the sender to reword it.",
+    "Return ONLY JSON with decision allow, block, or review and a short sender-facing reason. Do not repeat sensitive information."
+  ].join(" ");
+  try {
+    const raw = await openai([{ role: "system", content: prompt }, { role: "user", content: message.slice(0, MAX_LENGTH) }], true, 120);
+    const parsed = JSON.parse(raw);
+    const decision = parsed?.decision;
+    const reason = typeof parsed?.reason === "string" ? parsed.reason.trim().slice(0, 220) : "";
+    if (decision === "allow") return { approved: true, reason: "" };
+    if (decision === "block") return { approved: false, reason: reason || "This message is not allowed in HBU main chat. Please remove the private information or dating-related content." };
+    if (decision === "review") return { approved: false, reason: reason || "I could not confidently check this message. Please reword it and try again." };
+    throw new Error("Main-chat safety checker returned an invalid decision");
+  } catch (error) {
+    if (error instanceof UserError) throw error;
+    console.error("Main-chat safety check failed:", error instanceof Error ? error.message : "unknown error");
+    throw new UserError("The main-chat safety checker could not complete the check. Your message was not sent. Please try again.", 503);
+  }
+}
+
 async function screenDmPrivacy(message: string): Promise<{ approved: boolean; reason: string }> {
   if (!OPENAI_KEY) throw new UserError("The DM privacy checker is unavailable. Your message was not sent. Please try again later.", 503);
   const prompt = [
@@ -2126,6 +2152,13 @@ async function handleRequest(req: Request): Promise<Response> {
     }
 
     const isPublicOrSchoolRoom = target === "everyone" || target === "arlington:main" || target.startsWith("school:");
+    const isMainChat = target === "everyone" || target === "arlington:main";
+    if (isMainChat) {
+      const safetyResult = await screenMainChatMessage(text);
+      if (!safetyResult.approved) {
+        throw new UserError("Message not sent: " + safetyResult.reason, 422);
+      }
+    }
     if (isPublicOrSchoolRoom) await spamCheck(realName, text);
 
     let waitMs = COOLDOWN_MS;
