@@ -2020,7 +2020,8 @@ async function handleRequest(req: Request): Promise<Response> {
       throw new UserError(`You are banned from chatting until ${new Date(account.banned_until).toUTCString()}.${reason}`, 403);
     }
 
-    if (!isAdmin(realName) && account?.arlington_check_completed !== true) {
+    if (!isAdmin(realName) && account?.arlington_check_completed !== true &&
+        !(wantsDm && found && isAdmin(found.username))) {
       throw new UserError("Your community location check is incomplete. Retry the check before sending messages.", 403);
     }
     const mutedUntil = muteRows?.[0]?.muted_until;
