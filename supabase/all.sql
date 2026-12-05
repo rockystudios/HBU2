@@ -35,6 +35,8 @@ create extension if not exists pgcrypto with schema extensions;
 -- accounts: username, password, student_id
 alter table public.accounts add column if not exists student_id text;
 alter table public.accounts alter column student_id type text using student_id::text;
+-- Student ID is collected after account creation; it may be null until then.
+alter table public.accounts alter column student_id drop not null;
 create unique index if not exists accounts_username_key on public.accounts (lower(username));
 
 -- Hash any passwords that are still plain text (bcrypt hashes start with $2).
