@@ -1349,7 +1349,7 @@
             <div class="chat-layout">
               <nav class="chat-sidebar" id="chat-sidebar" aria-label="Conversations">
                 <div id="dm-list">
-                  <button class="chat-convo" id="convo-main" type="button" data-convo="everyone" aria-pressed="true"># Main chat</button>
+                  <button class="chat-convo" id="convo-main" type="button" data-convo="everyone" aria-pressed="true">🌐 General Main Chat</button>
                 </div>
                 <form class="dm-new" id="dm-new-form">
                   <label class="sr-only" for="dm-new-name">Start a DM</label>
@@ -6191,7 +6191,7 @@
           headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
           body: JSON.stringify({
             action: signupMode ? "signup" : "login",
-            username, password, device_id: hbuDeviceId(), student_id: signupMode ? authStudentId.value.trim() : undefined
+            username, password, device_id: hbuDeviceId()
           })
         });
         const responseText = await Promise.race([
