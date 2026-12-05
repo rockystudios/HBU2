@@ -4601,10 +4601,31 @@
       return body.slice(0, 120);
     }
 
-    function chatNotice(title, body, convo) {
-      const rawBody = parseReply(stripEdit(String(body ?? ""))).body;
+    async function chatNotice(title, body, convo) {
+      const rawMessage = String(body ?? "");
+      const rawBody = parseReply(stripEdit(rawMessage)).body;
       const encrypted = rawBody.startsWith("HBU_E2EE_V1:");
-      const preview = chatNotificationPreview(body);
+      let preview = chatNotificationPreview(rawMessage);
+
+      // When HBU is open, decrypt the message for the in-site notification.
+      // If the page is hidden, never decrypt just to create an OS notification.
+      if (encrypted && !document.hidden && account && typeof convo === "string" && !convo.startsWith("g:")) {
+        try {
+          const [decrypted] = await window.HBUDmCrypto.decryptForRows(
+            [{ user: title.replace(/^New message from /, ""), message: rawBody }],
+            account.username,
+            convo,
+            account,
+            rpc
+          );
+          if (decrypted && !decrypted.decryptError) {
+            preview = parseReply(stripEdit(decrypted.message)).body.slice(0, 120);
+          }
+        } catch (error) {
+          console.warn("Could not decrypt an in-site DM notification.", error);
+        }
+      }
+
       if (viewingConvo(convo)) addNotification(title, preview, convo);
       else notify(title, preview, convo, encrypted ? "Encrypted message" : preview);
     }
@@ -4725,7 +4746,7 @@
             const group = groups[parsed.id];
             if (inboxBaseline && group && !group.left && !sameUser(row.last_user, account.username) && !isBlocked(row.last_user) && Date.parse(row.last_at) > previousGroupAt) {
               const text = parsed.body === GROUP_LEAVE ? "left the group" : parsed.body.startsWith(GROUP_ADD) ? `added ${parsed.body.slice(GROUP_ADD.length)}` : parsed.body;
-              chatNotice(`${row.last_user} in ${group.name}`, text, `g:${group.id}`);
+              await chatNotice(`${row.last_user} in ${group.name}`, text, `g:${group.id}`);
             }
             notificationConvoAt[`g:${parsed.id}`] = Math.max(previousGroupAt, Date.parse(row.last_at) || 0);
           } catch (error) {
@@ -4755,7 +4776,7 @@
             if (convo === "everyone") {
               continue;
             } else {
-              chatNotice(`New message from ${info.user}`, info.text, convo);
+              await chatNotice(`New message from ${info.user}`, info.text, convo);
             }
           }
         }
