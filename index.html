@@ -5306,13 +5306,16 @@
         arlington_checked_at: result.arlington_checked_at || null,
         school: result.school || null
       };
+      let mainRoomChanged = false;
       if (!isOwner()) {
         const desiredMain = arlingtonProfile.arlington_eligible === true ? "arlington:main" : "everyone";
         if (currentConvo === "everyone" || currentConvo === "arlington:main") {
+          mainRoomChanged = currentConvo !== desiredMain;
           currentConvo = desiredMain;
         }
       }
       renderConvos();
+      if (mainRoomChanged) loadMessages();
       return arlingtonProfile;
     }
 
