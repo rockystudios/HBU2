@@ -5378,6 +5378,7 @@
             };
             closeArlingtonPrompt();
             renderConvos();
+            loadMessages();
             showToast("School saved to your HBU account.");
           } catch (error) {
             status.textContent = error.message;
