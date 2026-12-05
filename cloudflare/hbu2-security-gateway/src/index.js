@@ -158,10 +158,23 @@ export default {
     // per-minute usage buckets to message-history reads, so users can scroll
     // back and refresh conversations without being rate-limited. Message
     // creation and all other writes remain rate-limited below.
+    const isSendMessageHistoryRead =
+      request.method === "POST" &&
+      url.pathname === "/functions/v1/send-message" &&
+      body &&
+      (() => {
+        try {
+          return JSON.parse(new TextDecoder().decode(body)).action === "load_chat";
+        } catch {
+          return false;
+        }
+      })();
+
     const isMessageHistoryRead =
       (request.method === "GET" && url.pathname === "/rest/v1/messages") ||
       (request.method === "POST" &&
-        /^\/rest\/v1\/rpc\/hbu_(?:inbox|dm_partners|get_dms)$/.test(url.pathname));
+        /^\/rest\/v1\/rpc\/hbu_(?:inbox|dm_partners|get_dms)$/.test(url.pathname)) ||
+      isSendMessageHistoryRead;
 
     // Fail closed: if centralized limiter storage is unavailable, do not
     // forward rate-limited requests to Supabase. Read-only history requests
