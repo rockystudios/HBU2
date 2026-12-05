@@ -5350,7 +5350,7 @@
 
       if (mode === "school") {
         heading.textContent = "Which school do you go to?";
-        description.textContent = "Choose your school to unlock Arlington Main Chat and your school's private chat. This is saved to your HBU account.";
+        description.textContent = "Choose your school and enter your 7-digit lunch number or student ID to unlock Arlington Main Chat and your school's private chat.";
         const select = document.createElement("select");
         select.setAttribute("aria-label", "Choose your school");
         select.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;";
@@ -5364,15 +5364,44 @@
           option.textContent = school.label;
           select.append(option);
         }
+
+        const idLabel = document.createElement("label");
+        idLabel.textContent = "7-digit lunch number / student ID";
+        idLabel.style.cssText = "display:grid;gap:7px;margin-top:14px;color:#c9c1d8;font-size:13px;font-weight:700;";
+        const studentIdInput = document.createElement("input");
+        studentIdInput.type = "text";
+        studentIdInput.name = "student_id";
+        studentIdInput.inputMode = "numeric";
+        studentIdInput.autocomplete = "off";
+        studentIdInput.spellcheck = false;
+        studentIdInput.maxLength = 7;
+        studentIdInput.pattern = "[0-9]{7}";
+        studentIdInput.placeholder = "Enter exactly 7 numbers";
+        studentIdInput.setAttribute("aria-label", "7-digit lunch number or student ID");
+        studentIdInput.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;font:inherit;";
+        idLabel.append(studentIdInput);
+
+        const formatHint = document.createElement("p");
+        formatHint.textContent = "Enter exactly 7 digits (numbers only). For now, this checks the format but does not save or send your ID.";
+        formatHint.style.cssText = "margin:8px 0 0;color:#9c96ad;font-size:12px;line-height:1.45;";
+
         const save = button("Save school and continue");
+        const updateReady = () => {
+          const validId = /^\\d{7}$/.test(studentIdInput.value.trim());
+          save.disabled = !select.value || !validId;
+          save.style.opacity = save.disabled ? ".5" : "1";
+          studentIdInput.setCustomValidity(validId || !studentIdInput.value ? "" : "Enter exactly 7 numbers.");
+        };
         save.disabled = true;
         save.style.opacity = ".5";
-        select.addEventListener("change", () => {
-          save.disabled = !select.value;
-          save.style.opacity = save.disabled ? ".5" : "1";
-        });
+        select.addEventListener("change", updateReady);
+        studentIdInput.addEventListener("input", updateReady);
         save.addEventListener("click", async () => {
-          if (!select.value) return;
+          if (!select.value || !/^\\d{7}$/.test(studentIdInput.value.trim())) {
+            status.textContent = "Your lunch number or student ID must be exactly 7 numbers.";
+            updateReady();
+            return;
+          }
           save.disabled = true;
           status.textContent = "Saving your school…";
           try {
@@ -5390,9 +5419,10 @@
           } catch (error) {
             status.textContent = error.message;
             save.disabled = false;
+            updateReady();
           }
         });
-        card.append(select, save, status);
+        card.append(select, idLabel, formatHint, save, status);
       } else if (mode === "retry") {
         heading.textContent = "Check your Arlington area";
         description.textContent = "HBU checks the approximate location of your internet connection once. If it cannot get a result, you can retry or continue using General Main Chat.";
