@@ -5407,7 +5407,7 @@
 
     async function refreshArlingtonProfileAndPrompt() {
       try {
-        const profile = await refreshArlingtonProfile();
+        const profile = arlingtonProfile || await refreshArlingtonProfile();
         if (!account) return;
         if (profile?.arlington_check_completed !== true) {
           showArlingtonPrompt("retry");
