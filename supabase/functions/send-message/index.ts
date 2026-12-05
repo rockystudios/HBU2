@@ -137,28 +137,48 @@ function voiceRoomMetadata(metadata: string | undefined) {
   }
 }
 
-async function handleVoiceAction(action: string, username: string, body: Record<string, unknown>) {
+async function voiceRoomCommunity(metadata: Record<string, unknown>): Promise<"arlington" | "general" | "all" | "unknown"> {
+  const stored = metadata.community;
+  if (stored === "arlington" || stored === "general" || stored === "all") return stored;
+  const creator = typeof metadata.createdBy === "string" ? metadata.createdBy : "";
+  if (!creator) return "unknown";
+  if (isAdmin(creator)) return "all";
+  const [profile] = await db(
+    `accounts?select=arlington_eligible,arlington_check_completed&username=eq.${enc(creator)}&limit=1`,
+  ) ?? [];
+  if (!profile || profile.arlington_check_completed !== true) return "unknown";
+  return profile.arlington_eligible === true ? "arlington" : "general";
+}
+
+async function handleVoiceAction(
+  action: string,
+  username: string,
+  body: Record<string, unknown>,
+  profile: Record<string, unknown> | null = null,
+) {
   voiceRequiredConfig();
   const service = voiceRoomService();
 
   if (action === "voice_list") {
     const rooms = await service.listRooms();
-    const visibleRooms = rooms
-      .filter((room) => room.name.startsWith(VOICE_ROOM_PREFIX))
-      .map((room) => {
-        const metadata = voiceRoomMetadata(room.metadata);
-        const maxParticipants = Number(room.maxParticipants || metadata.capacity || 5);
-        return {
-          name: room.name,
-          title: typeof metadata.title === "string" ? metadata.title : "Voice Room",
-          createdBy: typeof metadata.createdBy === "string" ? metadata.createdBy : "",
-          numParticipants: room.numParticipants ?? 0,
-          maxParticipants: Number.isInteger(maxParticipants)
-            ? Math.max(VOICE_MIN_ROOM_CAPACITY, Math.min(VOICE_MAX_ROOM_CAPACITY, maxParticipants))
-            : 5,
-        };
-      })
-      .sort((a, b) => a.title.localeCompare(b.title));
+    const currentCommunity = isAdmin(username) ? "all" : profile?.arlington_eligible === true ? "arlington" : "general";
+    const visibleRooms = [];
+    for (const room of rooms.filter((item) => item.name.startsWith(VOICE_ROOM_PREFIX))) {
+      const metadata = voiceRoomMetadata(room.metadata);
+      const roomCommunity = await voiceRoomCommunity(metadata);
+      if (!isAdmin(username) && roomCommunity !== "all" && roomCommunity !== currentCommunity) continue;
+      const maxParticipants = Number(room.maxParticipants || metadata.capacity || 5);
+      visibleRooms.push({
+        name: room.name,
+        title: typeof metadata.title === "string" ? metadata.title : "Voice Room",
+        createdBy: typeof metadata.createdBy === "string" ? metadata.createdBy : "",
+        numParticipants: room.numParticipants ?? 0,
+        maxParticipants: Number.isInteger(maxParticipants)
+          ? Math.max(VOICE_MIN_ROOM_CAPACITY, Math.min(VOICE_MAX_ROOM_CAPACITY, maxParticipants))
+          : 5,
+      });
+    }
+    visibleRooms.sort((a, b) => a.title.localeCompare(b.title));
     return json({ rooms: visibleRooms });
   }
 
@@ -176,11 +196,12 @@ async function handleVoiceAction(action: string, username: string, body: Record<
       throw new UserError("There are already 30 active HBU voice rooms. Try joining one first.", 429);
     }
     const roomName = `${VOICE_ROOM_PREFIX}${crypto.randomUUID()}`;
+    const community = isAdmin(username) ? "all" : profile?.arlington_eligible === true ? "arlington" : "general";
     await service.createRoom({
       name: roomName,
       emptyTimeout: 300,
       maxParticipants: requestedCapacity,
-      metadata: JSON.stringify({ title, createdBy: username, capacity: requestedCapacity }),
+      metadata: JSON.stringify({ title, createdBy: username, capacity: requestedCapacity, community }),
     });
     return json({ roomName, title, maxParticipants: requestedCapacity }, 201);
   }
@@ -194,6 +215,11 @@ async function handleVoiceAction(action: string, username: string, body: Record<
     const room = rooms.find((item) => item.name === roomName);
     if (!room) throw new UserError("That voice room has ended. Refresh the room list.", 404);
     const metadata = voiceRoomMetadata(room.metadata);
+    const roomCommunity = await voiceRoomCommunity(metadata);
+    const currentCommunity = isAdmin(username) ? "all" : profile?.arlington_eligible === true ? "arlington" : "general";
+    if (!isAdmin(username) && roomCommunity !== "all" && roomCommunity !== currentCommunity) {
+      throw new UserError("You can only join voice rooms in your own community.", 403);
+    }
     const kickedUsers = Array.isArray(metadata.kickedUsers)
       ? metadata.kickedUsers.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.toLowerCase())
       : [];
@@ -1962,6 +1988,10 @@ async function handleRequest(req: Request): Promise<Response> {
       return json({ ok: true });
     }
     if (isVoiceAction) {
+      const voiceProfile = isAdmin(realName) ? null : await getArlingtonProfile(req, realName);
+      if (!isAdmin(realName) && voiceProfile?.arlington_check_completed !== true) {
+        throw new UserError("Your community location check is incomplete. Retry the check before using voice rooms.", 403);
+      }
       const voiceLimits: Record<string, [number, number]> = {
         voice_list: [60, 60],
         voice_create: [3, 600],
@@ -1971,7 +2001,7 @@ async function handleRequest(req: Request): Promise<Response> {
       const [limit, windowSeconds] = voiceLimits[action] ?? [20, 60];
       await requireRateLimit(`account:${realName.toLowerCase()}`, action, limit, windowSeconds);
       await requireRateLimit(ipSubject, action, limit * 5, windowSeconds);
-      return await handleVoiceAction(action, realName, body);
+      return await handleVoiceAction(action, realName, body, voiceProfile);
     }
     if (action === "delete_message" || action === "edit_message") {
       await requireRateLimit(`account:${realName.toLowerCase()}`, action, 20, 60);
