@@ -2739,10 +2739,18 @@
 
     async function saveEdit() {
       if (!editing) return;
-      const { id, prefix, value } = editing;
+      const { id, prefix, value, pendingItem } = editing;
       const body = value.trim();
       if (!body) { messageStatus.textContent = "A message can't be empty."; return; }
       try {
+        if (pendingItem) {
+          pendingItem.text = prefix + body;
+          editing = null;
+          messageStatus.textContent = "";
+          lastMessagesKey = "";
+          drawMessages();
+          return;
+        }
         await adminCall("edit_message", { id, message: prefix + body });
         editing = null;
         messageStatus.textContent = "";
@@ -5878,7 +5886,7 @@
     function drawMessages() {
       const pending = pendingMessages
         .filter(item => item.convo === currentConvo && account)
-        .map(item => ({ user: account.username, message: item.text, created_at: item.at, pending: true }));
+        .map(item => ({ user: account.username, message: item.text, created_at: item.at, pending: true, pendingItem: item }));
       const tips = currentConvo === "everyone" ? localTips : [];
       const messages = [...serverMessages, ...pending, ...tips]
         .filter(item => !isBlocked(item.user) && !(hideCurseWords && typeof item.message === "string" && item.message.includes("***")));
@@ -5916,10 +5924,10 @@
         const entry = document.createElement("article");
         entry.className = "message-entry";
         const longGap = !!prev && when - prev.when >= HOUR;
-        const joined = !message.localTip && !prev?.localTip && !newDay && !longGap && prev.user === message.user;
+        const joined = !message.pending && !message.localTip && !prev?.localTip && !prev?.pending && !newDay && !longGap && prev.user === message.user;
         if (joined) entry.classList.add("joined");
         else if (longGap) entry.classList.add("gap-long");
-        prev = { user: message.user, when, localTip: message.localTip };
+        prev = { user: message.user, when, localTip: message.localTip, pending: message.pending };
         if (account && message.user === account.username) entry.classList.add("own");
         if (message.user === "mod-bot") entry.classList.add("bot");
         const header = document.createElement("div");
@@ -5951,7 +5959,7 @@
         }
         const wasEdited = typeof message.message === "string" && message.message.includes(EDIT_MARK);
         const parsed = parseReply(stripEdit(message.message));
-        if (!message.pending && message.user !== "mod-bot") {
+        if (message.user !== "mod-bot") {
           const replyButton = document.createElement("button");
           replyButton.type = "button";
           replyButton.className = "message-reply";
@@ -5960,7 +5968,7 @@
           replyButton.addEventListener("click", () => setReply({ user: message.user, snippet: parsed.body.replace(/\s+/g, " ").slice(0, 50) }));
           header.append(replyButton);
         }
-        if (account && message.user === account.username && currentConvo === "everyone" && message.id && !message.pending && !(editing && editing.id === message.id)) {
+        if (account && message.user === account.username && currentConvo === "everyone" && (message.pending || message.id) && !((message.pending && editing?.pendingItem === message.pendingItem) || (!message.pending && editing?.id === message.id))) {
           const edit = document.createElement("button");
           edit.type = "button";
           edit.className = "message-reply";
@@ -5968,7 +5976,7 @@
           edit.setAttribute("aria-label", "Edit your message");
           edit.addEventListener("click", () => {
             const prefix = parsed.user ? `> ${parsed.user}: ${parsed.snippet}\n` : "";
-            editing = { id: message.id, prefix, value: parsed.body, focus: true };
+            editing = { id: message.id, pendingItem: message.pendingItem || null, prefix, value: parsed.body, focus: true };
             lastMessagesKey = "";
             drawMessages();
           });
@@ -5978,7 +5986,16 @@
           remove.className = "message-delete";
           remove.textContent = "🗑 Delete";
           remove.setAttribute("aria-label", "Delete your message");
-          remove.addEventListener("click", () => deleteMessage(message.id, true));
+          remove.addEventListener("click", () => {
+            if (message.pendingItem) {
+              pendingMessages = pendingMessages.filter(item => item !== message.pendingItem);
+              if (editing?.pendingItem === message.pendingItem) editing = null;
+              lastMessagesKey = "";
+              drawMessages();
+              return;
+            }
+            deleteMessage(message.id, true);
+          });
           header.append(remove);
         }
         if (isStaff() && !(account && message.user === account.username) && currentConvo === "everyone" && message.id && !message.pending) {
@@ -5992,7 +6009,7 @@
         }
         if (message.user !== "mod-bot") applyPlate(entry, header.firstElementChild && !joined ? header.firstElementChild : null, plateByUser[message.user.toLowerCase()], message.user);
         let text = document.createElement("p");
-        if (editing && editing.id === message.id) {
+        if (editing && ((message.pending && editing.pendingItem === message.pendingItem) || (!message.pending && editing.id === message.id))) {
           text = document.createElement("div");
           text.className = "edit-row";
           const input = document.createElement("input");
@@ -6040,10 +6057,10 @@
         } else {
           entry.append(header, text);
         }
-        if (message.deliveryStatus) {
+        if (message.deliveryStatus === "partial") {
           const delivery = document.createElement("small");
           delivery.className = "message-delivery-status";
-          delivery.textContent = message.deliveryStatus === "partial" ? "⚠ Delivery not confirmed for everyone" : message.deliveryStatus === "delivered" ? "✓ Delivered" : "Sending…";
+          delivery.textContent = "⚠ Delivery not confirmed for everyone";
           entry.append(delivery);
         }
         messageList.append(entry);
@@ -7108,7 +7125,7 @@
           }
           if (item.convo === currentConvo) {
             if (sent && typeof sent.message === "string") {
-              serverMessages = [...serverMessages, { user: sent.user || account.username, message: sent.message, created_at: sent.created_at, deliveryStatus: sent.failedRecipients?.length ? "partial" : "delivered" }];
+              serverMessages = [...serverMessages, { user: sent.user || account.username, message: sent.message, created_at: sent.created_at, ...(sent.failedRecipients?.length ? { deliveryStatus: "partial" } : {}) }];
             }
             drawMessages();
           } else {
