@@ -321,7 +321,7 @@ async function screenMainChatMessage(message: string, username: string): Promise
     "BLOCK hateful slurs and hate speech, including the N-word and anti-Black racial slurs, homophobic slurs, anti-LGBTQ+ slurs, and slurs targeting protected groups. This includes altered spellings, spacing, symbols, and obvious attempts to evade filters when used as an insult or attack.",
     "Also BLOCK targeted harassment or demeaning attacks against someone based on race, ethnicity, religion, nationality, sexual orientation, gender identity, or disability. Do not block neutral educational discussion, reporting or condemning a slur, or someone asking for help because they were targeted. Do not repeat slurs in your reason.",
     "For HBU main chat, also BLOCK messages whose actual purpose is dating or romance, including asking someone out, seeking a date, matchmaking, flirting, or romantic solicitation. HBU main chat is not for dating.",
-    "BLOCK messages that clearly expose or solicit private personal information: phone numbers, home addresses, precise live locations, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, or private schedules/routines.",
+    "BLOCK messages that reveal or ask for a real person's location, including where they live or are staying. This includes even broad location disclosures tied to the speaker or another identifiable person, such as a state, city, town, neighborhood, school, workplace, or current area (for example, 'I live in Virginia' or 'I go to school in Arlington'). Also block home addresses, precise live locations, phone numbers, personal email addresses, identifying full real names without consent, student IDs, lunch numbers, passwords, recovery details, private contact details, and private schedules/routines.",
     "Do not use keyword matching alone. Judge the complete message. Words such as date, update, crush, love, meet, and names can appear in harmless contexts. Allow ordinary announcements including I made an update, platonic friendship, normal conversation, harmless mentions, warnings, fictional examples, educational discussion, typos, incomplete thoughts, and gibberish.",
     "If there is no clear violation, return allow. Use review only when a specific plausible violation exists but the intent is genuinely unclear. Do not punish uncertain cases.",
     "If and only if the message clearly contains hateful slurs or targeted hate speech, return decision block, violation_category hate_speech, severity mild/moderate/severe, and choose ban_hours from exactly 1, 24, 168, or 720. Choose the duration based on severity and the user's prior confirmed hate-speech bans. First-time less severe targeted hate can receive 1 or 24 hours; explicit slurs or severe targeted hate should receive at least 24 hours; repeated violations should receive longer bans, up to 720 hours. Do not choose a ban for privacy-only or dating-only violations.",
@@ -2189,8 +2189,7 @@ async function handleRequest(req: Request): Promise<Response> {
     }
 
     const isPublicOrSchoolRoom = target === "everyone" || target === "arlington:main" || target.startsWith("school:");
-    const isMainChat = target === "everyone" || target === "arlington:main";
-    if (isMainChat) {
+    if (isPublicOrSchoolRoom) {
       const safetyResult = await screenMainChatMessage(text, realName);
       if (!safetyResult.approved) {
         throw new UserError("Message not sent: " + safetyResult.reason, 422);
