@@ -994,6 +994,11 @@
   </script>
 </head>
 <body>
+  <dialog class="idea-dialog" id="auto-blank-help-dialog" aria-labelledby="auto-blank-help-title" aria-describedby="auto-blank-help-text">
+    <h2 id="auto-blank-help-title">Allow pop-ups for HBU</h2>
+    <p id="auto-blank-help-text">Your browser controls pop-up permissions. Use the pop-up blocked icon in the address bar, or open your browser's site settings and allow pop-ups for this site. Then reload HBU. You can also use Open about:blank to try opening it now.</p>
+    <button class="button button-primary" id="auto-blank-help-close" type="button">OK</button>
+  </dialog>
   <div id="desktop">
     <header class="statusbar">
       <span class="brand"><span class="brand-mark" aria-hidden="true"><img src="assets/logo.jpg" alt="" onerror="this.remove()"><b>✦</b></span><span>HbuOS</span></span>
@@ -1475,6 +1480,7 @@
           <p id="auto-blank-status" role="status"></p>
         </div>
         <button class="button button-primary" id="about-blank-button" type="button">about:blank</button>
+        <button class="button" id="auto-blank-settings-help" type="button">How to allow pop-ups</button>
         <button class="button" id="auto-blank-toggle" type="button">Disable auto open in about:blank</button>
       </div>
       <dialog class="idea-dialog" id="auto-blank-confirm" aria-labelledby="auto-blank-confirm-title" aria-describedby="auto-blank-confirm-description">

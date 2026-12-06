@@ -14,6 +14,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   const opened = [];
   const frames = [];
   const icons = [];
+  const created = [];
   let closed = false;
   let originalCloseAttempts = 0;
   let focused = false;
@@ -28,10 +29,18 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
     documentElement: { style: {} },
     head: { append: item => icons.push(item) },
     body: { style: {}, append: item => frames.push(item) },
-    createElement: () => ({
-      style: {}, handlers: {},
-      addEventListener(type, handler) { this.handlers[type] = handler; }
-    })
+    createElement: tag => {
+      const item = {
+        tag, style: {}, handlers: {}, children: [], attributes: {}, open: false,
+        addEventListener(type, handler) { this.handlers[type] = handler; },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        append(...children) { this.children.push(...children); },
+        showModal() { this.open = true; },
+        close() { this.open = false; }
+      };
+      created.push(item);
+      return item;
+    }
   };
   const tab = {
     opener: {},
@@ -67,7 +76,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   vm.runInNewContext(script, ctx);
   ready();
   return {
-    element, store, opened, frames, icons, tab, win,
+    element, store, opened, frames, icons, created, tab, win,
     closed: () => closed, originalCloseAttempts: () => originalCloseAttempts, focused: () => focused,
     allowPopup: () => { blockOpen = false; },
     clickPage: ({ trusted = true, settingsControl = false } = {}) => documentHandlers.click({
@@ -86,6 +95,13 @@ test("opens automatically by default with the current URL in an about:blank fram
   assert.equal(t.focused(), true);
   assert.equal(t.originalCloseAttempts(), 0);
   assert.equal(t.element("#auto-blank-status").textContent, "Auto open is on in this browser.");
+  const reminder = t.created.find(item => item.tag === "dialog");
+  assert.equal(reminder.open, true);
+  assert.match(reminder.children[1].textContent, /closing the previous HBU tab/i);
+  assert.match(reminder.children[1].textContent, /Keep this about:blank tab open/i);
+  assert.equal(reminder.children[2].tag, "form");
+  assert.equal(reminder.children[2].method, "dialog");
+  assert.equal(reminder.children[2].children[0].type, "submit");
   t.frames[0].handlers.load();
   assert.equal(t.originalCloseAttempts(), 1);
 });
@@ -124,7 +140,7 @@ test("blocked and failed pop-ups report errors and retain the original page", ()
   blocked.clickPage();
   assert.equal(blocked.opened.length, 3);
   blocked.clickPage();
-  assert.equal(blocked.opened.length, 3);
+  assert.equal(blocked.opened.length, 4);
   const failed = setup({ tabError: true });
   assert.equal(failed.closed(), true);
   assert.match(failed.element("#auto-blank-status").textContent, /could not open/i);
@@ -144,6 +160,18 @@ test("retry uses real clicks only and leaves settings accessible", () => {
   t.clickPage();
   assert.equal(t.opened.length, 1);
   assert.equal(t.store[key], "1");
+});
+
+test("clicks on the original page open another tab after a successful opening", () => {
+  const t = setup();
+  t.clickPage();
+  t.clickPage();
+  assert.equal(t.opened.length, 3);
+  assert.equal(t.created.filter(item => item.tag === "dialog").length, 3);
+  t.element("#auto-blank-toggle").click();
+  t.element("#auto-blank-yes").click();
+  t.clickPage();
+  assert.equal(t.opened.length, 3);
 });
 
 test("manual failure while automatic opening is disabled does not arm click retries", () => {
@@ -167,6 +195,19 @@ test("manual opening inside an embedded HBU does not close its parent tab", () =
   assert.equal(t.focused(), true);
   assert.equal(t.frames[0].handlers.load, undefined);
   assert.equal(t.originalCloseAttempts(), 0);
+});
+
+test("pop-up help opens from settings", () => {
+  const t = setup({ blocked: true });
+  const dialog = t.element("#auto-blank-help-dialog");
+  t.element("#auto-blank-settings-help").click();
+  assert.equal(dialog.open, true);
+  t.element("#auto-blank-help-close").click();
+  assert.equal(dialog.open, false);
+  t.clickPage({ settingsControl: true });
+  assert.equal(t.opened.length, 1);
+  assert.match(page, /Your browser controls pop-up permissions/);
+  assert.match(page, /site settings and allow pop-ups for this site/);
 });
 
 test("storage errors are reported without claiming the setting was changed", () => {

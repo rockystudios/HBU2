@@ -66,10 +66,9 @@ The app uses the same HBU2 sign-in as the rest of the site; there is no separate
 
 ### Enable multiplayer and cloud saves on an existing HBU2 deployment
 
-1. Confirm `supabase/all.sql` has already been run. The app authenticates through the existing `public.hbu_login(text,text)` function.
-2. Run `supabase/all.sql` once in the Supabase SQL Editor.
-3. Ensure the Supabase-hosted `hbu-gateway` Edge Function is deployed and configured with the gateway token.
-4. Open HBU2, choose the **Survival** category on the home screen, open **HBU Survival**, and press **Play**. The connection pill should show **Multiplayer** when the database and gateway are ready.
+1. Run `supabase/all.sql` once in the Supabase SQL Editor. The app authenticates through the existing `public.hbu_login(text,text)` function.
+2. Ensure the Supabase-hosted `hbu-gateway` Edge Function is deployed and configured with the gateway token.
+3. Open HBU2, choose the **Survival** category on the home screen, open **HBU Survival**, and press **Play**. The connection pill should show **Multiplayer** when the database and gateway are ready.
 
 Player positions and cloud saves sync through the Supabase-hosted HBU2 gateway every 2.5 seconds. The shared world stores collected-resource IDs, campfires, walls, and world time/day. Players are considered offline after 20 seconds without a sync. Closing the app saves locally and sends a best-effort leave update; the server's presence timeout handles unexpected disconnects. No WebSocket or new browser secret is required. The app uses the public Supabase publishable key already present in HBU2's frontend. Account passwords are sent only to the existing gateway-backed account-checking RPC over HTTPS and are not written to the game's local save.
 
@@ -160,7 +159,7 @@ On small screens, HBU adapts the app windows and controls automatically. In chat
 
 When HBU's tab is hidden, a privacy cover displays `assets/privacy.png` and is removed when the tab becomes visible again. The cover stays white if the image is missing or fails to load. Fullscreen is exited when possible so the cover can appear. Browsers control tab previews and may capture them before the page receives the visibility event; this is not a security or lock-screen feature.
 
-HBU attempts to open in an **about:blank** tab automatically when loaded at the top level. If a browser blocks it, HBU retries on subsequent clicks until it opens or auto open is disabled. Browsers can still block these attempts; allow pop-ups in browser settings or use the manual button in HBU Settings. HBU requests focus for the new tab and tries to close the original after it loads, but browsers may block focus or closing tabs they did not open; close the original manually if needed. In **Settings**, choose **Disable auto open in about:blank** and confirm to turn it off on this browser; the same control can turn it back on. The preference is stored on the device and resets if site data is cleared.
+HBU attempts to open in an **about:blank** tab automatically when loaded at the top level. The new tab recommends closing the previous HBU tab. While auto open is enabled, clicking the original page attempts to open another about:blank tab, including when a previous attempt was blocked; Settings controls remain available. Browsers can still block pop-ups; use **How to allow pop-ups** in HBU Settings for instructions. HBU requests focus for the new tab and tries to close the original after it loads, but browsers may block focus or closing tabs they did not open; close the original manually if needed. In **Settings**, choose **Disable auto open in about:blank** and confirm to turn it off on this browser; the same control can turn it back on. The preference is stored on the device and resets if site data is cleared.
 
 An about:blank tab is not a privacy or security guarantee: the original site, network requests and browser or device monitoring may still be visible.
 
@@ -180,7 +179,7 @@ Paint includes separate brush and eraser size controls, a fill tool for connecte
 
 ## Profiles and coin transfers
 
-After `supabase/all.sql`, `supabase/all.sql`, and `supabase/all.sql` are installed, run `supabase/all.sql` in the Supabase SQL editor. No Edge Function update is needed. Open the Profiles app and enter a username to see their profile picture, follower count, and equipped nameplate background. HBU Social also shows profiles and up to 100 follower names. Profiles require login. Rewards is always available on the home screen; logged-in users can send positive whole-number coin amounts to another account. Transfers are atomic and cannot be undone. If a request cannot be confirmed, check your balance before trying again.
+Run `supabase/all.sql` once in the Supabase SQL editor. No Edge Function update is needed. Open the Profiles app and enter a username to see their profile picture, follower count, and equipped nameplate background. HBU Social also shows profiles and up to 100 follower names. Profiles require login. Rewards is always available on the home screen; logged-in users can send positive whole-number coin amounts to another account. Transfers are atomic and cannot be undone. If a request cannot be confirmed, check your balance before trying again.
 
 The current `supabase/all.sql` also formats existing and future social post bodies: first and last words and words longer than three characters start uppercase; other words start lowercase. URLs are left unchanged. This permanently rewrites existing post text, so back up the database before applying it. Comments, chat messages and app source code are not formatted.
 
@@ -190,7 +189,7 @@ Rocky can install and play public paid games for free, including daily-priced ga
 
 ## Casino and streak rewards
 
-Run `supabase/all.sql` after `supabase/all.sql`, `supabase/all.sql`, and `supabase/all.sql`. Coin Flip and Dice now have a 52% win chance, and Slots has a 52% chance of a matching payout. Daily spins award a larger streak bonus; every third streak day adds a milestone bonus, and every seventh streak day grants a random unowned name plate (or extra coins if all plates are already owned).
+Run `supabase/all.sql` once in the Supabase SQL editor. Coin Flip and Dice now have a 52% win chance, and Slots has a 52% chance of a matching payout. Daily spins award a larger streak bonus; every third streak day adds a milestone bonus, and every seventh streak day grants a random unowned name plate (or extra coins if all plates are already owned).
 
 ## What's New announcement
 
@@ -200,7 +199,7 @@ Run `supabase/all.sql` once in the Supabase SQL editor. The HBU What's New popup
 
 The Owner app can monitor selected usernames and refresh their online status every 30 seconds. Online means HBU received a presence ping within the last two minutes. The selected username list is saved in the owner's current browser. This uses the existing `hbu_presence` table from `supabase/all.sql` and requires the updated `send-message` Edge Function.
 
-The chat's active count uses the same presence data and counts signed-in accounts that pinged in the last two minutes, not guests or individual tabs. Install `supabase/all.sql`, run `supabase/all.sql` on existing installations, and deploy the updated `send-message` Edge Function. If the count says unavailable, check the Edge Function logs, database connectivity, and presence migration rather than interpreting it as zero users.
+The chat's active count uses the same presence data and counts signed-in accounts that pinged in the last two minutes, not guests or individual tabs. For existing installations, run `supabase/all.sql` once and deploy the updated `send-message` Edge Function. If the count says unavailable, check the Edge Function logs, database connectivity, and presence migration rather than interpreting it as zero users.
 
 ## Nameplates
 
