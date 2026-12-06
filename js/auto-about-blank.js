@@ -30,10 +30,26 @@
       frame.style.cssText = "display:block;width:100%;height:100%;border:0";
       frame.allow = "autoplay; fullscreen; gamepad; clipboard-read; clipboard-write";
       frame.allowFullscreen = true;
+      if (window.top === window) {
+        frame.addEventListener("load", () => {
+          try {
+            if (!tab.closed) window.close();
+          } catch (error) {
+            console.warn("Could not close the original HBU tab.", error);
+          }
+        }, { once: true });
+      }
       frame.src = window.location.href;
       doc.body.append(frame);
       tab.opener = null;
-      return "";
+      try {
+        tab.focus();
+      } catch (error) {
+        console.warn("Could not focus the new HBU tab.", error);
+      }
+      return window.top === window
+        ? "HBU opened in another tab. If this tab stays open, your browser requires you to close it yourself."
+        : "";
     } catch (error) {
       if (tab) tab.close();
       console.error("Could not open HBU in about:blank.", error);
@@ -57,7 +73,8 @@
 
     function showNotice(message) {
       noticeText.textContent = message;
-      notice.hidden = !message;
+      if (message && !notice.open) notice.showModal();
+      else if (!message && notice.open) notice.close();
     }
     function updateSetting() {
       toggle.textContent = enabled ? "Disable auto open in about:blank" : "Enable auto open in about:blank";

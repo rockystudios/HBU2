@@ -14,6 +14,8 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   const frames = [];
   const icons = [];
   let closed = false;
+  let originalCloseAttempts = 0;
+  let focused = false;
   const element = id => elements[id] ||= {
     hidden: false, textContent: "", handlers: {}, open: false,
     addEventListener(type, handler) { this.handlers[type] = handler; },
@@ -25,17 +27,22 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
     documentElement: { style: {} },
     head: { append: item => icons.push(item) },
     body: { style: {}, append: item => frames.push(item) },
-    createElement: () => ({ style: {} })
+    createElement: () => ({
+      style: {}, handlers: {},
+      addEventListener(type, handler) { this.handlers[type] = handler; }
+    })
   };
   const tab = {
     opener: {},
     get document() { if (tabError) throw new Error("unavailable"); return doc; },
-    close() { closed = true; }
+    close() { closed = true; },
+    focus() { focused = true; }
   };
   let ready;
   const win = {
     location: { href: "https://example.com/HBU2/index.html?mode=1#games" },
     open: (...args) => { opened.push(args); return blocked ? null : tab; },
+    close() { originalCloseAttempts++; },
     addEventListener(type, handler) { this[type] = handler; }
   };
   win.top = embedded ? {} : win;
@@ -54,7 +61,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   };
   vm.runInNewContext(script, ctx);
   ready();
-  return { element, store, opened, frames, icons, tab, win, closed: () => closed };
+  return { element, store, opened, frames, icons, tab, win, closed: () => closed, originalCloseAttempts: () => originalCloseAttempts, focused: () => focused };
 }
 
 test("opens automatically by default with the current URL in an about:blank frame", () => {
@@ -64,7 +71,12 @@ test("opens automatically by default with the current URL in an about:blank fram
   assert.equal(t.frames[0].allowFullscreen, true);
   assert.equal(t.icons[0].href, "https://example.com/HBU2/assets/logo.jpg");
   assert.equal(t.tab.opener, null);
-  assert.equal(t.element("#auto-blank-notice").hidden, true);
+  assert.equal(t.focused(), true);
+  assert.equal(t.originalCloseAttempts(), 0);
+  assert.equal(t.element("#auto-blank-notice").open, true);
+  assert.match(t.element("#auto-blank-notice-text").textContent, /close it yourself/i);
+  t.frames[0].handlers.load();
+  assert.equal(t.originalCloseAttempts(), 1);
 });
 
 test("does not automatically open inside an iframe or when disabled", () => {
@@ -94,13 +106,34 @@ test("disable requires confirmation, persists, and can be re-enabled", () => {
 
 test("blocked and failed pop-ups report errors and retain the original page", () => {
   const blocked = setup({ blocked: true });
-  assert.equal(blocked.element("#auto-blank-notice").hidden, false);
+  assert.equal(blocked.element("#auto-blank-notice").open, true);
   assert.match(blocked.element("#auto-blank-notice-text").textContent, /pop-up blocked/i);
   blocked.element("#auto-blank-retry").click();
   assert.equal(blocked.opened.length, 2);
+  assert.equal(blocked.element("#auto-blank-notice").open, true);
+  blocked.element("#auto-blank-dismiss").click();
+  assert.equal(blocked.element("#auto-blank-notice").open, false);
   const failed = setup({ tabError: true });
   assert.equal(failed.closed(), true);
   assert.match(failed.element("#auto-blank-notice-text").textContent, /could not open/i);
+  assert.equal(blocked.originalCloseAttempts(), 0);
+  assert.equal(failed.originalCloseAttempts(), 0);
+});
+
+test("does not close the original when the new tab has already closed", () => {
+  const t = setup();
+  t.tab.closed = true;
+  t.frames[0].handlers.load();
+  assert.equal(t.originalCloseAttempts(), 0);
+});
+
+test("manual opening inside an embedded HBU does not close its parent tab", () => {
+  const t = setup({ embedded: true });
+  t.element("#about-blank-button").click();
+  assert.equal(t.focused(), true);
+  assert.equal(t.frames[0].handlers.load, undefined);
+  assert.equal(t.originalCloseAttempts(), 0);
+  assert.equal(t.element("#auto-blank-notice").open, false);
 });
 
 test("storage errors are reported without claiming the setting was changed", () => {
@@ -121,4 +154,5 @@ test("settings follow changes from other tabs and the old about:blank announceme
   assert.doesNotMatch(page, /whats-new-about-blank|Added about:blank/);
   assert.match(page, /src="js\/auto-about-blank\.js"/);
   assert.match(page, /id="auto-blank-confirm"/);
+  assert.match(page, /<dialog[^>]+id="auto-blank-notice"/);
 });

@@ -837,9 +837,6 @@
     .home-ad-image { display: block; width: 100%; height: 250px; object-fit: cover; }
     .home-ad-credit { color: var(--muted); font-size: 11px; }
     .home-ad-link:focus-visible { outline: 3px solid #c084fc; outline-offset: 3px; }
-    .auto-blank-notice { position: fixed; z-index: 2100; top: 12px; right: 12px; max-width: 360px; padding: 12px; border: 1px solid #c084fc; border-radius: 10px; background: #14171f; color: #fff; }
-    .auto-blank-notice[hidden] { display: none; }
-    .auto-blank-notice p { margin: 0 0 8px; }
     .toast-stack { position: fixed; z-index: 1000; top: 64px; }
     .toast-stack { right: 16px; }
 
@@ -997,11 +994,12 @@
   </script>
 </head>
 <body>
-  <div class="auto-blank-notice" id="auto-blank-notice" role="alert" hidden>
+  <dialog class="idea-dialog" id="auto-blank-notice" aria-labelledby="auto-blank-notice-title" aria-describedby="auto-blank-notice-text">
+    <h2 id="auto-blank-notice-title">Opening HBU</h2>
     <p id="auto-blank-notice-text"></p>
     <button class="button" id="auto-blank-retry" type="button">Open about:blank</button>
     <button class="button" id="auto-blank-dismiss" type="button">Dismiss</button>
-  </div>
+  </dialog>
   <div id="desktop">
     <header class="statusbar">
       <span class="brand"><span class="brand-mark" aria-hidden="true"><img src="assets/logo.jpg" alt="" onerror="this.remove()"><b>✦</b></span><span>HbuOS</span></span>
