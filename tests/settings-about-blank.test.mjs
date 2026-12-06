@@ -3,79 +3,122 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
+const script = await readFile(new URL("../js/auto-about-blank.js", import.meta.url), "utf8");
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const start = page.indexOf('    document.querySelector("#about-blank-button").addEventListener');
-const end = page.indexOf("    function renderBlocked()", start);
-assert.ok(start >= 0 && end > start);
+const key = "hbu-auto-about-blank-disabled";
 
-function setup(tab, icon = { href: "https://example.com/HBU2/assets/logo.jpg" }) {
-  let click;
-  const notices = [];
+function setup({ stored = {}, embedded = false, blocked = false, storageFails = false, tabError = false } = {}) {
+  const store = { ...stored };
+  const elements = {};
   const opened = [];
-  const context = {
-    document: { querySelector: selector => selector === 'link[rel="icon"]' ? icon : ({ addEventListener: (_, handler) => { click = handler; } }) },
-    window: {
-      location: { href: "https://example.com/HBU2/index.html?mode=1#games" },
-      open: (...args) => { opened.push(args); return tab; }
-    },
-    showToast: message => notices.push(message),
-    console: { error() {} }
-  };
-  vm.runInNewContext(page.slice(start, end), context);
-  return { click, notices, opened };
-}
-
-test("about:blank opens the current HBU URL in a full-page iframe", () => {
-  const children = [];
-  const frame = { style: {} };
+  const frames = [];
   const icons = [];
-  const icon = {};
+  let closed = false;
+  const element = id => elements[id] ||= {
+    hidden: false, textContent: "", handlers: {}, open: false,
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+    click() { this.handlers.click(); },
+    showModal() { this.open = true; },
+    close() { this.open = false; }
+  };
+  const doc = {
+    documentElement: { style: {} },
+    head: { append: item => icons.push(item) },
+    body: { style: {}, append: item => frames.push(item) },
+    createElement: () => ({ style: {} })
+  };
   const tab = {
     opener: {},
-    document: {
-      documentElement: { style: {} },
-      head: { append: child => icons.push(child) },
-      body: { style: {}, append: child => children.push(child) },
-      createElement: tag => tag === "link" ? icon : frame
-    }
+    get document() { if (tabError) throw new Error("unavailable"); return doc; },
+    close() { closed = true; }
   };
-  const app = setup(tab);
-  app.click();
-  assert.deepEqual(app.opened[0], ["about:blank", "_blank"]);
-  assert.equal(frame.src, "https://example.com/HBU2/index.html?mode=1#games");
-  assert.equal(frame.allowFullscreen, true);
-  assert.equal(children[0], frame);
-  assert.equal(icons.length, 1);
-  assert.equal(icon.rel, "icon");
-  assert.equal(icon.href, "https://example.com/HBU2/assets/logo.jpg");
-  assert.equal(tab.opener, null);
-  assert.deepEqual(app.notices, []);
+  let ready;
+  const win = {
+    location: { href: "https://example.com/HBU2/index.html?mode=1#games" },
+    open: (...args) => { opened.push(args); return blocked ? null : tab; },
+    addEventListener(type, handler) { this[type] = handler; }
+  };
+  win.top = embedded ? {} : win;
+  const ctx = {
+    window: win,
+    document: {
+      querySelector: id => id === 'link[rel="icon"]' ? { href: "https://example.com/HBU2/assets/logo.jpg" } : element(id),
+      addEventListener: (type, handler) => { if (type === "DOMContentLoaded") ready = handler; }
+    },
+    localStorage: {
+      getItem: name => { if (storageFails) throw new Error("blocked"); return store[name] ?? null; },
+      setItem: (name, value) => { if (storageFails) throw new Error("blocked"); store[name] = value; },
+      removeItem: name => { if (storageFails) throw new Error("blocked"); delete store[name]; }
+    },
+    console: { error() {}, warn() {} }
+  };
+  vm.runInNewContext(script, ctx);
+  ready();
+  return { element, store, opened, frames, icons, tab, win, closed: () => closed };
+}
+
+test("opens automatically by default with the current URL in an about:blank frame", () => {
+  const t = setup();
+  assert.deepEqual(t.opened[0], ["about:blank", "_blank"]);
+  assert.equal(t.frames[0].src, "https://example.com/HBU2/index.html?mode=1#games");
+  assert.equal(t.frames[0].allowFullscreen, true);
+  assert.equal(t.icons[0].href, "https://example.com/HBU2/assets/logo.jpg");
+  assert.equal(t.tab.opener, null);
+  assert.equal(t.element("#auto-blank-notice").hidden, true);
 });
 
-test("about:blank still opens when the original page has no favicon", () => {
-  const frame = { style: {} };
-  const tab = { document: {
-    documentElement: { style: {} },
-    body: { style: {}, append() {} },
-    createElement: () => frame
-  } };
-  const app = setup(tab, null);
-  app.click();
-  assert.equal(frame.src, "https://example.com/HBU2/index.html?mode=1#games");
-  assert.deepEqual(app.notices, []);
+test("does not automatically open inside an iframe or when disabled", () => {
+  assert.equal(setup({ embedded: true }).opened.length, 0);
+  const t = setup({ stored: { [key]: "1" } });
+  assert.equal(t.opened.length, 0);
+  assert.match(t.element("#auto-blank-toggle").textContent, /^Enable/);
+  t.element("#about-blank-button").click();
+  assert.equal(t.opened.length, 1);
 });
 
-test("about:blank reports blocked pop-ups", () => {
-  const app = setup(null);
-  app.click();
-  assert.match(app.notices[0], /pop-up blocked/i);
+test("disable requires confirmation, persists, and can be re-enabled", () => {
+  const t = setup({ embedded: true });
+  t.element("#auto-blank-toggle").click();
+  assert.equal(t.element("#auto-blank-confirm").open, true);
+  t.element("#auto-blank-no").click();
+  assert.equal(t.store[key], undefined);
+  assert.match(t.element("#auto-blank-toggle").textContent, /^Disable/);
+  t.element("#auto-blank-toggle").click();
+  t.element("#auto-blank-yes").click();
+  assert.equal(t.store[key], "1");
+  assert.equal(setup({ stored: t.store }).opened.length, 0);
+  t.element("#auto-blank-toggle").click();
+  assert.equal(t.store[key], undefined);
+  assert.equal(setup({ stored: t.store }).opened.length, 1);
 });
 
-test("about:blank reports setup errors and closes the failed tab", () => {
-  let closed = false;
-  const tab = { get document() { throw new Error("unavailable"); }, close() { closed = true; } };
-  const app = setup(tab);
-  app.click();
-  assert.equal(closed, true);
-  assert.match(app.notices[0], /could not open/i);
+test("blocked and failed pop-ups report errors and retain the original page", () => {
+  const blocked = setup({ blocked: true });
+  assert.equal(blocked.element("#auto-blank-notice").hidden, false);
+  assert.match(blocked.element("#auto-blank-notice-text").textContent, /pop-up blocked/i);
+  blocked.element("#auto-blank-retry").click();
+  assert.equal(blocked.opened.length, 2);
+  const failed = setup({ tabError: true });
+  assert.equal(failed.closed(), true);
+  assert.match(failed.element("#auto-blank-notice-text").textContent, /could not open/i);
+});
+
+test("storage errors are reported without claiming the setting was changed", () => {
+  const t = setup({ embedded: true, storageFails: true });
+  assert.match(t.element("#auto-blank-notice-text").textContent, /could not read/i);
+  t.element("#auto-blank-toggle").click();
+  t.element("#auto-blank-yes").click();
+  assert.match(t.element("#auto-blank-status").textContent, /could not save/i);
+  assert.match(t.element("#auto-blank-toggle").textContent, /^Disable/);
+});
+
+test("settings follow changes from other tabs and the old about:blank announcement is removed", () => {
+  const t = setup({ embedded: true });
+  t.win.storage({ key, newValue: "1" });
+  assert.match(t.element("#auto-blank-toggle").textContent, /^Enable/);
+  t.win.storage({ key: null, newValue: null });
+  assert.match(t.element("#auto-blank-toggle").textContent, /^Disable/);
+  assert.doesNotMatch(page, /whats-new-about-blank|Added about:blank/);
+  assert.match(page, /src="js\/auto-about-blank\.js"/);
+  assert.match(page, /id="auto-blank-confirm"/);
 });
