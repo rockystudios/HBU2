@@ -7,7 +7,7 @@ const script = await readFile(new URL("../js/auto-about-blank.js", import.meta.u
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const key = "hbu-auto-about-blank-disabled";
 
-function setup({ stored = {}, embedded = false, blocked = false, storageFails = false, tabError = false } = {}) {
+function setup({ stored = {}, embedded = false, blocked = false, storageFails = false, tabError = false, closeSucceeds = false } = {}) {
   const store = { ...stored };
   let blockOpen = blocked;
   const elements = {};
@@ -18,6 +18,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   let closed = false;
   let originalCloseAttempts = 0;
   let focused = false;
+  const timers = [];
   const element = id => elements[id] ||= {
     hidden: false, textContent: "", handlers: {}, open: false,
     addEventListener(type, handler) { this.handlers[type] = handler; },
@@ -28,7 +29,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   const doc = {
     documentElement: { style: {} },
     head: { append: item => icons.push(item) },
-    body: { style: {}, append: item => frames.push(item) },
+    body: { style: {}, append: item => { if (item.tag === "iframe") frames.push(item); } },
     createElement: tag => {
       const item = {
         tag, style: {}, handlers: {}, children: [], attributes: {}, open: false,
@@ -53,7 +54,8 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   const win = {
     location: { href: "https://example.com/HBU2/index.html?mode=1#games" },
     open: (...args) => { opened.push(args); return blockOpen ? null : tab; },
-    close() { originalCloseAttempts++; },
+    close() { originalCloseAttempts++; if (closeSucceeds) this.closed = true; },
+    setTimeout(handler) { timers.push(handler); },
     addEventListener(type, handler) { this[type] = handler; }
   };
   win.top = embedded ? {} : win;
@@ -79,6 +81,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
     element, store, opened, frames, icons, created, tab, win,
     closed: () => closed, originalCloseAttempts: () => originalCloseAttempts, focused: () => focused,
     allowPopup: () => { blockOpen = false; },
+    runTimers: () => { while (timers.length) timers.shift()(); },
     clickPage: ({ trusted = true, settingsControl = false } = {}) => documentHandlers.click({
       isTrusted: trusted, target: { closest: () => settingsControl ? {} : null }
     })
@@ -96,7 +99,7 @@ test("opens automatically by default with the current URL in an about:blank fram
   assert.equal(t.originalCloseAttempts(), 0);
   assert.equal(t.element("#auto-blank-status").textContent, "Auto open is on in this browser.");
   const reminder = t.created.find(item => item.tag === "dialog");
-  assert.equal(reminder.open, true);
+  assert.equal(reminder.open, false);
   assert.match(reminder.children[1].textContent, /closing the previous HBU tab/i);
   assert.match(reminder.children[1].textContent, /Keep this about:blank tab open/i);
   assert.equal(reminder.children[2].tag, "form");
@@ -104,6 +107,9 @@ test("opens automatically by default with the current URL in an about:blank fram
   assert.equal(reminder.children[2].children[0].type, "submit");
   t.frames[0].handlers.load();
   assert.equal(t.originalCloseAttempts(), 1);
+  assert.equal(reminder.open, false);
+  t.runTimers();
+  assert.equal(reminder.open, true);
 });
 
 test("does not automatically open inside an iframe or when disabled", () => {
@@ -187,14 +193,25 @@ test("does not close the original when the new tab has already closed", () => {
   t.tab.closed = true;
   t.frames[0].handlers.load();
   assert.equal(t.originalCloseAttempts(), 0);
+  t.runTimers();
+  assert.equal(t.created.find(item => item.tag === "dialog").open, false);
+});
+
+test("does not show the reminder when the original tab closes", () => {
+  const t = setup({ closeSucceeds: true });
+  t.frames[0].handlers.load();
+  t.runTimers();
+  assert.equal(t.originalCloseAttempts(), 1);
+  assert.equal(t.created.find(item => item.tag === "dialog").open, false);
 });
 
 test("manual opening inside an embedded HBU does not close its parent tab", () => {
   const t = setup({ embedded: true });
   t.element("#about-blank-button").click();
   assert.equal(t.focused(), true);
-  assert.equal(t.frames[0].handlers.load, undefined);
+  t.frames[0].handlers.load();
   assert.equal(t.originalCloseAttempts(), 0);
+  assert.equal(t.created.find(item => item.tag === "dialog").open, true);
 });
 
 test("pop-up help opens from settings", () => {

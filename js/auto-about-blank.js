@@ -31,17 +31,6 @@
       frame.style.cssText = "display:block;width:100%;height:100%;border:0";
       frame.allow = "autoplay; fullscreen; gamepad; clipboard-read; clipboard-write";
       frame.allowFullscreen = true;
-      if (window.top === window) {
-        frame.addEventListener("load", () => {
-          try {
-            if (!tab.closed) window.close();
-          } catch (error) {
-            console.warn("Could not close the original HBU tab.", error);
-          }
-        }, { once: true });
-      }
-      frame.src = window.location.href;
-      doc.body.append(frame);
       const reminder = doc.createElement("dialog");
       reminder.style.cssText = "width:min(390px,calc(100vw - 64px));padding:24px;border:1px solid #c084fc;border-radius:16px;background:#171021;color:#fff;font:16px system-ui,sans-serif;box-shadow:0 0 55px rgba(168,85,247,.35)";
       reminder.setAttribute("aria-labelledby", "close-old-tab-title");
@@ -61,7 +50,23 @@
       form.append(dismiss);
       reminder.append(title, message, form);
       doc.body.append(reminder);
-      reminder.showModal();
+      frame.addEventListener("load", () => {
+        if (tab.closed) return;
+        if (window.top !== window) {
+          reminder.showModal();
+          return;
+        }
+        try {
+          window.close();
+        } catch (error) {
+          console.warn("Could not close the original HBU tab.", error);
+        }
+        window.setTimeout(() => {
+          if (!window.closed && !tab.closed) reminder.showModal();
+        }, 300);
+      }, { once: true });
+      frame.src = window.location.href;
+      doc.body.append(frame);
       tab.opener = null;
       try {
         tab.focus();
