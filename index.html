@@ -439,6 +439,7 @@
     .voice-audio { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     @media (max-width: 560px) { .voice-create-form > div { flex-direction: column; } .voice-create-options { grid-template-columns: 1fr; } .voice-heading { align-items: flex-start; flex-direction: column; } .voice-room-card { align-items: flex-start; } .voice-chat-form { flex-direction: column; } }
     .app-icon-links { background: linear-gradient(150deg, #22d3ee, #6366f1); --glow: rgba(34,211,238,.5); }
+    .app-icon-invites { background: linear-gradient(150deg, #f59e0b, #db2777); --glow: rgba(245,158,11,.5); }
     .links-pane { display: flex; flex-direction: column; gap: 12px; }
     .links-form { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; }
     .links-list { display: grid; gap: 8px; }
@@ -1053,6 +1054,10 @@
           <span class="app-glyph app-chat" aria-hidden="true"><span class="app-badge" id="badge-chat" hidden></span></span>
           <span class="app-label">Chat</span>
         </button>
+        <button class="app-icon" type="button" data-app="invites">
+          <span class="app-glyph app-icon-invites" aria-hidden="true">✉️</span>
+          <span class="app-label">Invites</span>
+        </button>
         <button class="app-icon" type="button" data-app="notifications">
           <span class="app-glyph app-icon-notifications" aria-hidden="true"><span class="app-badge" id="badge-notifications" hidden></span></span>
           <span class="app-label">Notifications</span>
@@ -1181,6 +1186,27 @@
       </footer>
     </main>
     <button class="button button-primary notifications-dock" id="notifications-dock" type="button" aria-label="Open notifications">🔔 <span id="notifications-count"></span></button>
+    <section class="app-window" id="win-invites" data-app="invites" role="dialog" aria-label="Invitations" hidden>
+      <div class="win-titlebar">
+        <span class="win-title">✉️ Invitations</span>
+        <span class="win-controls">
+          <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
+          <button class="win-btn win-close" type="button" aria-label="Close Invitations" title="Close">✕</button>
+        </span>
+      </div>
+      <div class="win-body">
+        <section class="section">
+          <div class="section-heading"><div><h2>Your invitations</h2><p>Share a code with someone you want to invite to HBU.</p></div></div>
+          <div class="rewards-card">
+            <h3><span id="invite-remaining">—</span> invitations remaining</h3>
+            <p>Each code works once. After someone uses it, it disappears from your list. Your account does not receive replacement codes.</p>
+          </div>
+          <div id="invite-code-list" class="notification-list" aria-live="polite"></div>
+          <p class="app-note" id="invite-status" role="status">Sign in to view your invitations.</p>
+        </section>
+      </div>
+      <span class="win-resize" aria-hidden="true"></span>
+    </section>
     <section class="app-window" id="win-notifications" data-app="notifications" role="dialog" aria-label="Notifications" hidden>
       <div class="win-titlebar">
         <span class="win-title">Notifications</span>
@@ -1310,8 +1336,11 @@
               <label for="auth-password">Password
                 <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required>
               </label>
-              <label for="auth-student-id" id="student-id-label" hidden>Student ID (COMPLETELY OPTIONAL)
-                <input id="auth-student-id" type="text" maxlength="30" autocomplete="off">
+              <label for="auth-invite-code" id="invite-code-label" hidden>Invitation code
+                <input id="auth-invite-code" type="text" maxlength="14" autocomplete="off" spellcheck="false">
+              </label>
+              <label for="auth-student-id" id="student-id-label" hidden>Student ID
+                <input id="auth-student-id" type="text" autocomplete="off">
               </label>
               <a href="connection-test.html" target="_blank" rel="noopener noreferrer">Test account connection</a>
               <button class="button button-primary" id="auth-submit" type="submit">Log in</button>
@@ -1413,6 +1442,10 @@
                   <details class="admin-fold">
                     <summary>Banned users</summary>
                     <ul class="banned-list" id="banned-list"></ul>
+                  </details>
+                  <details class="admin-fold" id="invite-review-section" hidden>
+                    <summary>Invitation reviews</summary>
+                    <ul class="banned-list" id="invite-review-list"></ul>
                   </details>
                 </section>
                 <details class="admin-fold">
@@ -2819,6 +2852,8 @@
     const authPassword = document.querySelector("#auth-password");
     const authStudentId = document.querySelector("#auth-student-id");
     const studentIdLabel = document.querySelector("#student-id-label");
+    const authInviteCode = document.querySelector("#auth-invite-code");
+    const inviteCodeLabel = document.querySelector("#invite-code-label");
     const authSubmit = document.querySelector("#auth-submit");
     const authError = document.querySelector("#auth-error");
     function showAuthError(message) {
@@ -2861,6 +2896,8 @@
     const adminHours = document.querySelector("#admin-hours");
     const adminReason = document.querySelector("#admin-reason");
     const bannedList = document.querySelector("#banned-list");
+    const inviteReviewSection = document.querySelector("#invite-review-section");
+    const inviteReviewList = document.querySelector("#invite-review-list");
     const adminStatus = document.querySelector("#admin-status");
 
     const toastStack = document.querySelector("#toast-stack");
@@ -3654,12 +3691,48 @@
       await wordAction("admin_word_add", { word });
     });
 
+    function renderInviteReviews(rows) {
+      inviteReviewList.replaceChildren();
+      inviteReviewSection.hidden = staffRole !== "admin";
+      for (const row of rows) {
+        const item = document.createElement("li");
+        const detail = document.createElement("span");
+        const name = document.createElement("strong");
+        name.textContent = row.invited_by ? `${row.username} (invited by ${row.invited_by})` : row.username;
+        const reason = document.createElement("small");
+        reason.textContent = row.invite_review_reason || "An invited account was banned.";
+        const done = document.createElement("button");
+        done.type = "button";
+        done.className = "icon-button";
+        done.textContent = "Mark reviewed";
+        done.addEventListener("click", async () => {
+          done.disabled = true;
+          try {
+            await adminCall("admin_invite_review_done", { target: row.username });
+            await loadBanned();
+          } catch (error) {
+            adminStatus.textContent = error.message;
+            done.disabled = false;
+          }
+        });
+        detail.append(name, reason);
+        item.append(detail, done);
+        inviteReviewList.append(item);
+      }
+      if (staffRole === "admin" && !rows.length) {
+        const empty = document.createElement("li");
+        empty.textContent = "No invitation reviews pending.";
+        inviteReviewList.append(empty);
+      }
+    }
+
     async function loadBanned() {
       if (!isStaff()) return;
       try {
         const result = await adminCall("admin_list");
         renderBanned(Array.isArray(result.banned) ? result.banned : []);
         renderBotBlocked(Array.isArray(result.bot_blocked) ? result.bot_blocked : []);
+        renderInviteReviews(Array.isArray(result.invite_reviews) ? result.invite_reviews : []);
         if (!wordList.children.length || document.activeElement !== wordInput) loadWords();
         if (staffRole === "admin") {
           if (Array.isArray(result.role_defs) && result.role_defs.length) {
@@ -4003,6 +4076,8 @@
       tabSignup.setAttribute("aria-pressed", String(signup));
       studentIdLabel.hidden = true;
       authStudentId.required = false;
+      inviteCodeLabel.hidden = !signup;
+      authInviteCode.required = signup;
       authSubmit.textContent = signup ? "Create account" : "Log in";
       authPassword.autocomplete = signup ? "new-password" : "current-password";
       messageStatus.textContent = "";
@@ -5340,7 +5415,8 @@
         arlington_check_completed: result.arlington_check_completed === true,
         arlington_eligible: result.arlington_eligible === true,
         arlington_checked_at: result.arlington_checked_at || null,
-        school: result.school || null
+        school: result.school || null,
+        school_onboarding_completed: result.school_onboarding_completed === true
       };
       let mainRoomChanged = false;
       if (!isOwner()) {
@@ -5384,9 +5460,34 @@
         return el;
       };
 
-      if (mode === "school") {
+      if (mode === "student-id") {
+        heading.textContent = "Student ID";
+        description.textContent = "Enter your student ID to continue.";
+        const studentIdInput = document.createElement("input");
+        studentIdInput.type = "text";
+        studentIdInput.name = "student_id";
+        studentIdInput.autocomplete = "off";
+        studentIdInput.spellcheck = false;
+        studentIdInput.style.cssText = "width:100%;min-height:46px;margin-top:12px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;font:inherit;";
+        studentIdInput.setAttribute("aria-label", "Student ID");
+        const verify = button("Continue");
+        verify.addEventListener("click", async () => {
+          verify.disabled = true;
+          status.textContent = "";
+          try {
+            await adminCall("validate_student_id", { student_id: studentIdInput.value });
+            closeArlingtonPrompt();
+            showArlingtonPrompt("school");
+          } catch {
+            status.textContent = "This is not valid.";
+            verify.disabled = false;
+          }
+        });
+        card.append(studentIdInput, verify, status);
+        studentIdInput.focus();
+      } else if (mode === "school") {
         heading.textContent = "Which school do you go to?";
-        description.textContent = "Choose your school and enter your 7-digit lunch number or student ID to unlock Arlington Main Chat and your school's private chat.";
+        description.textContent = "Choose your school to continue.";
         const select = document.createElement("select");
         select.setAttribute("aria-label", "Choose your school");
         select.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;";
@@ -5401,43 +5502,16 @@
           select.append(option);
         }
 
-        const idLabel = document.createElement("label");
-        idLabel.textContent = "7-digit lunch number / student ID";
-        idLabel.style.cssText = "display:grid;gap:7px;margin-top:14px;color:#c9c1d8;font-size:13px;font-weight:700;";
-        const studentIdInput = document.createElement("input");
-        studentIdInput.type = "text";
-        studentIdInput.name = "student_id";
-        studentIdInput.inputMode = "numeric";
-        studentIdInput.autocomplete = "off";
-        studentIdInput.spellcheck = false;
-        studentIdInput.maxLength = 7;
-        studentIdInput.pattern = "[0-9]{7}";
-        studentIdInput.placeholder = "Enter exactly 7 numbers";
-        studentIdInput.setAttribute("aria-label", "7-digit lunch number or student ID");
-        studentIdInput.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;font:inherit;";
-        idLabel.append(studentIdInput);
-
-        const formatHint = document.createElement("p");
-        formatHint.textContent = "Enter exactly 7 digits (numbers only). For now, this checks the format but does not save or send your ID.";
-        formatHint.style.cssText = "margin:8px 0 0;color:#9c96ad;font-size:12px;line-height:1.45;";
-
         const save = button("Save school and continue");
-        const updateReady = () => {
-          const validId = /^[0-9]{7}$/.test(studentIdInput.value.trim());
-          save.disabled = !select.value || !validId;
+        select.value = arlingtonProfile?.school || "";
+        save.disabled = !select.value;
+        save.style.opacity = save.disabled ? ".5" : "1";
+        select.addEventListener("change", () => {
+          save.disabled = !select.value;
           save.style.opacity = save.disabled ? ".5" : "1";
-          studentIdInput.setCustomValidity(validId || !studentIdInput.value ? "" : "Enter exactly 7 numbers.");
-        };
-        save.disabled = true;
-        save.style.opacity = ".5";
-        select.addEventListener("change", updateReady);
-        studentIdInput.addEventListener("input", updateReady);
+        });
         save.addEventListener("click", async () => {
-          if (!select.value || !/^[0-9]{7}$/.test(studentIdInput.value.trim())) {
-            status.textContent = "Your lunch number or student ID must be exactly 7 numbers.";
-            updateReady();
-            return;
-          }
+          if (!select.value) return;
           save.disabled = true;
           status.textContent = "Saving your school…";
           try {
@@ -5446,7 +5520,8 @@
               arlington_check_completed: result.arlington_check_completed === true,
               arlington_eligible: result.arlington_eligible === true,
               arlington_checked_at: result.arlington_checked_at || null,
-              school: result.school || select.value
+              school: result.school || select.value,
+              school_onboarding_completed: true
             };
             closeArlingtonPrompt();
             renderConvos();
@@ -5455,10 +5530,9 @@
           } catch (error) {
             status.textContent = error.message;
             save.disabled = false;
-            updateReady();
           }
         });
-        card.append(select, idLabel, formatHint, save, status);
+        card.append(select, save, status);
       } else if (mode === "retry") {
         heading.textContent = "Check your Arlington area";
         description.textContent = "HBU checks the approximate location of your internet connection once. If it cannot get a result, you can retry or continue using General Main Chat.";
@@ -5495,8 +5569,8 @@
         if (!account) return;
         if (profile?.arlington_check_completed !== true) {
           showArlingtonPrompt("retry");
-        } else if (profile.arlington_eligible === true && !profile.school) {
-          showArlingtonPrompt("school");
+        } else if (profile.arlington_eligible === true && profile.school_onboarding_completed !== true) {
+          showArlingtonPrompt("student-id");
         }
       } catch (error) {
         console.warn("Could not load Arlington school profile.", error);
@@ -6293,7 +6367,8 @@
           headers: { apikey: supabaseAnonKey, "Content-Type": "application/json", "X-HBU-Device-ID": (typeof hbuDeviceId === "function" ? hbuDeviceId() : "") },
           body: JSON.stringify({
             action: signupMode ? "signup" : "login",
-            username, password, device_id: hbuDeviceId()
+            username, password, invite_code: signupMode ? authInviteCode.value.trim() : undefined,
+            device_id: hbuDeviceId()
           })
         });
         const responseText = await Promise.race([
@@ -6336,7 +6411,8 @@
           arlington_check_completed: result.arlington_check_completed === true,
           arlington_eligible: result.arlington_eligible === true,
           arlington_checked_at: result.arlington_checked_at || null,
-          school: result.school || null
+          school: result.school || null,
+          school_onboarding_completed: result.school_onboarding_completed === true
         };
         saveSession();
         askNotificationPermission();
@@ -7684,8 +7760,57 @@
       if (voiceState.room) void voiceState.room.disconnect();
     });
 
+    async function loadInvites() {
+      const list = document.querySelector("#invite-code-list");
+      const remaining = document.querySelector("#invite-remaining");
+      const status = document.querySelector("#invite-status");
+      list.replaceChildren();
+      if (!account) {
+        remaining.textContent = "0";
+        status.textContent = "Sign in to view your invitations.";
+        return;
+      }
+      status.textContent = "Loading invitations…";
+      try {
+        const result = await adminCall("invites_list");
+        const invites = Array.isArray(result.invites) ? result.invites : [];
+        remaining.textContent = String(Math.min(3, invites.length));
+        if (!invites.length) {
+          const empty = document.createElement("p");
+          empty.className = "app-note";
+          empty.textContent = "You have no unused invitations remaining.";
+          list.append(empty);
+        }
+        for (const invite of invites) {
+          const row = document.createElement("div");
+          row.className = "notification-entry";
+          const code = document.createElement("strong");
+          code.textContent = invite.code;
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "icon-button";
+          copy.textContent = "Copy code";
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(invite.code);
+              status.textContent = "Invitation code copied.";
+            } catch {
+              status.textContent = "Could not copy this code. Select and copy it manually.";
+            }
+          });
+          row.append(code, copy);
+          list.append(row);
+        }
+        status.textContent = invites.length ? "Share a code with one person. Each code can only be used once." : "No invitations remaining.";
+      } catch (error) {
+        remaining.textContent = "—";
+        status.textContent = error.message || "Could not load invitations.";
+      }
+    }
+
     const appHooks = {
       arcade: { open: () => renderGames() },
+      invites: { open: () => { void loadInvites(); } },
       survival: {
         open: () => {
           const survivalFrame = document.querySelector("#survival-app-frame");
@@ -8148,7 +8273,7 @@
     const appCategories = {
       games: ["arcade", "rewards", "leaderboard", "quests", "casino", "pet", "clicker", "achievements", "requests"],
       survival: ["survival"],
-      social: ["chat", "notifications", "voice", "profiles", "friends", "social"],
+      social: ["chat", "invites", "notifications", "voice", "profiles", "friends", "social"],
       tools: ["settings", "notes", "calendar", "music-player", "weather", "files", "desktop", "calculator", "clock", "themes", "browser", "proxy", "paint", "creator", "store", "links", "logs", "owner"]
     };
     function layoutAppGrid() {

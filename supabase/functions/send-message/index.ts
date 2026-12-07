@@ -1844,7 +1844,7 @@ async function signup(req: Request, body: Record<string, unknown>) {
     throw new UserError(err?.message ?? "Could not create the account.", 400);
   }
   await enforceDevice(String(body.username), String(body.password), body.device_id);
-  const schoolProfile = await getArlingtonProfile(req, String(body.username));
+  const schoolProfile = await getArlingtonProfile(req, String(body.username), true);
   return json({ ok: true, username: body.username, ...schoolProfile });
 }
 
@@ -1863,13 +1863,13 @@ function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: n
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-async function getArlingtonProfile(req: Request, username: string) {
+async function getArlingtonProfile(req: Request, username: string, forceCheck = false) {
   let [profile] = await db(
     `accounts?select=arlington_check_completed,arlington_eligible,arlington_checked_at,school,school_onboarding_completed&username=eq.${enc(username)}&limit=1`,
   ) ?? [];
   if (!profile) throw new UserError("Could not load your school settings.", 503);
 
-  if (profile.arlington_check_completed !== true) {
+  if (forceCheck || profile.arlington_check_completed !== true) {
     const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? "")
       .split(",")[0].trim();
     if (ip) {
@@ -1989,7 +1989,7 @@ async function loginAccount(req: Request, body: Record<string, unknown>) {
   }
   if (typeof result !== "string") throw new Error("Login returned an invalid username.");
   await enforceDevice(result, String(body.password), body.device_id);
-  const schoolProfile = await getArlingtonProfile(req, result);
+  const schoolProfile = await getArlingtonProfile(req, result, true);
   return json({ username: result, ...schoolProfile });
 }
 

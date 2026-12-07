@@ -32,7 +32,7 @@
     <nav class="top"><a href="index.html">← Back to HBU</a><span class="pill">Privacy</span></nav>
     <header>
       <h1>HBU Privacy Policy</h1>
-      <p class="date">Last updated: December 5, 2026</p>
+      <p class="date">Last updated: December 7, 2026</p>
       <p>This policy explains what information HBU currently collects, why it is used, and what is known about how it is stored. HBU is a community platform used by students, including people under 13. A parent or legal guardian should review this policy with a child before the child creates an account.</p>
     </header>
 
@@ -53,14 +53,19 @@
       <p><strong>Storage:</strong> HBU stores a bcrypt password hash rather than the readable password. Never share your password with another user.</p>
     </div>
     <div class="item">
-      <h3>Student ID / lunch number</h3>
-      <p><strong>Why:</strong> When provided, it is used for school-community account administration and eligibility checks.</p>
-      <p><strong>Storage:</strong> Stored as text in Supabase. A scheduled database task clears the stored student ID after 10 days. The cleanup runs daily, so removal may occur at the next scheduled run after the 10-day period.</p>
+      <h3>Student ID format check</h3>
+      <p><strong>Why:</strong> Arlington-area accounts are asked to submit a student ID during onboarding. HBU checks only whether the submitted value matches the required format before allowing school selection. This check does not confirm that the person is enrolled at a school.</p>
+      <p><strong>Storage:</strong> The submitted ID is sent to HBU's server for the format check and is not saved to the account or database. HBU stores only a temporary check timestamp, which expires after 30 minutes or is cleared after school selection. Older student ID values collected by previous versions remain subject to the existing scheduled 10-day cleanup.</p>
     </div>
     <div class="item">
       <h3>School and community selection</h3>
       <p><strong>Why:</strong> To place accounts in the appropriate community and apply chat access rules.</p>
-      <p><strong>Storage:</strong> The selected school is stored as readable text in the Supabase database. It is not stored as a hashed integer.</p>
+      <p><strong>Storage:</strong> The selected school is stored as readable text in the Supabase database. It is not stored as a hashed integer. A school selection and a format-only ID check do not prove enrollment.</p>
+    </div>
+    <div class="item">
+      <h3>Invitation codes and inviter relationships</h3>
+      <p><strong>Why:</strong> HBU requires a one-time invitation code to create a new account and uses the inviter relationship to investigate invitation abuse when an invited account is banned.</p>
+      <p><strong>Storage:</strong> HBU stores each invitation code, its creator, whether it has been redeemed, and the account that redeemed it. The inviter username is stored on the new account. Each account starts with three invitations; codes are single-use and are not replenished.</p>
     </div>
     <div class="item">
       <h3>Chat messages and direct messages</h3>
@@ -69,8 +74,8 @@
     </div>
     <div class="item">
       <h3>Technical and security information</h3>
-      <p><strong>Why:</strong> To help operate the service, protect accounts, and investigate suspicious activity.</p>
-      <p><strong>Storage:</strong> HBU records the most recent IP address associated with an account and a last-seen time in Supabase. The IP update is rate-limited to at most once every 10 minutes. The site also uses browser storage for some local settings and session information.</p>
+      <p><strong>Why:</strong> To help operate the service, protect accounts, estimate whether a connection is in the Arlington area, and investigate suspicious activity.</p>
+      <p><strong>Storage:</strong> HBU records the most recent IP address associated with an account and a last-seen time in Supabase. During signup and login, HBU sends the connection IP address to the IPWho.is location service to estimate the connection's approximate area. HBU stores the location-check result and timestamp, not precise GPS coordinates. IP-based estimates can be wrong and do not prove residence or school attendance. The IP update is rate-limited to at most once every 10 minutes. The site also uses browser storage for some local settings and session information.</p>
     </div>
     <div class="item">
       <h3>Voice rooms</h3>
@@ -90,7 +95,7 @@
     <p>HBU can link to or load games and other content operated by third parties. Those providers may collect information under their own privacy policies. HBU does not control their data practices; review their policies before using third-party content.</p>
 
     <h2>4. Data security and retention</h2>
-    <p>HBU uses Supabase for account and chat data. Passwords are hashed, but chat messages and school selections described above are not encrypted end-to-end or stored as cryptographic hashes. HBU does not currently promise a fixed deletion schedule for chat history or IP records. Student IDs are the exception described above and are cleared by a scheduled 10-day retention task.</p>
+    <p>HBU uses Supabase for account, invitation, school-selection and chat data. Passwords are hashed, but chat messages and school selections described above are not encrypted end-to-end or stored as cryptographic hashes. HBU does not currently promise a fixed deletion schedule for chat history or IP records. New student ID format checks do not store the submitted ID; older student ID values collected by earlier versions are cleared by the scheduled 10-day retention task.</p>
 
     <h2>5. Parents and legal guardians</h2>
     <p>Because HBU is used by children, parents or legal guardians should contact HBU before a child uses the service if they have questions about collection or use of the child's information. A parent or legal guardian may request information about, or deletion of, a child's personal information and may ask HBU to stop further collection, subject to applicable law and technical limitations.</p>
