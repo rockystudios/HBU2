@@ -1327,7 +1327,7 @@
           <div class="chat-join" id="chat-join">
             <div class="auth-tabs" role="tablist">
               <button class="icon-button" id="tab-login" type="button" aria-pressed="true">Log in</button>
-              <button class="icon-button" id="tab-signup" type="button" aria-pressed="false">Create account</button>
+              <button class="icon-button" id="tab-signup" type="button" aria-pressed="false" hidden>Create account</button>
             </div>
             <form class="chat-join-form" id="auth-form">
               <label for="auth-username">Username
@@ -6359,8 +6359,25 @@
       }
     }
 
+    async function updateSignupTabVisibility() {
+      // Keep account creation completely absent unless the server verifies this connection is in Arlington.
+      tabSignup.hidden = true;
+      try {
+        const response = await authFetch(`${supabaseAuthFunctionsUrl}/send-message?action=signup_location_check`, {
+          method: "GET",
+          headers: { apikey: supabaseAnonKey }
+        });
+        if (!response.ok) return;
+        const result = await response.json().catch(() => null);
+        tabSignup.hidden = result?.eligible !== true;
+      } catch (error) {
+        console.warn("Could not check signup availability.", error);
+        tabSignup.hidden = true;
+      }
+    }
     tabLogin.addEventListener("click", () => setAuthMode(false));
     tabSignup.addEventListener("click", () => setAuthMode(true));
+    void updateSignupTabVisibility();
     authForm.addEventListener("submit", async event => {
       event.preventDefault();
       const username = authUsername.value.trim();

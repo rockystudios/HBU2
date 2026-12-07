@@ -2061,6 +2061,16 @@ async function loginAccount(req: Request, body: Record<string, unknown>) {
 
 async function handleRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "GET" && new URL(req.url).searchParams.get("action") === "signup_location_check") {
+    try {
+      await requireArlingtonSignupLocation(req);
+      return json({ eligible: true }, 200);
+    } catch (error) {
+      if (error instanceof UserError && error.status === 403) return json({ eligible: false }, 200);
+      console.error("Could not verify signup availability.", error);
+      return json({ eligible: false }, 503);
+    }
+  }
   if (req.method === "GET" && new URL(req.url).searchParams.get("action") === "altcha_challenge") {
     try {
       await requireRateLimit(await requestIpSubject(req), "altcha_challenge", 30, 60);
