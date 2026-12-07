@@ -1905,8 +1905,25 @@ async function getArlingtonProfile(req: Request, username: string, forceCheck = 
           arlington_checked_at: new Date().toISOString(),
         };
       } catch (error) {
-        console.error("One-time Arlington location check could not complete.", error);
+        console.error("Arlington location check could not complete.", error);
+        await db(`accounts?username=eq.${enc(username)}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            arlington_check_completed: false,
+            arlington_eligible: false,
+            arlington_checked_at: null,
+          }),
+        }).catch(() => {});
+        profile = {
+          ...profile,
+          arlington_check_completed: false,
+          arlington_eligible: false,
+          arlington_checked_at: null,
+        };
       }
+    } else if (forceCheck) {
+      profile = { ...profile, arlington_check_completed: false, arlington_eligible: false, arlington_checked_at: null };
     }
   }
   return profile;
