@@ -1367,6 +1367,14 @@
       "emoji": "🟦",
       "image": "games/p/platformer/cover.png",
       "url": "games/p/platformer/index.html"
+    },
+    {
+      "id": "tag",
+      "name": "Tag",
+      "genre": "Other",
+      "emoji": "🎮",
+      "image": "games/t/icon.jpg",
+      "url": "games/t/index.html"
     }
   ]
 }
