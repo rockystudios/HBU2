@@ -1329,6 +1329,7 @@
               <button class="icon-button" id="tab-login" type="button" aria-pressed="true">Log in</button>
               <button class="icon-button" id="tab-signup" type="button" aria-pressed="false">Create account</button>
             </div>
+            <p class="app-note" id="signup-exclusive-note" hidden>HBU is now invite-only. Ask the owner or an existing HBU member for an invitation code to create an account. Existing members can still log in normally.</p>
             <form class="chat-join-form" id="auth-form">
               <label for="auth-username">Username
                 <input id="auth-username" type="text" maxlength="20" autocomplete="username" required>
@@ -2854,6 +2855,7 @@
     const studentIdLabel = document.querySelector("#student-id-label");
     const authInviteCode = document.querySelector("#auth-invite-code");
     const inviteCodeLabel = document.querySelector("#invite-code-label");
+    const signupExclusiveNote = document.querySelector("#signup-exclusive-note");
     const authSubmit = document.querySelector("#auth-submit");
     const authError = document.querySelector("#auth-error");
     function showAuthError(message) {
@@ -4077,6 +4079,7 @@
       studentIdLabel.hidden = true;
       authStudentId.required = false;
       inviteCodeLabel.hidden = !signup;
+      signupExclusiveNote.hidden = !signup;
       authInviteCode.required = signup;
       authSubmit.textContent = signup ? "Create account" : "Log in";
       authPassword.autocomplete = signup ? "new-password" : "current-password";
