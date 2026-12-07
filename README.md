@@ -1,6 +1,8 @@
 # Note: This website will ALWAYS continue even though some dumb ah hackers who know don't what they are doing tried to hack us XD!
 
 # HBU2
+The HBU home page requires users to log in or create an account before using the desktop. New users need an invitation code from an HBU member, and account creation remains restricted to the Arlington area. Saved sessions are verified again on entry. This is a front-end access gate, not protection for directly accessible static files; account data and actions still rely on server-side authentication.
+
 ## Combined Supabase SQL
 
 `supabase/all.sql` contains the combined migrations for HBU2. It is one idempotent transaction for an existing database. Take a recent backup first: it replaces functions and changes data, triggers, policies, and privileges. It requires the existing `public.accounts` and `public.messages` tables, Supabase roles, and an already enabled gateway lockdown with a configured token hash, which it preserves.

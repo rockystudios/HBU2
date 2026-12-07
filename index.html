@@ -250,6 +250,11 @@
     .chat-join-form label { display: grid; gap: 8px; color: #c9c1d8; font-size: 13px; font-weight: 700; }
     .auth-tabs { margin-bottom: 14px; display: flex; gap: 8px; }
     .auth-tabs .icon-button[aria-pressed="true"] { border-color: rgba(192,132,252,.55); color: #e9c9ff; background: rgba(168,85,247,.16); }
+    .entry-gate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: #090711; }
+    .entry-gate[hidden] { display: none; }
+    .entry-card { width: min(100%, 460px); padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 25px 90px rgba(0,0,0,.5); }
+    .entry-card h1 { margin: 0 0 10px; }
+    .entry-card .chat-join-form { max-width: none; }
     .chat-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); }
     .chat-sidebar { padding: 10px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--line); overflow-y: auto; max-height: 520px; }
     .chat-convo { width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 9px; background: none; cursor: pointer; font-size: 13px; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
@@ -995,12 +1000,53 @@
   </script>
 </head>
 <body>
+  <div id="chat-join" class="entry-gate" role="dialog" aria-modal="true" aria-labelledby="entry-title">
+    <div class="entry-card">
+      <h1 id="entry-title">Welcome to HBU</h1>
+      <p>HBU is exclusive. Log in or create an account to continue.</p>
+      <p class="app-note">Need an invite code? Ask an HBU member for one. Account creation is available in the Arlington area.</p>
+      <p class="app-note">Existing accounts may need to re-create their account using the same username and password and an unused invitation code. Your data stays saved.</p>
+      <div class="auth-tabs" role="tablist">
+        <button class="icon-button" id="tab-login" type="button" aria-pressed="true">Log in</button>
+        <button class="icon-button" id="tab-signup" type="button" aria-pressed="false" hidden>Create account</button>
+      </div>
+      <form class="chat-join-form" id="auth-form">
+        <label for="auth-username">Username
+          <input id="auth-username" type="text" maxlength="20" autocomplete="username" required>
+        </label>
+        <label for="auth-password">Password
+          <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required>
+        </label>
+        <label for="auth-invite-code" id="invite-code-label" hidden>Invitation code
+          <input id="auth-invite-code" type="text" maxlength="14" autocomplete="off" spellcheck="false">
+        </label>
+        <label for="auth-student-id" id="student-id-label" hidden>Student ID
+          <input id="auth-student-id" type="text" autocomplete="off">
+        </label>
+        <a href="connection-test.html" target="_blank" rel="noopener noreferrer">Test account connection</a>
+        <button class="button button-primary" id="auth-submit" type="submit">Log in</button>
+      </form>
+      <form class="chat-join-form" id="reset-form" hidden>
+        <p class="app-note" id="reset-note"></p>
+        <label for="reset-password">New password
+          <input id="reset-password" type="password" minlength="6" autocomplete="new-password" required>
+        </label>
+        <label for="reset-confirm">Confirm new password
+          <input id="reset-confirm" type="password" minlength="6" autocomplete="new-password" required>
+        </label>
+        <button class="button button-primary" id="reset-submit" type="submit">Set password and log in</button>
+        <button class="button" id="reset-cancel" type="button">Cancel</button>
+      </form>
+      <p class="auth-error" id="auth-error" role="alert" aria-live="assertive"></p>
+      <p class="app-note" id="auth-progress" role="status" aria-live="polite"></p>
+    </div>
+  </div>
   <dialog class="idea-dialog" id="auto-blank-help-dialog" aria-labelledby="auto-blank-help-title" aria-describedby="auto-blank-help-text">
     <h2 id="auto-blank-help-title">Allow pop-ups for HBU</h2>
     <p id="auto-blank-help-text">Your browser controls pop-up permissions. Use the pop-up blocked icon in the address bar, or open your browser's site settings and allow pop-ups for this site. Then reload HBU. You can also use Open about:blank to try opening it now.</p>
     <button class="button button-primary" id="auto-blank-help-close" type="button">OK</button>
   </dialog>
-  <div id="desktop">
+  <div id="desktop" inert>
     <header class="statusbar">
       <span class="brand"><span class="brand-mark" aria-hidden="true"><img src="assets/logo.jpg" alt="" onerror="this.remove()"><b>✦</b></span><span>HbuOS</span></span>
       <span class="nav-spacer"></span>
@@ -1324,41 +1370,6 @@
           <span class="chat-live" id="chat-live">● Live</span>
         </div>
         <div class="chat">
-          <div class="chat-join" id="chat-join">
-            <div class="auth-tabs" role="tablist">
-              <button class="icon-button" id="tab-login" type="button" aria-pressed="true">Log in</button>
-              <button class="icon-button" id="tab-signup" type="button" aria-pressed="false" hidden>Create account</button>
-            </div>
-            <p class="app-note">Existing accounts may need to re-create their account using the same username and password and an unused invitation code. Your data stays saved. Account creation is available in the Arlington area.</p>
-            <form class="chat-join-form" id="auth-form">
-              <label for="auth-username">Username
-                <input id="auth-username" type="text" maxlength="20" autocomplete="username" required>
-              </label>
-              <label for="auth-password">Password
-                <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required>
-              </label>
-              <label for="auth-invite-code" id="invite-code-label" hidden>Invitation code
-                <input id="auth-invite-code" type="text" maxlength="14" autocomplete="off" spellcheck="false">
-              </label>
-              <label for="auth-student-id" id="student-id-label" hidden>Student ID
-                <input id="auth-student-id" type="text" autocomplete="off">
-              </label>
-              <a href="connection-test.html" target="_blank" rel="noopener noreferrer">Test account connection</a>
-              <button class="button button-primary" id="auth-submit" type="submit">Log in</button>
-              <p class="auth-error" id="auth-error" role="alert" aria-live="assertive"></p>
-            </form>
-            <form class="chat-join-form" id="reset-form" hidden>
-              <p class="app-note" id="reset-note"></p>
-              <label for="reset-password">New password
-                <input id="reset-password" type="password" minlength="6" autocomplete="new-password" required>
-              </label>
-              <label for="reset-confirm">Confirm new password
-                <input id="reset-confirm" type="password" minlength="6" autocomplete="new-password" required>
-              </label>
-              <button class="button button-primary" id="reset-submit" type="submit">Set password and log in</button>
-              <button class="button" id="reset-cancel" type="button">Cancel</button>
-            </form>
-          </div>
           <div id="chat-room" hidden>
             <div class="chat-bar">
               <span>Signed in as <strong id="chat-user"></strong></span>
@@ -2870,6 +2881,7 @@
     const inviteCodeLabel = document.querySelector("#invite-code-label");
     const authSubmit = document.querySelector("#auth-submit");
     const authError = document.querySelector("#auth-error");
+    const authProgress = document.querySelector("#auth-progress");
     function showAuthError(message) {
       const text = String(message || "Something went wrong while contacting the account service.");
       authError.textContent = text;
@@ -4105,6 +4117,7 @@
       authSubmit.textContent = signup ? "Create account" : "Log in";
       authPassword.autocomplete = signup ? "new-password" : "current-password";
       messageStatus.textContent = "";
+      authProgress.textContent = "";
     }
 
     const convoKey = convo => convo.toLowerCase();
@@ -5614,6 +5627,10 @@
     }
 
     function showChat() {
+      const reopeningGate = !account && chatJoin.hidden;
+      chatJoin.hidden = Boolean(account);
+      document.querySelector("#desktop").inert = !account;
+      if (reopeningGate) authUsername.focus();
       updateInviteAppVisibility();
       updateOwnerApp();
       if (notificationReady) renderNotifications(false);
@@ -5637,7 +5654,6 @@
           pill.dataset.presence = "checking";
         }
       }
-      chatJoin.hidden = Boolean(account);
       chatRoom.hidden = !account;
       window.clearInterval(chatTimer);
       window.clearInterval(chatExtrasTimer);
@@ -6409,9 +6425,11 @@
       if (!username || !password) return;
       clearAuthError();
       authSubmit.disabled = true;
-      // Keep the login/signup tabs available while the request is running.
+      tabLogin.disabled = true;
+      tabSignup.disabled = true;
       authSubmit.textContent = signupMode ? "Creating account..." : "Logging in...";
       messageStatus.textContent = signupMode ? "Creating your account..." : "Logging in...";
+      authProgress.textContent = messageStatus.textContent;
       let accountCreated = false;
       try {
         const response = await authFetch(`${supabaseAuthFunctionsUrl}/send-message`, {
@@ -6470,7 +6488,9 @@
         askNotificationPermission();
         authForm.reset();
         messageStatus.textContent = "";
+        authProgress.textContent = "";
         showChat();
+        route();
       } catch (error) {
         console.error("Could not sign in.", error);
         if (!signupMode && /^Re-create your account using the same username and password/i.test(error?.message || "")) {
@@ -6482,6 +6502,9 @@
         showAuthError(detail);
       } finally {
         authSubmit.disabled = false;
+        tabLogin.disabled = false;
+        tabSignup.disabled = false;
+        authProgress.textContent = "";
         authSubmit.textContent = signupMode ? "Create account" : "Log in";
       }
     });
@@ -6512,23 +6535,23 @@
     resetForm.addEventListener("submit", async event => {
       event.preventDefault();
       if (resetPassword.value !== resetConfirm.value) {
-        messageStatus.textContent = "The two passwords do not match.";
+        showAuthError("The two passwords do not match.");
         return;
       }
       resetSubmit.disabled = true;
-      messageStatus.textContent = "Setting your new password...";
+      clearAuthError();
+      authProgress.textContent = "Setting your new password...";
       try {
         const realName = await rpc("hbu_reset_password", { p_username: resetUsername, p_new: resetPassword.value });
-        account = { username: realName, password: resetPassword.value };
-        saveSession();
-        askNotificationPermission();
-        authForm.reset();
+        const newPassword = resetPassword.value;
         endPasswordReset();
-        messageStatus.textContent = "";
-        showChat();
-        showToast("Password changed. You're logged in.");
+        setAuthMode(false);
+        authUsername.value = realName;
+        authPassword.value = newPassword;
+        authForm.requestSubmit();
       } catch (error) {
-        messageStatus.textContent = error.message;
+        authProgress.textContent = "";
+        showAuthError(error.message);
       } finally {
         resetSubmit.disabled = false;
       }
@@ -7229,6 +7252,8 @@
       clearOwnerAi();
       account = null;
       arlingtonProfile = null;
+      closeArlingtonPrompt();
+      stopGame();
       updateInviteAppVisibility();
       closeApp("owner");
       closeApp("owner-game-test");
@@ -7417,9 +7442,13 @@
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && chatBox.classList.contains("chat-full")) setChatFull(false);
     });
+    let savedAccount = null;
     try {
       account = JSON.parse(sessionStorage.getItem(sessionKey));
       if (!account || typeof account.username !== "string" || typeof account.password !== "string" || account.offline) account = null;
+      savedAccount = account;
+      account = null;
+      saveSession();
     } catch (error) {
       account = null;
     }
@@ -10698,6 +10727,7 @@
     }
 
     function route() {
+      if (!account) return;
       const match = location.hash.match(/^#play\/(.+)$/);
       const game = match && games.find(item => item.id === match[1]);
       if (game) {
@@ -10771,6 +10801,13 @@
     window.addEventListener("hashchange", route);
     showChat();
     route();
+    if (savedAccount) {
+      authUsername.value = savedAccount.username;
+      authPassword.value = savedAccount.password;
+      authForm.requestSubmit();
+    } else {
+      authUsername.focus();
+    }
   </script>
   <script src="js/desktop-tools.js"></script>
 </body>

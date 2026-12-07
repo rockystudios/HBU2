@@ -20,7 +20,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   let focused = false;
   const timers = [];
   const element = id => elements[id] ||= {
-    hidden: false, textContent: "", handlers: {}, open: false,
+    hidden: id === "#chat-join", textContent: "", handlers: {}, open: false,
     addEventListener(type, handler) { this.handlers[type] = handler; },
     click() { this.handlers.click(); },
     showModal() { this.open = true; },
@@ -53,6 +53,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   const documentHandlers = {};
   const win = {
     location: { href: "https://example.com/HBU2/index.html?mode=1#games" },
+    matchMedia: () => ({ matches: false }),
     open: (...args) => { opened.push(args); return blockOpen ? null : tab; },
     close() { originalCloseAttempts++; if (closeSucceeds) this.closed = true; },
     setTimeout(handler) { timers.push(handler); },
@@ -61,6 +62,7 @@ function setup({ stored = {}, embedded = false, blocked = false, storageFails = 
   win.top = embedded ? {} : win;
   const ctx = {
     window: win,
+    navigator: { userAgent: "desktop" },
     document: {
       querySelector: id => id === 'link[rel="icon"]' ? { href: "https://example.com/HBU2/assets/logo.jpg" } : element(id),
       addEventListener: (type, handler) => {
@@ -166,6 +168,16 @@ test("retry uses real clicks only and leaves settings accessible", () => {
   t.clickPage();
   assert.equal(t.opened.length, 1);
   assert.equal(t.store[key], "1");
+});
+
+test("login screen interactions do not trigger about:blank retries", () => {
+  const t = setup({ blocked: true });
+  t.element("#chat-join").hidden = false;
+  t.clickPage();
+  assert.equal(t.opened.length, 1);
+  t.element("#chat-join").hidden = true;
+  t.clickPage();
+  assert.equal(t.opened.length, 2);
 });
 
 test("clicks on the original page open another tab after a successful opening", () => {
