@@ -34,7 +34,56 @@ create extension if not exists pgcrypto with schema extensions;
 
 -- accounts: username, password, student_id
 alter table public.accounts add column if not exists student_id text;
-alter table public.accounts alter column student_id type text using student_id::text;
+do $student_id_type$
+declare
+  student_id_attnum smallint;
+  column_type oid;
+  trigger_row record;
+  trigger_names text[] := array[]::text[];
+  trigger_definitions text[] := array[]::text[];
+  trigger_states "char"[] := array[]::"char"[];
+  trigger_index integer;
+begin
+  select a.attnum, a.atttypid into student_id_attnum, column_type
+    from pg_attribute a
+   where a.attrelid = 'public.accounts'::regclass
+     and a.attname = 'student_id'
+     and not a.attisdropped;
+
+  if column_type <> 'text'::regtype then
+    for trigger_row in
+      select t.tgname, pg_get_triggerdef(t.oid) as definition, t.tgenabled
+        from pg_trigger t
+        join pg_depend d
+          on d.classid = 'pg_trigger'::regclass
+         and d.objid = t.oid
+         and d.refclassid = 'pg_class'::regclass
+         and d.refobjid = 'public.accounts'::regclass
+         and d.refobjsubid = student_id_attnum
+       where not t.tgisinternal
+    loop
+      trigger_names := array_append(trigger_names, trigger_row.tgname);
+      trigger_definitions := array_append(trigger_definitions, trigger_row.definition);
+      trigger_states := array_append(trigger_states, trigger_row.tgenabled);
+      execute format('drop trigger %I on public.accounts', trigger_row.tgname);
+    end loop;
+
+    alter table public.accounts alter column student_id type text using student_id::text;
+
+    for trigger_index in 1..coalesce(array_length(trigger_names, 1), 0)
+    loop
+      execute trigger_definitions[trigger_index];
+      if trigger_states[trigger_index] = 'D' then
+        execute format('alter table public.accounts disable trigger %I', trigger_names[trigger_index]);
+      elsif trigger_states[trigger_index] = 'R' then
+        execute format('alter table public.accounts enable replica trigger %I', trigger_names[trigger_index]);
+      elsif trigger_states[trigger_index] = 'A' then
+        execute format('alter table public.accounts enable always trigger %I', trigger_names[trigger_index]);
+      end if;
+    end loop;
+  end if;
+end;
+$student_id_type$;
 -- Student ID is collected after account creation; it may be null until then.
 alter table public.accounts alter column student_id drop not null;
 create unique index if not exists accounts_username_key on public.accounts (lower(username));
@@ -2420,1379 +2469,11 @@ end;
 $$;
 
 create or replace function public.hbu_device_attach(p_username text, p_password text, p_device_id text)
-returns void language plpgsql security definer set search_path = public, extensions as $
-declare who text;
-begin
-  who := public.hbu_login(p_username, p_password);
-  if coalesce(p_device_id, '') !~ '^[a-f0-9-]{36}
-
-create or replace function public.hbu_owner_device_ban(p_username text, p_password text, p_target_username text, p_reason text default null)
-returns integer language plpgsql security definer set search_path = public, extensions as $$
-declare who text; affected integer;
-begin
-  who := public.hbu_login(p_username, p_password);
-  if lower(who) <> 'rocky' then raise exception 'Only the owner can device-ban accounts.'; end if;
-  update hbu_devices d set banned = true, ban_reason = left(coalesce(p_reason, 'Owner device ban'), 200), banned_at = now()
-  where d.device_id in (
-    select da.device_id from hbu_device_accounts da where lower(da.username) = lower(trim(p_target_username))
-  );
-  get diagnostics affected = row_count;
-  if affected = 0 then raise exception 'No registered device was found for that username.'; end if;
-  return affected;
-end;
-$$;
-
-create or replace function public.hbu_presence_ping(p_username text, p_password text, p_device_id text default null)
-returns integer language plpgsql security definer set search_path = public, extensions as $$
-declare who text; n integer;
-begin
-  who := public.hbu_login(p_username, p_password);
-  insert into hbu_presence(username, last_seen) values (who, now())
-  on conflict (username) do update set last_seen = excluded.last_seen;
-  delete from hbu_presence where last_seen < now() - interval '3 minutes';
-  select count(*) into n from hbu_presence where last_seen >= now() - interval '2 minutes';
-  return n;
-end;
-$$;
-
-revoke all on function public.hbu_device_signup_check(text,text) from public;
-revoke all on function public.hbu_device_attach(text,text,text) from public;
-revoke all on function public.hbu_owner_device_ban(text,text,text,text) from public;
-revoke all on function public.hbu_presence_ping(text,text,text) from public;
-grant execute on function public.hbu_device_signup_check(text,text),
-  public.hbu_device_attach(text,text,text),
-  public.hbu_owner_device_ban(text,text,text,text),
-  public.hbu_presence_ping(text,text,text) to anon, authenticated;
-grant execute on function public.hbu_presence_ping(text,text,text) to service_role;
-notify pgrst, 'reload schema';
-
--- ========== presence-service-role.sql ==========
--- Run after device-security.sql so the Edge Function can call this authenticated RPC.
-do $$
-begin
-  if to_regprocedure('public.hbu_presence_ping(text,text,text)') is null then
-    raise exception 'Install supabase/device-security.sql before presence-service-role.sql.';
-  end if;
-end;
-$$;
-
-grant execute on function public.hbu_presence_ping(text,text,text) to service_role;
-notify pgrst, 'reload schema';
-
--- ========== commands.sql ==========
--- Run once in the Supabase SQL editor, then redeploy the send-message function.
--- Adds the settings table used by the /lock, /unlock and /slowmode commands.
-
-create table if not exists public.chat_settings (
-  key text primary key,
-  value text not null
-);
-alter table public.chat_settings enable row level security;
-revoke all on public.chat_settings from anon, authenticated;
-
-notify pgrst, 'reload schema';
-
--- ========== mod-bot.sql ==========
--- Run once in the Supabase SQL editor, after accounts-and-dms.sql.
--- Adds chat bans and a moderation log, and forces all sending through the
--- send-message Edge Function (mod-bot) by locking the old hbu_send function.
-
-alter table public.accounts add column if not exists banned_until timestamptz;
-alter table public.accounts add column if not exists ban_reason text;
-
-create table if not exists public.mod_log (
-  id bigint generated always as identity primary key,
-  created_at timestamptz not null default now(),
-  username text,
-  receiver text,
-  original text,
-  edited text,
-  action text,
-  reason text
-);
-alter table public.mod_log enable row level security;
-revoke all on public.mod_log from anon, authenticated;
-
-revoke execute on function public.hbu_send(text, text, text, text) from public, anon, authenticated;
-grant execute on function public.hbu_send(text, text, text, text) to service_role;
-
-notify pgrst, 'reload schema';
-
--- Handy admin commands:
---   Unban:      update accounts set banned_until = null, ban_reason = null where username = 'someone';
---   Ban 1 week: update accounts set banned_until = now() + interval '7 days', ban_reason = 'reason' where username = 'someone';
---   Review:     select * from mod_log order by created_at desc limit 50;
-
--- ========== bot-abuse.sql ==========
--- Run once in the Supabase SQL editor, then redeploy the send-message function.
--- Lets moderators block a user from talking to mod-bot. mod-bot also blocks
--- people automatically after 3 spam attempts until a moderator restores them.
-
-alter table public.accounts add column if not exists bot_banned boolean not null default false;
-alter table public.accounts add column if not exists bot_strikes integer not null default 0;
-
-notify pgrst, 'reload schema';
-
--- Handy admin commands:
---   List blocked:  select username from accounts where bot_banned;
---   Restore:       update accounts set bot_banned = false, bot_strikes = 0 where lower(username) = 'someone';
-
--- ========== word-filter.sql ==========
--- Run once in the Supabase SQL editor, then redeploy the send-message function.
--- Chat messages are no longer checked by AI. Instead, any word or phrase in this
--- table is replaced with *** (moderators add, edit and delete them in the chat's
--- admin panel).
-
-create table if not exists public.banned_words (
-  id bigint generated always as identity primary key,
-  word text not null,
-  created_by text,
-  created_at timestamptz not null default now()
-);
-create unique index if not exists banned_words_word_key on public.banned_words (lower(word));
-
-alter table public.banned_words enable row level security;
-revoke all on public.banned_words from anon, authenticated;
-
--- A few starters. Edit or delete them from the admin panel.
-insert into public.banned_words (word, created_by) values
-  ('fuck', 'setup'), ('shit', 'setup'), ('bitch', 'setup'), ('asshole', 'setup'),
-  ('dick', 'setup'), ('pussy', 'setup'), ('porn', 'setup'), ('cock', 'setup')
-on conflict do nothing;
-
-notify pgrst, 'reload schema';
-
--- ========== typing.sql ==========
--- "Someone is typing…" for the main chat. Run once in the Supabase SQL editor. No Edge Function change needed.
-
-create table if not exists public.typing (
-  username text primary key,
-  at timestamptz not null default now()
-);
-alter table public.typing enable row level security;
-revoke all on public.typing from anon, authenticated;
-
-create or replace function public.hbu_typing_ping(p_username text, p_password text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
 declare who text;
 begin
   who := public.hbu_login(p_username, p_password);
-  insert into typing (username, at) values (who, now())
-  on conflict (username) do update set at = now();
-end;
-$$;
-
-create or replace function public.hbu_typing_who(p_username text, p_password text)
-returns table (username text)
-language plpgsql security definer set search_path = public, extensions as $$
-declare who text;
-begin
-  who := public.hbu_login(p_username, p_password);
-  return query select t.username from typing t where t.at > now() - interval '4 seconds' and t.username <> who order by t.at desc limit 5;
-end;
-$$;
-
-grant execute on function public.hbu_typing_ping(text, text), public.hbu_typing_who(text, text) to anon, authenticated;
-notify pgrst, 'reload schema';
-
--- ========== notifications.sql ==========
--- Inbox summary for notifications and "most recent chat first" ordering.
--- Run once in the Supabase SQL editor. No Edge Function change is needed.
-
-create or replace function public.hbu_inbox(p_username text, p_password text)
-returns table (partner text, last_at timestamptz, last_user text, last_message text)
-language plpgsql security definer set search_path = public, extensions as $$
-declare me text;
-begin
-  select username into me from accounts
-   where lower(username) = lower(p_username) and password = crypt(p_password, password);
-  if me is null then raise exception 'Wrong username or password'; end if;
-  return query
-    select distinct on (p)
-           p, m.created_at, m."user", m.message
-      from (
-        select case when m2."user" = me then m2.receiver else m2."user" end as p, m2.id
-          from messages m2
-         where m2.receiver <> 'everyone' and (m2."user" = me or m2.receiver = me)
-      ) x
-      join messages m on m.id = x.id
-     order by p, m.created_at desc;
-end;
-$$;
-
-grant execute on function public.hbu_inbox(text, text) to anon, authenticated;
-
-notify pgrst, 'reload schema';
-
--- ========== logs.sql ==========
--- Update logs. Run once in the Supabase SQL editor. Safe to run again. No Edge Function change.
-create table if not exists public.update_logs (
-  id bigint generated always as identity primary key,
-  title text not null,
-  body text not null default '',
-  created_at timestamptz not null default now()
-);
-alter table public.update_logs enable row level security;
-
--- Everyone can read the logs (no login needed).
-create or replace function public.hbu_logs_get() returns table (id bigint, title text, body text, created_at timestamptz)
-language sql security definer set search_path = public as $$
-  select l.id, l.title, l.body, l.created_at from update_logs l order by l.created_at desc, l.id desc limit 100;
-$$;
-
--- Only rocky can add or remove logs.
-create or replace function public.hbu_log_add(p_username text, p_password text, p_title text, p_body text)
-returns bigint language plpgsql security definer set search_path = public, extensions as $$
-declare who text; t text := trim(coalesce(p_title, '')); b text := trim(coalesce(p_body, '')); new_id bigint;
-begin
-  who := public.hbu_login(p_username, p_password);
-  if lower(who) <> 'rocky' then raise exception 'Only the owner can add logs.'; end if;
-  if length(t) < 1 or length(t) > 80 then raise exception 'Give the log a title (up to 80 characters).'; end if;
-  if length(b) > 2000 then raise exception 'That log is too long (2000 characters max).'; end if;
-  insert into update_logs (title, body) values (t, b) returning id into new_id;
-  return new_id;
-end;
-$$;
-
-create or replace function public.hbu_log_delete(p_username text, p_password text, p_id bigint)
-returns void language plpgsql security definer set search_path = public, extensions as $$
-declare who text;
-begin
-  who := public.hbu_login(p_username, p_password);
-  if lower(who) <> 'rocky' then raise exception 'Only the owner can remove logs.'; end if;
-  delete from update_logs where id = p_id;
-end;
-$$;
-
-grant execute on function public.hbu_logs_get(), public.hbu_log_add(text, text, text, text), public.hbu_log_delete(text, text, bigint) to anon, authenticated;
-notify pgrst, 'reload schema';
-
--- ========== soft-delete.sql ==========
--- Deleted messages are hidden, not erased. Run once in the Supabase SQL editor. Safe to run again.
--- Redeploy the send-message Edge Function afterwards (Verify JWT off).
-alter table public.messages add column if not exists deleted_at timestamptz;
-alter table public.messages add column if not exists deleted_by text;
-
--- Hidden messages disappear for everyone reading the main chat.
-drop policy if exists "read main chat" on public.messages;
-create policy "read main chat" on public.messages for select using (receiver = 'everyone' and deleted_at is null);
-
-create index if not exists messages_deleted_idx on public.messages (deleted_at desc) where deleted_at is not null;
-notify pgrst, 'reload schema';
-
--- ========== chat-text-color.sql ==========
--- Optional per-message text colors for global chat.
--- Run once in the Supabase SQL editor.
-alter table public.messages add column if not exists text_color text;
-alter table public.messages drop constraint if exists messages_text_color_format;
-alter table public.messages add constraint messages_text_color_format
-  check (text_color is null or text_color ~ '^#[0-9A-Fa-f]{6}$');
-notify pgrst, 'reload schema';
-
--- ========== message-archives.sql ==========
--- Archive global chat messages beyond the newest 100. Private messages are untouched.
--- Run in the Supabase SQL editor after deploying the updated Edge Function.
-create table if not exists public.hbu_message_archives (
-  id bigint generated always as identity primary key,
-  created_at timestamptz not null default now(),
-  message_count integer not null,
-  messages jsonb not null
-);
-
-alter table public.hbu_message_archives enable row level security;
-revoke all on public.hbu_message_archives from public, anon, authenticated;
-grant select, delete on public.hbu_message_archives to service_role;
-
-create table if not exists public.hbu_archive_settings (
-  singleton boolean primary key default true check (singleton),
-  auto_delete boolean not null default false,
-  active_archive_id bigint
-);
-alter table public.hbu_archive_settings add column if not exists active_archive_id bigint;
-insert into public.hbu_archive_settings (singleton) values (true) on conflict do nothing;
-alter table public.hbu_archive_settings enable row level security;
-revoke all on public.hbu_archive_settings from public, anon, authenticated;
-
-create or replace function public.hbu_archive_auto_delete_get()
-returns boolean language sql security definer set search_path = pg_catalog, public as $$
-  select auto_delete from public.hbu_archive_settings where singleton = true
-$$;
-
-create or replace function public.hbu_archive_auto_delete_set(p_enabled boolean)
-returns integer language plpgsql security definer set search_path = pg_catalog, public as $$
-declare deleted integer := 0; active_id bigint;
-begin
-  if p_enabled is null then raise exception 'An enabled setting is required.'; end if;
-  perform pg_advisory_xact_lock(794627104);
-  update public.hbu_archive_settings set auto_delete = p_enabled where singleton = true;
-  if p_enabled then
-    select id into active_id from public.hbu_message_archives
-     order by (id = (select active_archive_id from public.hbu_archive_settings where singleton = true)) desc nulls last, id desc
-     limit 1;
-    update public.hbu_archive_settings set active_archive_id = active_id where singleton = true;
-    delete from public.hbu_message_archives
-     where id <> active_id;
-    get diagnostics deleted = row_count;
-  end if;
-  return deleted;
-end;
-$$;
-revoke all on function public.hbu_archive_auto_delete_get(), public.hbu_archive_auto_delete_set(boolean) from public, anon, authenticated;
-grant execute on function public.hbu_archive_auto_delete_get(), public.hbu_archive_auto_delete_set(boolean) to service_role;
-
-create index if not exists hbu_messages_global_archive_idx
-  on public.messages (created_at desc nulls last, id desc)
-  where receiver = 'everyone';
-
-create or replace function public.hbu_archive_old_messages()
-returns trigger
-language plpgsql
-security definer
-set search_path = pg_catalog, public
-as $$
-declare
-  archived jsonb;
-  archived_count integer;
-  archive_id bigint;
-begin
-  if new.receiver <> 'everyone' then
-    return new;
-  end if;
-
-  perform pg_advisory_xact_lock(794627104);
-
-  with old_ids as (
-    select id
-      from public.messages
-     where receiver = 'everyone'
-     order by created_at desc nulls last, id desc
-     offset 100
-  ), removed as (
-    delete from public.messages m
-     using old_ids
-     where m.id = old_ids.id
-     returning m.*
-  )
-  select jsonb_agg(to_jsonb(removed) order by created_at, id), count(*)::integer
-    into archived, archived_count
-    from removed;
-
-  if archived_count > 0 then
-    select id into archive_id
-      from public.hbu_message_archives
-     where message_count + archived_count <= 100
-     order by id desc
-     limit 1
-     for update;
-    if archive_id is null then
-      insert into public.hbu_message_archives (message_count, messages)
-      values (archived_count, archived) returning id into archive_id;
-    else
-      update public.hbu_message_archives
-         set messages = messages || archived,
-             message_count = message_count + archived_count
-       where id = archive_id;
-    end if;
-    update public.hbu_archive_settings set active_archive_id = archive_id where singleton = true;
-  end if;
-  if (select auto_delete from public.hbu_archive_settings where singleton = true) then
-    delete from public.hbu_message_archives
-     where id <> (select active_archive_id from public.hbu_archive_settings where singleton = true);
-  end if;
-  return new;
-end;
-$$;
-
-revoke all on function public.hbu_archive_old_messages() from public, anon, authenticated;
-drop trigger if exists hbu_archive_old_messages on public.messages;
-create trigger hbu_archive_old_messages
-  after insert on public.messages
-  for each row execute function public.hbu_archive_old_messages();
-
-notify pgrst, 'reload schema';
-
--- ========== role-policy-acceptance.sql ==========
--- HBU Staff Abuse & Consequences Policy acceptance.
--- Run once in the Supabase SQL Editor. Safe to run more than once.
--- Only the send-message Edge Function service role should read or write this table.
-
-create table if not exists public.role_policy_acceptances (
-  username text primary key,
-  role_name text not null,
-  policy_version text not null,
-  accepted_at timestamptz not null default now()
-);
-
-alter table public.role_policy_acceptances enable row level security;
-revoke all on public.role_policy_acceptances from anon, authenticated;
-grant all on public.role_policy_acceptances to service_role;
-
-create index if not exists role_policy_acceptances_version_idx
-  on public.role_policy_acceptances (policy_version, role_name);
-
-notify pgrst, 'reload schema';
-
--- ========== advertising.sql ==========
--- HBU direct advertising requests and approved home-screen ad.
--- Run once in the Supabase SQL editor. Deploy the updated send-message Edge Function
--- so the Owner app can review requests.
-
-create table if not exists public.hbu_ad_requests (
-  id bigint generated by default as identity primary key,
-  advertiser_name text not null,
-  contact text not null,
-  image_data text not null,
-  target_url text not null,
-  duration_days integer not null check (duration_days between 1 and 30),
-  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'expired')),
-  requested_at timestamptz not null default now(),
-  starts_at timestamptz,
-  expires_at timestamptz,
-  reviewed_at timestamptz,
-  reviewed_by text,
-  submitted_by text,
-  ip_address text
-);
-
-alter table public.hbu_ad_requests add column if not exists submitted_by text;
-alter table public.hbu_ad_requests add column if not exists ip_address text;
-
-create index if not exists hbu_ad_requests_status_requested_idx
-  on public.hbu_ad_requests (status, requested_at desc);
-create index if not exists hbu_ad_requests_contact_requested_idx
-  on public.hbu_ad_requests (lower(contact), requested_at desc);
-
-alter table public.hbu_ad_requests enable row level security;
-revoke all on public.hbu_ad_requests from anon, authenticated;
-grant all on public.hbu_ad_requests to service_role;
-grant usage, select on sequence public.hbu_ad_requests_id_seq to service_role;
-
-create or replace function public.hbu_submit_ad(
-  p_advertiser_name text,
-  p_contact text,
-  p_image_data text,
-  p_target_url text,
-  p_duration_days integer
-)
-returns bigint
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare new_id bigint;
-begin
-  if length(trim(coalesce(p_advertiser_name, ''))) < 2
-     or length(trim(p_advertiser_name)) > 60 then
-    raise exception 'Enter an advertiser or business name (2-60 characters).';
-  end if;
-  if length(trim(coalesce(p_contact, ''))) < 3
-     or length(trim(p_contact)) > 160 then
-    raise exception 'Enter contact information (3-160 characters).';
-  end if;
-  if p_image_data is null
-     or length(p_image_data) > 900000
-     or p_image_data !~ '^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$' then
-    raise exception 'Upload a PNG, JPG, WEBP, or GIF image no larger than 650 KB.';
-  end if;
-  if p_target_url is null
-     or length(p_target_url) > 2048
-     or p_target_url !~ '^https://[^[:space:]]+$' then
-    raise exception 'The ad destination must be a valid HTTPS link.';
-  end if;
-  if p_duration_days is null or p_duration_days < 1 or p_duration_days > 30 then
-    raise exception 'Choose an ad duration from 1 to 30 days.';
-  end if;
-  if (select count(*) from public.hbu_ad_requests
-      where lower(contact) = lower(trim(p_contact))
-        and requested_at > now() - interval '24 hours') >= 3 then
-    raise exception 'This contact has already submitted 3 requests in the last 24 hours.';
-  end if;
-
-  insert into public.hbu_ad_requests
-    (advertiser_name, contact, image_data, target_url, duration_days)
-  values
-    (trim(p_advertiser_name), trim(p_contact), p_image_data, trim(p_target_url), p_duration_days)
-  returning id into new_id;
-  return new_id;
-end;
-$$;
-
-create or replace function public.hbu_get_active_ad()
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = public, extensions
-as $$
-declare result jsonb;
-begin
-  select jsonb_build_object(
-    'id', id,
-    'advertiser_name', advertiser_name,
-    'image_data', image_data,
-    'target_url', target_url,
-    'starts_at', starts_at,
-    'expires_at', expires_at
-  )
-  into result
-  from public.hbu_ad_requests
-  where status = 'approved'
-    and starts_at <= now()
-    and expires_at > now()
-  order by starts_at desc, id desc
-  limit 1;
-  return result;
-end;
-$$;
-
-revoke all on function public.hbu_submit_ad(text, text, text, text, integer) from public;
-revoke all on function public.hbu_get_active_ad() from public;
-revoke execute on function public.hbu_submit_ad(text, text, text, text, integer) from anon, authenticated;
-grant execute on function public.hbu_get_active_ad() to anon, authenticated;
-
-notify pgrst, 'reload schema';
-
--- ========== altcha.sql ==========
--- Run after deploying send-message with ALTCHA signup verification.
--- Set ALTCHA_HMAC_SECRET in the Edge Function secrets before enabling signup.
-create table if not exists public.hbu_altcha_used_challenges (
-  signature text primary key,
-  expires_at timestamptz not null
-);
-
-alter table public.hbu_altcha_used_challenges enable row level security;
-revoke all on public.hbu_altcha_used_challenges from public, anon, authenticated;
-grant select, insert, delete on public.hbu_altcha_used_challenges to service_role;
-
--- Route account creation through send-message so it can verify ALTCHA.
-revoke execute on function public.hbu_signup(text, text, text) from anon, authenticated, public;
-grant execute on function public.hbu_signup(text, text, text) to service_role;
-
--- ========== image-verification.sql ==========
--- Run before deploying send-message with image signup verification.
-create table if not exists public.hbu_image_challenges (
-  id uuid primary key,
-  answer_signature text not null,
-  expires_at timestamptz not null
-);
-
-alter table public.hbu_image_challenges enable row level security;
-revoke all on public.hbu_image_challenges from public, anon, authenticated;
-grant select, insert, delete on public.hbu_image_challenges to service_role;
-
--- Account creation must remain behind the Edge Function.
-revoke execute on function public.hbu_signup(text, text, text) from public, anon, authenticated;
-grant execute on function public.hbu_signup(text, text, text) to service_role;
-
--- ========== platformer-rooms.sql ==========
--- Online multiplayer rooms for the platformer.
--- Room membership is enforced by the Edge Function using hashed, per-seat tokens.
--- Browser clients must never access this table directly.
-create table if not exists public.platformer_rooms (
-  room_code text primary key check (room_code ~ '^[A-Z0-9]{6}$'),
-  is_public boolean not null default false,
-  level_name text not null,
-  level_data jsonb not null,
-  status text not null default 'waiting' check (status in ('waiting','playing','closed')),
-  host_token_hash text not null,
-  guest_token_hash text,
-  host_state jsonb not null default '{}'::jsonb,
-  guest_state jsonb not null default '{}'::jsonb,
-  host_seen_at timestamptz not null default now(),
-  guest_seen_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '2 hours')
-);
-
-alter table public.platformer_rooms enable row level security;
-revoke all on table public.platformer_rooms from anon, authenticated;
-grant all on table public.platformer_rooms to service_role;
-
--- ========== hbu-survival.sql ==========
--- HBU Survival shared-world multiplayer and player saves.
--- Run this once in Supabase SQL Editor AFTER supabase/accounts-and-dms.sql.
--- The browser calls this only through the HBU2 Cloudflare gateway.
-
-DO $$
-BEGIN
-  IF to_regprocedure('public.hbu_login(text,text)') IS NULL THEN
-    RAISE EXCEPTION 'Install supabase/accounts-and-dms.sql before hbu-survival.sql; public.hbu_login(text,text) is missing.';
-  END IF;
-END;
-$$;
-
-CREATE TABLE IF NOT EXISTS public.hbu_survival_players (
-  username text PRIMARY KEY,
-  x double precision NOT NULL DEFAULT 1200,
-  y double precision NOT NULL DEFAULT 900,
-  yaw double precision NOT NULL DEFAULT 0,
-  health numeric NOT NULL DEFAULT 100,
-  hunger numeric NOT NULL DEFAULT 100,
-  thirst numeric NOT NULL DEFAULT 100,
-  inventory jsonb NOT NULL DEFAULT '{"wood":0,"stone":0,"berries":0,"fiber":0}'::jsonb,
-  crafted jsonb NOT NULL DEFAULT '{"axe":0,"pickaxe":0,"torch":0,"hammer":0,"walls":0}'::jsonb,
-  last_seen timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT hbu_survival_players_inventory_object CHECK (jsonb_typeof(inventory) = 'object'),
-  CONSTRAINT hbu_survival_players_crafted_object CHECK (jsonb_typeof(crafted) = 'object')
-);
-
-CREATE INDEX IF NOT EXISTS hbu_survival_players_last_seen_idx
-  ON public.hbu_survival_players (last_seen DESC);
-
--- Separate existing first-time accounts that were previously stacked at the
--- shared default spawn. The coordinates are stable for each username.
-WITH default_spawn_players AS (
-  SELECT username, row_number() OVER (ORDER BY username) - 1 AS spawn_slot
-  FROM public.hbu_survival_players
-  WHERE x = 1200 AND y = 900
-)
-UPDATE public.hbu_survival_players AS player
-SET
-  x = 1200 + ((default_spawn_players.spawn_slot % 9) - 4) * 72,
-  y = 900 + ((default_spawn_players.spawn_slot / 9) - 4) * 72,
-  updated_at = now()
-FROM default_spawn_players
-WHERE player.username = default_spawn_players.username;
-
-CREATE TABLE IF NOT EXISTS public.hbu_survival_world (
-  world_id text PRIMARY KEY DEFAULT 'greenwild' CHECK (world_id = 'greenwild'),
-  removed text[] NOT NULL DEFAULT '{}',
-  camps jsonb NOT NULL DEFAULT '[]'::jsonb,
-  walls jsonb NOT NULL DEFAULT '[]'::jsonb,
-  world_minutes numeric NOT NULL DEFAULT 480,
-  day integer NOT NULL DEFAULT 1,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT hbu_survival_world_camps_array CHECK (jsonb_typeof(camps) = 'array'),
-  CONSTRAINT hbu_survival_world_walls_array CHECK (jsonb_typeof(walls) = 'array')
-);
-
-INSERT INTO public.hbu_survival_world (world_id)
-VALUES ('greenwild')
-ON CONFLICT (world_id) DO NOTHING;
-
-ALTER TABLE public.hbu_survival_players ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.hbu_survival_world ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.hbu_survival_players FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON TABLE public.hbu_survival_world FROM PUBLIC, anon, authenticated;
-
--- Converts only small, non-negative integer strings and ignores unexpected values.
-CREATE OR REPLACE FUNCTION public.hbu_survival_safe_count(p_data jsonb, p_key text)
-RETURNS integer
-LANGUAGE sql
-IMMUTABLE
-SET search_path = pg_catalog
-AS $$
-  SELECT CASE
-    WHEN COALESCE(p_data ->> p_key, '') ~ '^[0-9]{1,6}$'
-      THEN LEAST(999999, (p_data ->> p_key)::integer)
-    ELSE 0
-  END;
-$$;
-REVOKE ALL ON FUNCTION public.hbu_survival_safe_count(jsonb, text) FROM PUBLIC, anon, authenticated;
-
-CREATE OR REPLACE FUNCTION public.hbu_survival_sync(
-  p_username text,
-  p_password text,
-  p_initialize boolean,
-  p_leave boolean,
-  p_x double precision,
-  p_y double precision,
-  p_yaw double precision,
-  p_health numeric,
-  p_hunger numeric,
-  p_thirst numeric,
-  p_inventory jsonb,
-  p_crafted jsonb,
-  p_removed text[],
-  p_camps jsonb,
-  p_walls jsonb,
-  p_world_minutes numeric,
-  p_day integer
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  v_username text;
-  v_inventory jsonb;
-  v_crafted jsonb;
-  v_self public.hbu_survival_players%ROWTYPE;
-  v_world public.hbu_survival_world%ROWTYPE;
-  v_players jsonb;
-  v_spawn_hash bigint;
-  v_spawn_x double precision;
-  v_spawn_y double precision;
-BEGIN
-  -- Authenticate every call against the existing HBU2 account table.
-  SELECT public.hbu_login(p_username, p_password) INTO v_username;
-  IF v_username IS NULL THEN
-    RAISE EXCEPTION 'Wrong username or password';
-  END IF;
-
-  IF jsonb_typeof(COALESCE(p_inventory, '{}'::jsonb)) <> 'object'
-     OR jsonb_typeof(COALESCE(p_crafted, '{}'::jsonb)) <> 'object' THEN
-    RAISE EXCEPTION 'Invalid survivor inventory data';
-  END IF;
-  IF jsonb_typeof(COALESCE(p_camps, '[]'::jsonb)) IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'Invalid campfire data';
-  END IF;
-  IF jsonb_array_length(COALESCE(p_camps, '[]'::jsonb)) > 500 THEN
-    RAISE EXCEPTION 'Too many campfires';
-  END IF;
-  IF jsonb_typeof(COALESCE(p_walls, '[]'::jsonb)) IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'Invalid building data';
-  END IF;
-  IF jsonb_array_length(COALESCE(p_walls, '[]'::jsonb)) > 500 THEN
-    RAISE EXCEPTION 'Too many walls';
-  END IF;
-  IF COALESCE(array_length(p_removed, 1), 0) > 5000 THEN
-    RAISE EXCEPTION 'Too many removed resources';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM unnest(COALESCE(p_removed, '{}'::text[])) AS items(item)
-    WHERE item !~ '^[A-Za-z0-9_-]{1,64}$'
-  ) THEN
-    RAISE EXCEPTION 'Invalid resource identifier';
-  END IF;
-
-  v_inventory := jsonb_build_object(
-    'wood', public.hbu_survival_safe_count(p_inventory, 'wood'),
-    'stone', public.hbu_survival_safe_count(p_inventory, 'stone'),
-    'berries', public.hbu_survival_safe_count(p_inventory, 'berries'),
-    'fiber', public.hbu_survival_safe_count(p_inventory, 'fiber')
-  );
-  v_crafted := jsonb_build_object(
-    'axe', public.hbu_survival_safe_count(p_crafted, 'axe'),
-    'pickaxe', public.hbu_survival_safe_count(p_crafted, 'pickaxe'),
-    'torch', public.hbu_survival_safe_count(p_crafted, 'torch'),
-    'hammer', public.hbu_survival_safe_count(p_crafted, 'hammer'),
-    'walls', public.hbu_survival_safe_count(p_crafted, 'walls')
-  );
-
-  -- The first request for an account creates its save. Later initialization
-  -- requests preserve the server save and only refresh online presence.
-  IF COALESCE(p_initialize, false) THEN
-    -- Allocate a nearby free grid cell so new accounts do not overlap.
-    -- The transaction lock prevents two simultaneous first joins selecting
-    -- the same cell.
-    PERFORM pg_advisory_xact_lock(hashtext('hbu_survival_spawn'));
-    v_spawn_hash := abs(hashtext(lower(v_username))::bigint);
-    SELECT
-      1200 + ((slots.slot % 9) - 4) * 72,
-      900 + ((slots.slot / 9) - 4) * 72
-    INTO v_spawn_x, v_spawn_y
-    FROM generate_series(0, 80) AS slots(slot)
-    WHERE NOT EXISTS (
-      SELECT 1
-      FROM public.hbu_survival_players AS existing
-      WHERE abs(existing.x - (1200 + ((slots.slot % 9) - 4) * 72)) < 36
-        AND abs(existing.y - (900 + ((slots.slot / 9) - 4) * 72)) < 36
-    )
-    ORDER BY mod(slots.slot + v_spawn_hash, 81)
-    LIMIT 1;
-
-    IF v_spawn_x IS NULL OR v_spawn_y IS NULL THEN
-      RAISE EXCEPTION 'The shared world has no available survivor spawn positions';
-    END IF;
-
-    INSERT INTO public.hbu_survival_players (
-      username, x, y, yaw, health, hunger, thirst, inventory, crafted, last_seen, updated_at
-    ) VALUES (
-      v_username,
-      v_spawn_x,
-      v_spawn_y,
-      GREATEST(-100000, LEAST(100000, COALESCE(p_yaw, 0))),
-      GREATEST(0, LEAST(100, COALESCE(p_health, 100))),
-      GREATEST(0, LEAST(100, COALESCE(p_hunger, 100))),
-      GREATEST(0, LEAST(100, COALESCE(p_thirst, 100))),
-      v_inventory, v_crafted, now(), now()
-    )
-    ON CONFLICT (username) DO UPDATE SET last_seen = now();
-  ELSE
-    INSERT INTO public.hbu_survival_players (
-      username, x, y, yaw, health, hunger, thirst, inventory, crafted, last_seen, updated_at
-    ) VALUES (
-      v_username,
-      GREATEST(-100000, LEAST(100000, COALESCE(p_x, 1200))),
-      GREATEST(-100000, LEAST(100000, COALESCE(p_y, 900))),
-      GREATEST(-100000, LEAST(100000, COALESCE(p_yaw, 0))),
-      GREATEST(0, LEAST(100, COALESCE(p_health, 100))),
-      GREATEST(0, LEAST(100, COALESCE(p_hunger, 100))),
-      GREATEST(0, LEAST(100, COALESCE(p_thirst, 100))),
-      v_inventory, v_crafted,
-      CASE WHEN COALESCE(p_leave, false) THEN now() - interval '1 hour' ELSE now() END,
-      now()
-    )
-    ON CONFLICT (username) DO UPDATE SET
-      x = EXCLUDED.x,
-      y = EXCLUDED.y,
-      yaw = EXCLUDED.yaw,
-      health = EXCLUDED.health,
-      hunger = EXCLUDED.hunger,
-      thirst = EXCLUDED.thirst,
-      inventory = EXCLUDED.inventory,
-      crafted = EXCLUDED.crafted,
-      last_seen = EXCLUDED.last_seen,
-      updated_at = now();
-  END IF;
-
-  -- Shared-world changes are merged, never replaced by one browser's snapshot.
-  INSERT INTO public.hbu_survival_world (
-    world_id, removed, camps, walls, world_minutes, day, updated_at
-  ) VALUES (
-    'greenwild',
-    COALESCE(p_removed, '{}'::text[]),
-    COALESCE(p_camps, '[]'::jsonb),
-    COALESCE(p_walls, '[]'::jsonb),
-    GREATEST(0, LEAST(1439, COALESCE(p_world_minutes, 480))),
-    GREATEST(1, LEAST(1000000, COALESCE(p_day, 1))),
-    now()
-  )
-  ON CONFLICT (world_id) DO UPDATE SET
-    removed = (
-      SELECT COALESCE(array_agg(DISTINCT resource_id ORDER BY resource_id), '{}'::text[])
-      FROM unnest(public.hbu_survival_world.removed || EXCLUDED.removed) AS merged_ids(resource_id)
-    ),
-    camps = (
-      SELECT COALESCE(jsonb_agg(value), '[]'::jsonb)
-      FROM (SELECT DISTINCT value FROM jsonb_array_elements(public.hbu_survival_world.camps || EXCLUDED.camps) AS entries(value)) merged
-    ),
-    walls = (
-      SELECT COALESCE(jsonb_agg(value), '[]'::jsonb)
-      FROM (SELECT DISTINCT value FROM jsonb_array_elements(public.hbu_survival_world.walls || EXCLUDED.walls) AS entries(value)) merged
-    ),
-    world_minutes = EXCLUDED.world_minutes,
-    day = GREATEST(public.hbu_survival_world.day, EXCLUDED.day),
-    updated_at = now();
-
-  SELECT * INTO v_self
-  FROM public.hbu_survival_players
-  WHERE username = v_username;
-
-  SELECT * INTO v_world
-  FROM public.hbu_survival_world
-  WHERE world_id = 'greenwild';
-
-  SELECT COALESCE(
-    jsonb_agg(
-      jsonb_build_object(
-        'name', player.username,
-        'x', player.x,
-        'y', player.y,
-        'yaw', player.yaw,
-        'last_seen', player.last_seen
-      ) ORDER BY player.username
-    ),
-    '[]'::jsonb
-  ) INTO v_players
-  FROM (
-    SELECT username, x, y, yaw, last_seen
-    FROM public.hbu_survival_players
-    WHERE last_seen > now() - interval '90 seconds'
-    ORDER BY last_seen DESC
-    LIMIT 60
-  ) AS player;
-
-  RETURN jsonb_build_object(
-    'self', jsonb_build_object(
-      'x', v_self.x,
-      'y', v_self.y,
-      'yaw', v_self.yaw,
-      'health', v_self.health,
-      'hunger', v_self.hunger,
-      'thirst', v_self.thirst,
-      'inventory', v_self.inventory,
-      'crafted', v_self.crafted
-    ),
-    'world', jsonb_build_object(
-      'removed', to_jsonb(v_world.removed),
-      'camps', v_world.camps,
-      'walls', v_world.walls,
-      'world_minutes', v_world.world_minutes,
-      'day', v_world.day
-    ),
-    'players', v_players
-  );
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.hbu_survival_sync(
-  text, text, boolean, boolean, double precision, double precision, double precision,
-  numeric, numeric, numeric, jsonb, jsonb, text[], jsonb, jsonb, numeric, integer
-) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.hbu_survival_sync(
-  text, text, boolean, boolean, double precision, double precision, double precision,
-  numeric, numeric, numeric, jsonb, jsonb, text[], jsonb, jsonb, numeric, integer
-) TO anon, authenticated;
-
-NOTIFY pgrst, 'reload schema';
-
--- ========== whats-new.sql ==========
--- Per-account dismissal state for the HBU What's New announcement.
--- Run once in the Supabase SQL editor.
-
-create table if not exists public.hbu_whats_new_dismissals (
-  username text primary key,
-  notice_id text not null,
-  dismissed_at timestamptz not null default now()
-);
-
-alter table public.hbu_whats_new_dismissals enable row level security;
-revoke all on public.hbu_whats_new_dismissals from anon, authenticated;
-grant all on public.hbu_whats_new_dismissals to service_role;
-
-create or replace function public.hbu_whats_new_status(
-  p_username text,
-  p_password text,
-  p_notice_id text
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare
-  who text;
-  saved_notice text;
-begin
-  who := public.hbu_login(p_username, p_password);
-  if p_notice_id is null or length(trim(p_notice_id)) < 1 or length(trim(p_notice_id)) > 80 then
-    raise exception 'Invalid announcement identifier.';
-  end if;
-  select notice_id into saved_notice
-    from public.hbu_whats_new_dismissals
-    where username = who;
-  return jsonb_build_object('show', saved_notice is distinct from p_notice_id);
-end;
-$$;
-
-create or replace function public.hbu_whats_new_dismiss(
-  p_username text,
-  p_password text,
-  p_notice_id text
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare who text;
-begin
-  who := public.hbu_login(p_username, p_password);
-  if p_notice_id is null or length(trim(p_notice_id)) < 1 or length(trim(p_notice_id)) > 80 then
-    raise exception 'Invalid announcement identifier.';
-  end if;
-  insert into public.hbu_whats_new_dismissals (username, notice_id, dismissed_at)
-  values (who, p_notice_id, now())
-  on conflict (username) do update
-    set notice_id = excluded.notice_id, dismissed_at = excluded.dismissed_at;
-  return jsonb_build_object('ok', true);
-end;
-$$;
-
-revoke all on function public.hbu_whats_new_status(text, text, text) from public;
-revoke all on function public.hbu_whats_new_dismiss(text, text, text) from public;
-grant execute on function public.hbu_whats_new_status(text, text, text) to anon, authenticated;
-grant execute on function public.hbu_whats_new_dismiss(text, text, text) to anon, authenticated;
-
-notify pgrst, 'reload schema';
-
--- ========== security-hardening.sql ==========
--- HBU2 SECURITY HARDENING (migration 1)
--- Run this file ONCE in Supabase Dashboard -> SQL Editor before deploying
--- the updated send-message Edge Function.
--- Limits are isolated per account + action. One user cannot consume another
--- user's quota. IP limits for Edge Function actions are stored separately.
-
-create table if not exists public.hbu_edge_rate_buckets (
-  subject text not null,
-  action text not null,
-  window_start bigint not null,
-  hits integer not null default 0,
-  updated_at timestamptz not null default now(),
-  primary key (subject, action, window_start)
-);
-
-create table if not exists public.hbu_write_events (
-  id bigint generated always as identity primary key,
-  actor text not null,
-  action text not null,
-  created_at timestamptz not null default now()
-);
-create index if not exists hbu_write_events_actor_action_time_idx
-  on public.hbu_write_events (lower(actor), action, created_at desc);
-
-alter table public.hbu_edge_rate_buckets enable row level security;
-alter table public.hbu_write_events enable row level security;
-revoke all on public.hbu_edge_rate_buckets, public.hbu_write_events from public, anon, authenticated;
-grant select, insert, update, delete on public.hbu_edge_rate_buckets to service_role;
-grant select, insert on public.hbu_write_events to service_role;
-grant usage, select on sequence public.hbu_write_events_id_seq to service_role;
-
--- Atomic fixed-window limiter for trusted Edge Function calls. Returns false
--- instead of raising, so rejected attempts are committed and counted.
-create or replace function public.hbu_edge_rate_limit(
-  p_subject text,
-  p_action text,
-  p_limit integer,
-  p_window_seconds integer
-) returns boolean
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  bucket bigint;
-  current_hits integer;
-  clean_subject text := left(coalesce(nullif(trim(p_subject), ''), 'unknown'), 160);
-  clean_action text := left(coalesce(nullif(trim(p_action), ''), 'unknown'), 80);
-  max_hits integer := greatest(1, least(coalesce(p_limit, 1), 10000));
-  window_size integer := greatest(1, least(coalesce(p_window_seconds, 60), 86400));
-begin
-  bucket := floor(extract(epoch from clock_timestamp()) / window_size)::bigint * window_size;
-  delete from public.hbu_edge_rate_buckets
-   where subject = clean_subject and action = clean_action
-     and window_start < bucket - (window_size * 2);
-  perform pg_advisory_xact_lock(hashtextextended(clean_subject || ':' || clean_action || ':' || bucket::text, 0));
-  insert into public.hbu_edge_rate_buckets as existing(subject, action, window_start, hits, updated_at)
-  values (clean_subject, clean_action, bucket, 1, now())
-  on conflict (subject, action, window_start)
-  do update set hits = least(existing.hits + 1, max_hits + 1), updated_at = now()
-  returning hits into current_hits;
-  return current_hits <= max_hits;
-end;
-$$;
-revoke all on function public.hbu_edge_rate_limit(text, text, integer, integer) from public, anon, authenticated;
-grant execute on function public.hbu_edge_rate_limit(text, text, integer, integer) to service_role;
-
--- Trigger-based limits apply even when a copied client calls PostgREST directly
--- instead of going through the Edge Function. Successful writes are recorded.
-create or replace function public.hbu_guard_write_rate()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  actor_name text;
-  action_name text := tg_argv[1];
-  max_hits integer := tg_argv[2]::integer;
-  window_seconds integer := tg_argv[3]::integer;
-  recent_hits integer;
-begin
-  actor_name := lower(trim(coalesce(to_jsonb(new)->>tg_argv[0], '')));
-  if actor_name = '' then
-    raise exception 'A valid account is required for this action.' using errcode = '22023';
-  end if;
-  -- Serialize concurrent requests for the same user/action before counting.
-  perform pg_advisory_xact_lock(hashtextextended(actor_name || ':' || action_name, 0));
-  if tg_when = 'BEFORE' then
-    select count(*)::integer into recent_hits
-      from public.hbu_write_events
-     where lower(actor) = actor_name
-       and action = action_name
-       and created_at > now() - make_interval(secs => window_seconds);
-    if recent_hits >= max_hits then
-      raise exception 'You are doing this too quickly. Please wait a little and try again.'
-        using errcode = 'P0001', detail = 'HBU_RATE_LIMIT';
-    end if;
-    return new;
-  end if;
-  insert into public.hbu_write_events(actor, action) values (actor_name, action_name);
-  return new;
-end;
-$$;
-revoke all on function public.hbu_guard_write_rate() from public, anon, authenticated;
-
--- Account coin debits (bets, purchases, transfers) are limited separately.
--- Incoming transfers do not consume the recipient's quota.
-create or replace function public.hbu_guard_coin_debit()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  actor_name text := lower(trim(coalesce(new.username, '')));
-  recent_hits integer;
-begin
-  if old.coins is null or new.coins is null or new.coins >= old.coins then
-    return new;
-  end if;
-  perform pg_advisory_xact_lock(hashtextextended(actor_name || ':coin_debit', 0));
-  if tg_when = 'BEFORE' then
-    select count(*)::integer into recent_hits
-      from public.hbu_write_events
-     where lower(actor) = actor_name
-       and action = 'coin_debit'
-       and created_at > now() - interval '1 minute';
-    if recent_hits >= 30 then
-      raise exception 'Too many coin transactions. Please wait a minute and try again.'
-        using errcode = 'P0001', detail = 'HBU_RATE_LIMIT';
-    end if;
-    return new;
-  end if;
-  insert into public.hbu_write_events(actor, action) values (actor_name, 'coin_debit');
-  return new;
-end;
-$$;
-revoke all on function public.hbu_guard_coin_debit() from public, anon, authenticated;
-
--- Remove prior copies so this migration is safe to rerun.
-do $$
-declare item record;
-begin
-  for item in select * from (values
-    ('accounts', 'username', 'signup', 3, 3600, 'INSERT'),
-    ('messages', 'user', 'chat_message', 10, 30, 'INSERT'),
-    ('social_posts', 'author', 'social_post', 3, 600, 'INSERT'),
-    ('social_likes', 'username', 'social_like', 40, 60, 'INSERT'),
-    ('social_follows', 'follower', 'social_follow', 20, 600, 'INSERT'),
-    ('poll_votes', 'username', 'poll_vote', 12, 60, 'INSERT OR UPDATE'),
-    ('shared_links', 'posted_by', 'shared_link', 5, 3600, 'INSERT'),
-    ('user_apps', 'owner', 'app_save', 12, 60, 'INSERT OR UPDATE'),
-    ('app_installs', 'username', 'app_install', 30, 60, 'INSERT'),
-    ('game_requests', 'requested_by', 'game_request', 3, 600, 'INSERT'),
-    ('game_request_votes', 'username', 'game_request_vote', 30, 60, 'INSERT'),
-    ('custom_nameplates', 'username', 'custom_nameplate', 5, 3600, 'INSERT OR UPDATE')
-  ) as v(table_name, actor_column, action_name, max_hits, window_seconds, operations)
-  loop
-    if to_regclass('public.' || item.table_name) is not null then
-      execute format('drop trigger if exists hbu_rate_%I_before on public.%I', item.action_name, item.table_name);
-      execute format('drop trigger if exists hbu_rate_%I_after on public.%I', item.action_name, item.table_name);
-      execute format(
-        'create trigger %I before %s on public.%I for each row execute function public.hbu_guard_write_rate(%L, %L, %L, %L)',
-        'hbu_rate_' || item.action_name || '_before', item.operations, item.table_name,
-        item.actor_column, item.action_name, item.max_hits, item.window_seconds
-      );
-      execute format(
-        'create trigger %I after %s on public.%I for each row execute function public.hbu_guard_write_rate(%L, %L, %L, %L)',
-        'hbu_rate_' || item.action_name || '_after', item.operations, item.table_name,
-        item.actor_column, item.action_name, item.max_hits, item.window_seconds
-      );
-    end if;
-  end loop;
-end;
-$$;
-
--- Enforce RLS on sensitive tables if present, even if a previous setup missed it.
-do $$
-declare table_name text;
-begin
-  foreach table_name in array array[
-    'accounts', 'messages', 'social_posts', 'social_likes', 'social_follows',
-    'polls', 'poll_votes', 'shared_links', 'user_apps', 'app_installs',
-    'ai_credits', 'app_purchases', 'custom_nameplates', 'game_requests',
-    'game_request_votes', 'pets', 'clicker', 'quest_progress', 'typing'
-  ] loop
-    if to_regclass('public.' || table_name) is not null then
-      execute format('alter table public.%I enable row level security', table_name);
-    end if;
-  end loop;
-end;
-$$;
-
--- Limit only debits. A transfer recipient's incoming coins do not consume quota.
-do $$
-begin
-  if to_regclass('public.accounts') is not null then
-    drop trigger if exists hbu_coin_debit_before on public.accounts;
-    drop trigger if exists hbu_coin_debit_after on public.accounts;
-    create trigger hbu_coin_debit_before before update of coins on public.accounts
-      for each row execute function public.hbu_guard_coin_debit();
-    create trigger hbu_coin_debit_after after update of coins on public.accounts
-      for each row execute function public.hbu_guard_coin_debit();
-  end if;
-end;
-$$;
-
--- The website already authenticates through send-message. Do not let copied
--- static clients brute-force passwords by calling hbu_login directly.
-revoke execute on function public.hbu_login(text, text) from public, anon, authenticated;
-grant execute on function public.hbu_login(text, text) to service_role;
-revoke execute on function public.hbu_signup(text, text, text) from public, anon, authenticated;
-grant execute on function public.hbu_signup(text, text, text) to service_role;
-
--- Keep sensitive tables inaccessible to direct browser writes. Their approved
--- RPCs / Edge Function paths perform authentication and validation.
-revoke insert, update, delete on public.messages from public, anon, authenticated;
-revoke all on public.accounts from public, anon, authenticated;
-revoke all on public.social_posts, public.social_likes, public.social_follows from public, anon, authenticated;
-revoke all on public.polls, public.poll_votes from public, anon, authenticated;
-revoke all on public.shared_links from public, anon, authenticated;
-revoke all on public.user_apps, public.app_installs, public.ai_credits, public.app_purchases from public, anon, authenticated;
-
--- Useful monitoring queries (run manually in SQL Editor):
--- Most active successful writes in the last hour:
--- select actor, action, count(*) as writes from public.hbu_write_events
--- where created_at > now() - interval '1 hour' group by actor, action order by writes desc;
--- Edge rate-limit buckets active in the last day:
--- select subject, action, sum(hits) as attempts from public.hbu_edge_rate_buckets
--- where window_start > extract(epoch from now() - interval '1 day')::bigint
--- group by subject, action order by attempts desc;
--- Cleanup old monitoring data (run periodically):
--- delete from public.hbu_write_events where created_at < now() - interval '30 days';
--- delete from public.hbu_edge_rate_buckets where window_start < extract(epoch from now() - interval '2 days')::bigint;
-
-notify pgrst, 'reload schema';
-
--- ========== gateway-lockdown.sql ==========
--- HBU2 gateway lockdown
--- Installs a database-side gate for Supabase Data API (PostgREST).
--- Only the Cloudflare Worker should possess the raw HBU_GATEWAY_TOKEN.
--- The send-message Edge Function checks that same secret independently.
--- This script stores only the SHA-256 hash, never the raw token.
---
--- Before running: set HBU_GATEWAY_TOKEN as a SECRET in both:
---   1) Cloudflare Worker "hbu2" > Settings > Variables and Secrets
---   2) Supabase > Edge Functions > Secrets
--- Use the exact same 64-character hex value in both locations.
-
-create schema if not exists private;
-create schema if not exists extensions;
-create extension if not exists pgcrypto with schema extensions;
-
-create table if not exists private.hbu_gateway_config (
-  singleton boolean primary key default true check (singleton),
-  token_sha256 text not null check (token_sha256 ~ '^[0-9a-f]{64}$'),
-  updated_at timestamptz not null default now()
-);
-
-revoke all on schema private from public, anon, authenticated;
-revoke all on private.hbu_gateway_config from public, anon, authenticated, service_role;
-
--- Combined migration: preserve the existing gateway token hash checked by the preflight.
-
-create or replace function public.hbu_require_gateway_token()
-returns void
-language plpgsql
-security definer
-set search_path = pg_catalog, public, private, extensions
-as $$
-declare
-  claims jsonb;
-  request_role text;
-  request_headers jsonb;
-  supplied_token text;
-  expected_hash text;
-begin
-  claims := coalesce(
-    nullif(current_setting('request.jwt.claims', true), '')::jsonb,
-    '{}'::jsonb
-  );
-
-  request_role := coalesce(
-    nullif(current_setting('request.jwt.claim.role', true), ''),
-    claims ->> 'role',
-    ''
-  );
-
-  -- Trusted Edge Functions use the service_role key and are server-side.
-  if request_role = 'service_role' then
-    return;
-  end if;
-
-  request_headers := coalesce(
-    nullif(current_setting('request.headers', true), '')::jsonb,
-    '{}'::jsonb
-  );
-  supplied_token := request_headers ->> 'x-hbu-gateway-token';
-
-  select token_sha256
-    into expected_hash
-    from private.hbu_gateway_config
-   where singleton = true;
-
-  if supplied_token is null
-     or length(supplied_token) <> 64
-     or expected_hash is null
-     or encode(digest(convert_to(supplied_token, 'UTF8'), 'sha256'), 'hex') <> expected_hash
-  then
-    raise sqlstate 'PGRST'
-      using
-        message = json_build_object(
-          'code', 'HBU_GATEWAY_REQUIRED',
-          'message', 'HBU2 gateway authorization required',
-          'details', null,
-          'hint', null
-        )::text,
-        detail = json_build_object(
-          'status', 403,
-          'status_text', 'Forbidden',
-          'headers', '{}'::json
-        )::text;
-  end if;
-end;
-$$;
-
-revoke all on function public.hbu_require_gateway_token() from public;
-grant execute on function public.hbu_require_gateway_token() to anon, authenticated, service_role;
-
-alter role authenticator
-  set pgrst.db_pre_request = 'public.hbu_require_gateway_token';
-
-notify pgrst, 'reload config';
-
--- Verification after install:
--- SELECT current_setting('pgrst.db_pre_request', true);
--- Direct REST requests without the token should return HTTP 403.
--- Requests through https://hbu2.schooogle.workers.dev should continue working.
-
--- ========== ad-expiry-cleanup ==========
-create extension if not exists pg_cron with schema pg_catalog;
-
-create index if not exists hbu_ad_requests_expiry_idx
-  on public.hbu_ad_requests (expires_at) where status = 'approved';
-
-create or replace function public.hbu_delete_expired_ads()
-returns integer
-language plpgsql
-security definer
-set search_path = pg_catalog, public
-as $$
-declare removed integer;
-begin
-  delete from public.hbu_ad_requests
-  where status = 'expired' or (status = 'approved' and expires_at <= now());
-  get diagnostics removed = row_count;
-  return removed;
-end;
-$$;
-revoke all on function public.hbu_delete_expired_ads() from public, anon, authenticated;
-
-select public.hbu_delete_expired_ads();
-select cron.schedule('hbu-ad-expiry-cleanup', '* * * * *', 'select public.hbu_delete_expired_ads();');
-
--- ========== signup-announcements.sql ==========
-create or replace function public.hbu_announce_signup()
-returns trigger
-language plpgsql
-security definer
-set search_path = pg_catalog, public
-as $$
-declare owner_name text;
-begin
-  insert into public.messages ("user", receiver, message)
-  values ('mod-bot', 'everyone', new.username || ' just joined!');
-  select username into owner_name from public.accounts where lower(username) = 'rocky';
-  if owner_name is not null then
-    insert into public.messages ("user", receiver, message)
-    values ('mod-bot', owner_name, new.username || ' just joined!');
-  end if;
-  return new;
-end;
-$$;
-revoke all on function public.hbu_announce_signup() from public, anon, authenticated;
-drop trigger if exists hbu_announce_signup on public.accounts;
-create trigger hbu_announce_signup after insert on public.accounts
-for each row execute function public.hbu_announce_signup();
-
-commit;
- then
+  if coalesce(p_device_id, '') !~ '^[a-f0-9-]{36}' then
     raise exception 'Device verification is required. Refresh the page and log in again.';
   end if;
 
@@ -3805,7 +2486,7 @@ commit;
   -- The separate hbu_device_signup_check still limits account creation to two accounts per device.
   insert into hbu_device_accounts(device_id, username) values (p_device_id, who) on conflict do nothing;
 end;
-$;
+$$;
 
 create or replace function public.hbu_owner_device_ban(p_username text, p_password text, p_target_username text, p_reason text default null)
 returns integer language plpgsql security definer set search_path = public, extensions as $$
@@ -5172,7 +3853,6 @@ drop trigger if exists hbu_announce_signup on public.accounts;
 create trigger hbu_announce_signup after insert on public.accounts
 for each row execute function public.hbu_announce_signup();
 
-commit;
 
 
 -- ========== direct-message-encryption.sql ==========
@@ -5370,3 +4050,192 @@ $$;
 revoke all on function public.hbu_set_school_after_id_check(text,text,text) from public,anon,authenticated;
 grant execute on function public.hbu_set_school_after_id_check(text,text,text) to service_role;
 notify pgrst,'reload schema';
+
+-- ========== account-recreation.sql ==========
+-- The initial default marks only accounts present when this column is added.
+alter table public.accounts add column if not exists recreation_required boolean not null default true;
+alter table public.accounts alter column recreation_required set default false;
+update public.accounts set recreation_required = false
+ where lower(username) = 'rocky' and recreation_required;
+
+create or replace function public.hbu_login(p_username text, p_password text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare real_name text; needs_recreation boolean;
+begin
+  select username, recreation_required into real_name, needs_recreation
+    from public.accounts
+   where lower(username) = lower(p_username) and password = crypt(p_password, password);
+  if real_name is null then raise exception 'Wrong username or password'; end if;
+  if needs_recreation then
+    raise exception 'Re-create your account using the same username and password and an unused invitation code. Your data will be saved.';
+  end if;
+  return real_name;
+end;
+$$;
+
+create or replace function public.hbu_signup_with_invite(p_username text, p_password text, p_invite_code text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare
+  normalized_code text; inviter text; inviter_banned_until timestamptz;
+  existing_account public.accounts%rowtype; new_username text;
+  generated_code text; invite_number integer;
+begin
+  if p_username !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'Username must be 3-20 letters, numbers or underscores'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'Password must be at least 6 characters'; end if;
+  if lower(p_username) = 'everyone' then raise exception 'That username is reserved'; end if;
+
+  select * into existing_account from public.accounts
+   where lower(username) = lower(p_username) for update;
+  if found then
+    if not existing_account.recreation_required then raise exception 'That username is taken'; end if;
+    if existing_account.password <> crypt(p_password, existing_account.password) then
+      raise exception 'Wrong username or password';
+    end if;
+    new_username := existing_account.username;
+  end if;
+
+  normalized_code := upper(trim(coalesce(p_invite_code, '')));
+  if normalized_code !~ '^HBU-[A-F0-9]{10}$' then raise exception 'That invitation code is invalid or has already been used'; end if;
+  select i.inviter_username into inviter from public.hbu_invites i
+   where i.code = normalized_code and i.redeemed_at is null for update;
+  if not found or inviter is null then raise exception 'That invitation code is invalid or has already been used'; end if;
+  select a.banned_until into inviter_banned_until from public.accounts a where lower(a.username) = lower(inviter);
+  if inviter_banned_until is not null and inviter_banned_until > now() then raise exception 'That invitation code is invalid or has already been used'; end if;
+
+  if new_username is null then
+    insert into public.accounts(username, password, student_id, invited_by)
+      values (p_username, crypt(p_password, gen_salt('bf')), null, inviter)
+      returning username into new_username;
+  else
+    update public.accounts set recreation_required = false where username = new_username;
+  end if;
+  update public.hbu_invites set redeemed_by = new_username, redeemed_at = now()
+   where code = normalized_code and redeemed_at is null;
+  if not found then raise exception 'That invitation code is invalid or has already been used'; end if;
+
+  -- Existing accounts keep their existing invites; only new accounts get three.
+  if existing_account.username is null then
+    for invite_number in 1..3 loop
+      loop
+        generated_code := 'HBU-' || upper(encode(extensions.gen_random_bytes(5), 'hex'));
+        begin
+          insert into public.hbu_invites(code, inviter_username) values (generated_code, new_username);
+          exit;
+        exception when unique_violation then null;
+        end;
+      end loop;
+    end loop;
+  end if;
+  return new_username;
+end;
+$$;
+revoke all on function public.hbu_signup_with_invite(text, text, text) from public, anon, authenticated;
+grant execute on function public.hbu_signup_with_invite(text, text, text) to service_role;
+
+-- These older DM functions authenticated independently of hbu_login.
+create or replace function public.hbu_get_dms(p_username text, p_password text, p_other text)
+returns table ("user" text, message text, created_at timestamptz)
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text;
+begin
+  me := public.hbu_login(p_username, p_password);
+  return query
+    select t."user", t.message, t.created_at from (
+      select m."user", m.message, m.created_at from messages m
+       where (m."user" = me and lower(m.receiver) = lower(p_other))
+          or (lower(m."user") = lower(p_other) and m.receiver = me)
+       order by m.created_at desc limit 100
+    ) t order by t.created_at asc;
+end;
+$$;
+
+create or replace function public.hbu_dm_partners(p_username text, p_password text)
+returns table (partner text)
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text;
+begin
+  me := public.hbu_login(p_username, p_password);
+  return query
+    select distinct case when m."user" = me then m.receiver else m."user" end
+      from messages m
+     where m.receiver <> 'everyone' and (m."user" = me or m.receiver = me);
+end;
+$$;
+
+create or replace function public.hbu_inbox(p_username text, p_password text)
+returns table (partner text, last_at timestamptz, last_user text, last_message text)
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text;
+begin
+  me := public.hbu_login(p_username, p_password);
+  return query
+    select distinct on (p) p, m.created_at, m."user", m.message
+      from (
+        select case when m2."user" = me then m2.receiver else m2."user" end as p, m2.id
+          from messages m2
+         where m2.receiver <> 'everyone' and (m2."user" = me or m2.receiver = me)
+      ) x
+      join messages m on m.id = x.id
+     order by p, m.created_at desc;
+end;
+$$;
+
+create or replace function public.hbu_send(p_username text, p_password text, p_receiver text, p_message text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare sender text; target text;
+begin
+  sender := public.hbu_login(p_username, p_password);
+  if length(trim(coalesce(p_message, ''))) = 0 or length(p_message) > 2500 then
+    raise exception 'Message must be 1-2500 characters'; end if;
+  if lower(coalesce(p_receiver, 'everyone')) = 'everyone' then target := 'everyone';
+  else
+    select username into target from accounts where lower(username) = lower(p_receiver);
+    if target is null then raise exception 'That user does not exist'; end if;
+    if target = sender then raise exception 'You cannot DM yourself'; end if;
+    if left(p_message, 6) <> '[[g:' and left(p_message, 13) <> 'HBU_E2EE_V1:' then
+      raise exception 'Direct messages must use end-to-end encryption'; end if;
+  end if;
+  insert into messages ("user", message, receiver) values (sender, trim(p_message), target);
+end;
+$$;
+
+notify pgrst, 'reload schema';
+
+-- ========== owner-give-invites.sql ==========
+create or replace function public.hbu_owner_give_invites(
+  p_username text, p_password text, p_target text, p_count integer
+)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  target_name text;
+  generated_code text;
+  codes text[] := array[]::text[];
+  invite_number integer;
+begin
+  perform public.hbu_owner_check(p_username, p_password);
+  if p_count is null or p_count < 1 or p_count > 20 then
+    raise exception 'Choose between 1 and 20 invitations.';
+  end if;
+  select username into target_name from public.accounts
+   where lower(username) = lower(trim(p_target)) for update;
+  if target_name is null then raise exception 'That user does not exist.'; end if;
+
+  for invite_number in 1..p_count loop
+    loop
+      generated_code := 'HBU-' || upper(encode(extensions.gen_random_bytes(5), 'hex'));
+      begin
+        insert into public.hbu_invites(code, inviter_username) values (generated_code, target_name);
+        codes := array_append(codes, generated_code);
+        exit;
+      exception when unique_violation then null;
+      end;
+    end loop;
+  end loop;
+  return jsonb_build_object('username', target_name, 'codes', codes);
+end;
+$$;
+revoke all on function public.hbu_owner_give_invites(text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.hbu_owner_give_invites(text, text, text, integer) to anon, authenticated;
+notify pgrst, 'reload schema';
+
+commit;

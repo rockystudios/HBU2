@@ -2246,6 +2246,19 @@
           <p class="app-note" id="owner-ai-status" role="status" aria-live="polite"></p>
           </div>
           <div class="owner-sec" data-tab="people">
+          <h2>Give invitations</h2>
+          <p class="app-note">Give an existing account extra invitation codes. If they cannot sign in yet, copy a code and send it to them privately so they can re-create their account.</p>
+          <form class="friends-form" id="owner-invite-form">
+            <label for="owner-invite-name">Username</label>
+            <input id="owner-invite-name" type="text" maxlength="20" placeholder="Username" autocomplete="off" required>
+            <label for="owner-invite-count">Number of codes</label>
+            <input id="owner-invite-count" type="number" min="1" max="20" step="1" value="1" required>
+            <button class="button button-primary" type="submit">Give invitations</button>
+          </form>
+          <p class="app-note" id="owner-invite-status" role="status" aria-live="polite"></p>
+          <div id="owner-invite-codes" class="notification-list"></div>
+          </div>
+          <div class="owner-sec" data-tab="people">
           <h2>Password resets</h2>
           <p class="app-note">Type a username. The next time someone tries to log in as that account, they can choose a new password. It works once and expires after 48 hours.</p>
           <form class="friends-form" id="owner-form">
@@ -6652,6 +6665,58 @@
 
     const ownerList = document.querySelector("#owner-list");
     const ownerStatus = document.querySelector("#owner-status");
+    const ownerInviteForm = document.querySelector("#owner-invite-form");
+    const ownerInviteStatus = document.querySelector("#owner-invite-status");
+    const ownerInviteCodes = document.querySelector("#owner-invite-codes");
+    ownerInviteForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!isOwner()) return;
+      const target = document.querySelector("#owner-invite-name").value.trim().replace(/^@/, "");
+      const count = Number(document.querySelector("#owner-invite-count").value);
+      if (!target || !Number.isInteger(count) || count < 1 || count > 20) {
+        ownerInviteStatus.textContent = "Enter a username and a number from 1 to 20.";
+        return;
+      }
+      const button = ownerInviteForm.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      button.disabled = true;
+      const currentAccount = account;
+      ownerInviteCodes.replaceChildren();
+      ownerInviteStatus.textContent = "Giving invitations...";
+      try {
+        const result = await rpc("hbu_owner_give_invites", { ...creds(), p_target: target, p_count: count });
+        if (account !== currentAccount) return;
+        if (!result || typeof result.username !== "string" || !Array.isArray(result.codes) ||
+            result.codes.length !== count || !result.codes.every(code => typeof code === "string")) {
+          throw new Error("The server returned an invalid response. Check the recipient's invitations before retrying.");
+        }
+        for (const code of result.codes) {
+          const row = document.createElement("div");
+          row.className = "notification-entry";
+          const text = document.createElement("strong");
+          text.textContent = code;
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "icon-button";
+          copy.textContent = "Copy code";
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(code);
+              ownerInviteStatus.textContent = "Invitation code copied.";
+            } catch {
+              ownerInviteStatus.textContent = "Could not copy this code. Select and copy it manually.";
+            }
+          });
+          row.append(text, copy);
+          ownerInviteCodes.append(row);
+        }
+        ownerInviteStatus.textContent = `Gave ${result.codes.length} invitation(s) to ${result.username}. Share a code privately if they cannot sign in.`;
+      } catch (error) {
+        if (account === currentAccount) ownerInviteStatus.textContent = `Could not confirm invitations: ${error.message} Check the recipient's invitations before retrying.`;
+      } finally {
+        button.disabled = false;
+      }
+    });
     async function loadOwnerResets() {
       if (!isOwner()) return;
       try {
@@ -7154,6 +7219,8 @@
     document.querySelector("#logout-button").addEventListener("click", doSignOut);
     function doSignOut() {
       window.HBUDmCrypto?.lock();
+      ownerInviteCodes.replaceChildren();
+      ownerInviteStatus.textContent = "";
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       setChatFull(false);
       hideRolePolicyGate();
@@ -7819,7 +7886,7 @@
       try {
         const result = await adminCall("invites_list");
         const invites = Array.isArray(result.invites) ? result.invites : [];
-        remaining.textContent = String(Math.min(3, invites.length));
+        remaining.textContent = String(invites.length);
         if (!invites.length) {
           const empty = document.createElement("p");
           empty.className = "app-note";

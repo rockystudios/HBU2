@@ -3,13 +3,15 @@
 # HBU2
 ## Combined Supabase SQL
 
-`supabase/all.sql` is the single SQL file for HBU2; the individual scripts were removed. It is one idempotent transaction for an existing database. Take a recent backup first: it replaces functions and changes data, triggers, policies, and privileges. It requires the existing `public.accounts` and `public.messages` tables, Supabase roles, and an already enabled gateway lockdown with a configured token hash, which it preserves.
+`supabase/all.sql` contains the combined migrations for HBU2. It is one idempotent transaction for an existing database. Take a recent backup first: it replaces functions and changes data, triggers, policies, and privileges. It requires the existing `public.accounts` and `public.messages` tables, Supabase roles, and an already enabled gateway lockdown with a configured token hash, which it preserves.
 
 Copy `supabase/all.sql` into the Supabase SQL Editor and run it after review. It does not deploy Edge Functions or configure their secrets. All future database changes are appended to this same file as a new `-- ========== name ==========` section before the final `commit;`, and you re-run the whole file.
 
 ### Existing account recreation
 
-To require accounts that already exist to re-create their account using the same username and password plus an unused invitation code, run `supabase/account-recreation.sql` in the Supabase SQL Editor after backing up the database. The migration preserves each account row and its existing data; Rocky is exempt, and accounts created afterward are unaffected. Deploy the updated `supabase/functions/send-message` Edge Function and publish the updated site as well. Re-creation remains subject to the Arlington signup-area check.
+Running `supabase/all.sql` marks existing accounts for one-time re-creation using the same username and password plus an unused invitation code. It preserves each account row and its existing data; Rocky is exempt, and accounts created afterward are unaffected. Re-running the bundle does not re-mark accounts. Deploy the updated `supabase/functions/send-message` Edge Function and publish the updated site as well. Re-creation remains subject to the Arlington signup-area check.
+
+In Owner > People, Rocky can give an existing account 1–20 extra invitation codes at a time. The codes appear for copying so Rocky can privately share one with someone who has not re-created their account yet; remaining codes appear in that account's Invitations app, subject to the existing Arlington location check. Run `supabase/all.sql` and deploy the updated `send-message` Edge Function to enable this feature.
 
 ## Proxy browser
 

@@ -2153,8 +2153,15 @@ async function handleRequest(req: Request): Promise<Response> {
       if (currentProfile.arlington_check_completed !== true || currentProfile.arlington_eligible !== true) {
         throw new UserError("Invitations are only available while you are in the Arlington area.", 403);
       }
-      const invites = await db(`hbu_invites?select=code,created_at&inviter_username=eq.${enc(realName)}&redeemed_at=is.null&order=created_at.asc`) ?? [];
-      return json({ invites: invites.slice(0, 3), remaining: invites.length });
+      const invites: { id: number; code: string; created_at: string }[] = [];
+      let lastId = 0;
+      while (true) {
+        const page = await db(`hbu_invites?select=id,code,created_at&inviter_username=eq.${enc(realName)}&redeemed_at=is.null&id=gt.${lastId}&order=id.asc&limit=500`) ?? [];
+        invites.push(...page);
+        if (page.length < 500) break;
+        lastId = page[page.length - 1].id;
+      }
+      return json({ invites, remaining: invites.length });
     }
     if (action === "load_chat") {
       return json({ messages: await loadPrivateChat(req, realName, body.receiver) });

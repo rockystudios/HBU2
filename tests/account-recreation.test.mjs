@@ -3,11 +3,28 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sqlSection } from "./sql-section.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const sql = fs.readFileSync(path.join(root, "supabase/account-recreation.sql"), "utf8");
+const sql = sqlSection("account-recreation.sql");
+const bundle = fs.readFileSync(path.join(root, "supabase/all.sql"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const edge = fs.readFileSync(path.join(root, "supabase/functions/send-message/index.ts"), "utf8");
+
+test("the recreation migration shares the bundle transaction", () => {
+  assert.equal((bundle.match(/^begin;$/gm) || []).length, 1);
+  assert.equal((bundle.match(/^commit;$/gm) || []).length, 1);
+  assert.match(sql, /notify pgrst, 'reload schema';\s*$/);
+});
+
+test("student ID type migration recreates dependent triggers and preserves their enabled state", () => {
+  assert.match(bundle, /select t\.tgname, pg_get_triggerdef\(t\.oid\) as definition, t\.tgenabled/i);
+  assert.match(bundle, /d\.refobjsubid = student_id_attnum/i);
+  assert.match(bundle, /execute trigger_definitions\[trigger_index\]/i);
+  assert.match(bundle, /enable replica trigger/i);
+  assert.match(bundle, /enable always trigger/i);
+  assert.match(bundle, /if column_type <> 'text'::regtype then/i);
+});
 
 test("existing accounts must re-create with the original credentials; new accounts and Rocky are exempt", () => {
   assert.match(sql, /add column if not exists recreation_required boolean not null default true/i);
