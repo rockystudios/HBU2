@@ -2007,7 +2007,16 @@ async function loginAccount(req: Request, body: Record<string, unknown>) {
   if (typeof result !== "string") throw new Error("Login returned an invalid username.");
   await enforceDevice(result, String(body.password), body.device_id);
   const schoolProfile = await getArlingtonProfile(req, result, true);
-  return json({ username: result, ...schoolProfile });
+  const [accountRow] = await db(
+    `accounts?select=created_at&username=eq.${enc(result)}&limit=1`,
+  ) ?? [];
+  const inviteOnlyStartedAt = new Date("2026-12-07T01:27:32Z").getTime();
+  const accountCreatedAt = accountRow?.created_at ? new Date(accountRow.created_at).getTime() : NaN;
+  return json({
+    username: result,
+    ...schoolProfile,
+    legacy_account: Number.isFinite(accountCreatedAt) && accountCreatedAt < inviteOnlyStartedAt,
+  });
 }
 
 async function handleRequest(req: Request): Promise<Response> {
@@ -2081,6 +2090,10 @@ async function handleRequest(req: Request): Promise<Response> {
       return json({ ok: true, ...(await setSchoolForAccount(req, realName, String(password), body.school)) });
     }
     if (action === "invites_list") {
+      const currentProfile = await getArlingtonProfile(req, realName, true);
+      if (currentProfile.arlington_check_completed !== true || currentProfile.arlington_eligible !== true) {
+        throw new UserError("Invitations are only available while you are in the Arlington area.", 403);
+      }
       const invites = await db(`hbu_invites?select=code,created_at&inviter_username=eq.${enc(realName)}&redeemed_at=is.null&order=created_at.asc`) ?? [];
       return json({ invites: invites.slice(0, 3), remaining: invites.length });
     }
