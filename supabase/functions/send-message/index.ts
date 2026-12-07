@@ -1816,6 +1816,10 @@ async function checkDeviceBeforeSignup(deviceId: unknown, username: string) {
 }
 
 async function signup(req: Request, body: Record<string, unknown>) {
+  // Enforce Arlington eligibility before calling the account-creation RPC.
+  // This applies to every signup path, including invitation-code signups.
+  await requireArlingtonSignupLocation(req);
+
   const ipSubject = await requestIpSubject(req);
   await requireRateLimit(ipSubject, "signup_ip", 30, 3600);
   if (typeof body.username === "string") {
@@ -1861,6 +1865,42 @@ function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: n
   const lat2 = radians(b.latitude);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+async function requireArlingtonSignupLocation(req: Request) {
+  const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for") ?? "")
+    .split(",")[0].trim();
+  if (!ip || ip.length > 100) {
+    throw new UserError("We couldn't verify your Arlington-area connection. Please try again on a different network.", 503);
+  }
+
+  let location: Record<string, unknown>;
+  try {
+    const response = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`Location service returned HTTP ${response.status}`);
+    location = await response.json();
+  } catch (error) {
+    console.error("Arlington signup location check failed.", error);
+    throw new UserError("We couldn't verify your location right now. Please try again in a moment.", 503);
+  }
+
+  if (location.success !== true || !Number.isFinite(Number(location.latitude)) ||
+      !Number.isFinite(Number(location.longitude)) || typeof location.country_code !== "string") {
+    throw new UserError("We couldn't verify your Arlington-area connection. Please try again later.", 503);
+  }
+
+  const eligible = location.country_code === "US" &&
+    distanceKm(ARLINGTON_CENTER, {
+      latitude: Number(location.latitude),
+      longitude: Number(location.longitude),
+    }) <= ARLINGTON_RADIUS_KM;
+
+  if (!eligible) {
+    throw new UserError("New HBU accounts can only be created from the Arlington area.", 403);
+  }
 }
 
 async function getArlingtonProfile(req: Request, username: string, forceCheck = false) {
