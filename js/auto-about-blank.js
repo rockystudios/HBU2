@@ -1,4 +1,18 @@
 (function () {
+  // Phones and small touch devices should stay on the normal HBU page.
+  // Do not auto-open, manually open, or reopen about:blank on mobile.
+  const isPhone = Boolean(navigator.userAgentData?.mobile) ||
+    /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent) ||
+    window.matchMedia("(max-width: 650px)").matches ||
+    (window.matchMedia("(max-height: 500px) and (pointer: coarse)").matches);
+
+  if (isPhone) {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.querySelector(".settings-launch")?.remove();
+    }, { once: true });
+    return;
+  }
+
   const key = "hbu-auto-about-blank-disabled";
   let enabled = true;
   let reopenOnClick = false;
