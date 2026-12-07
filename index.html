@@ -1329,6 +1329,7 @@
               <button class="icon-button" id="tab-login" type="button" aria-pressed="true">Log in</button>
               <button class="icon-button" id="tab-signup" type="button" aria-pressed="false" hidden>Create account</button>
             </div>
+            <p class="app-note">Existing accounts may need to re-create their account using the same username and password and an unused invitation code. Your data stays saved. Account creation is available in the Arlington area.</p>
             <form class="chat-join-form" id="auth-form">
               <label for="auth-username">Username
                 <input id="auth-username" type="text" maxlength="20" autocomplete="username" required>
@@ -3423,7 +3424,17 @@
         const message = (typeof body?.message === "string" && body.message)
           || (typeof body?.error === "string" && body.error)
           || `Request failed (${response.status}).`;
-        if (/wrong username or password/i.test(message) && account && args && args.p_username === account.username && args.p_password === account.password) signOutEverywhere();
+        if (account && args && args.p_username === account.username && args.p_password === account.password) {
+          if (/^Re-create your account using the same username and password/i.test(message)) {
+            const username = account.username;
+            const password = account.password;
+            doSignOut();
+            setAuthMode(true);
+            authUsername.value = username;
+            authPassword.value = password;
+            showAuthError(message);
+          } else if (/wrong username or password/i.test(message)) signOutEverywhere();
+        }
         const error = new Error(message);
         error.status = response.status;
         if (typeof body?.code === "string") error.code = body.code;
@@ -5578,7 +5589,7 @@
         }
       } catch (error) {
         console.warn("Could not load Arlington school profile.", error);
-        showArlingtonPrompt("retry");
+        if (account) showArlingtonPrompt("retry");
       }
     }
 
@@ -6386,7 +6397,6 @@
       clearAuthError();
       authSubmit.disabled = true;
       // Keep the login/signup tabs available while the request is running.
-      const submitLabel = signupMode ? "Create account" : "Log in";
       authSubmit.textContent = signupMode ? "Creating account..." : "Logging in...";
       messageStatus.textContent = signupMode ? "Creating your account..." : "Logging in...";
       let accountCreated = false;
@@ -6450,11 +6460,16 @@
         showChat();
       } catch (error) {
         console.error("Could not sign in.", error);
+        if (!signupMode && /^Re-create your account using the same username and password/i.test(error?.message || "")) {
+          setAuthMode(true);
+          authUsername.value = username;
+          authPassword.value = password;
+        }
         const detail = accountCreated ? `Your account was created, but login failed. Try logging in: ${error.message}` : (error?.message || "Unknown account service error.");
         showAuthError(detail);
       } finally {
         authSubmit.disabled = false;
-        authSubmit.textContent = submitLabel;
+        authSubmit.textContent = signupMode ? "Create account" : "Log in";
       }
     });
     const resetForm = document.querySelector("#reset-form");

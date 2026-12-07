@@ -1847,9 +1847,11 @@ async function signup(req: Request, body: Record<string, unknown>) {
     console.error("hbu_signup failed:", res.status, err);
     throw new UserError(err?.message ?? "Could not create the account.", 400);
   }
-  await enforceDevice(String(body.username), String(body.password), body.device_id);
-  const schoolProfile = await getArlingtonProfile(req, String(body.username), true);
-  return json({ ok: true, username: body.username, ...schoolProfile });
+  const realName = await res.json();
+  if (typeof realName !== "string" || !realName) throw new Error("Signup returned an invalid username.");
+  await enforceDevice(realName, String(body.password), body.device_id);
+  const schoolProfile = await getArlingtonProfile(req, realName, true);
+  return json({ ok: true, username: realName, ...schoolProfile });
 }
 
 
@@ -2039,6 +2041,9 @@ async function loginAccount(req: Request, body: Record<string, unknown>) {
   });
   const result = await response.json().catch(() => null);
   if (!response.ok) {
+    if (/^Re-create your account using the same username and password/i.test(result?.message ?? "")) {
+      throw new UserError(result.message, 403);
+    }
     const failedSubject = `login-failure:${ipSubject}:${body.username.trim().toLowerCase()}`;
     const allowed = await rateLimitAllowed(failedSubject, "failed_login", 15, 900);
     if (!allowed) throw new UserError("Too many failed sign-in attempts. Try again in 15 minutes.", 429);
@@ -2115,6 +2120,10 @@ async function handleRequest(req: Request): Promise<Response> {
       body: JSON.stringify({ p_username: username, p_password: password }),
     });
     if (!loginRes.ok) {
+      const result = await loginRes.json().catch(() => null);
+      if (/^Re-create your account using the same username and password/i.test(result?.message ?? "")) {
+        throw new UserError(result.message, 403);
+      }
       const failedSubject = `login-failure:${ipSubject}:${String(username).trim().toLowerCase()}`;
       const allowed = await rateLimitAllowed(failedSubject, "failed_login", 15, 900);
       if (!allowed) throw new UserError("Too many failed sign-in attempts. Try again in 15 minutes.", 429);
