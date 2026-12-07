@@ -481,11 +481,24 @@ function tidyReason(reason: string) {
 
 async function applyBan(username: string, hours: number, reason: string) {
   const until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+  const [account] = await db(`accounts?select=invited_by&username=eq.${enc(username)}&limit=1`) ?? [];
   await db(`accounts?username=eq.${enc(username)}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ banned_until: until, ban_reason: reason }),
   });
+  if (typeof account?.invited_by === "string" && account.invited_by.trim()) {
+    const inviter = account.invited_by.trim();
+    await db(`accounts?username=eq.${enc(inviter)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        invite_review_required: true,
+        invite_review_reason: `Invited account ${username} was banned: ${reason.slice(0, 120)}`,
+      }),
+    });
+    await log({ username: inviter, action: `invitation review required after ${username} was banned`, reason: reason.slice(0, 200) });
+  }
 }
 
 async function announceBan(username: string, hours: number, by: string, reason: string) {
@@ -1493,11 +1506,15 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
     const roles = role === "admin" ? await db("accounts?select=username,role&role=not.is.null&order=username.asc").catch(() => []) ?? [] : [];
     const botBlocked = await db("accounts?select=username&bot_banned=eq.true&order=username.asc").catch(() => []) ?? [];
     const defs = [...(await roleDefs()).values()].map(({ name, label, badge }) => ({ name, label, badge }));
+    const inviteReviews = role === "admin"
+      ? await db("accounts?select=username,invited_by,invite_review_reason&invite_review_required=eq.true&order=username.asc").catch(() => []) ?? []
+      : [];
     return json({
       role,
       role_defs: defs,
       banned,
       roles,
+      invite_reviews: inviteReviews,
       bot_blocked: botBlocked.map((row: { username: string }) => row.username),
     });
   }
@@ -1586,6 +1603,18 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
       body: JSON.stringify({ bot_banned: block, bot_strikes: 0 }),
     });
     await log({ username: target.username, action: `${block ? "blocked from" : "restored to"} mod-bot by ${staff}` });
+    return json({ ok: true });
+  }
+  if (action === "admin_invite_review_done") {
+    adminOnly();
+    const reviewTarget = typeof body.target === "string" ? body.target.trim() : "";
+    if (!reviewTarget) throw new UserError("Choose an account.");
+    await db(`accounts?username=eq.${enc(reviewTarget)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ invite_review_required: false, invite_review_reason: null, invite_reviewed_at: new Date().toISOString() }),
+    });
+    await log({ username: reviewTarget, action: `invitation review completed by ${staff}` });
     return json({ ok: true });
   }
   if (action === "admin_unban") {
@@ -1801,11 +1830,13 @@ async function signup(req: Request, body: Record<string, unknown>) {
     signupHits.set(ip, [...hits, now]);
   }
 
+  if (typeof body.invite_code !== "string" || !body.invite_code.trim()) throw new UserError("An invitation code is required.");
+  const inviteCode = body.invite_code.trim().toUpperCase();
   await checkDeviceBeforeSignup(body.device_id, String(body.username ?? ""));
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbu_signup`, {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbu_signup_with_invite`, {
     method: "POST",
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_username: body.username, p_password: body.password, p_student_id: body.student_id ?? null }),
+    body: JSON.stringify({ p_username: body.username, p_password: body.password, p_invite_code: inviteCode }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
@@ -1834,7 +1865,7 @@ function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: n
 
 async function getArlingtonProfile(req: Request, username: string) {
   let [profile] = await db(
-    `accounts?select=arlington_check_completed,arlington_eligible,arlington_checked_at,school&username=eq.${enc(username)}&limit=1`,
+    `accounts?select=arlington_check_completed,arlington_eligible,arlington_checked_at,school,school_onboarding_completed&username=eq.${enc(username)}&limit=1`,
   ) ?? [];
   if (!profile) throw new UserError("Could not load your school settings.", 503);
 
@@ -1881,7 +1912,7 @@ async function getArlingtonProfile(req: Request, username: string) {
   return profile;
 }
 
-async function setSchoolForAccount(req: Request, username: string, schoolValue: unknown) {
+async function setSchoolForAccount(req: Request, username: string, password: string, schoolValue: unknown) {
   const school = typeof schoolValue === "string" ? schoolValue.trim().toLowerCase() : "";
   if (!ARLINGTON_SCHOOL_SLUGS.has(school)) throw new UserError("Choose one of the available Arlington schools.");
   const profile = await getArlingtonProfile(req, username);
@@ -1891,14 +1922,16 @@ async function setSchoolForAccount(req: Request, username: string, schoolValue: 
   if (profile.school && profile.school !== school) {
     throw new UserError("Your school is already saved on this account. Contact an administrator if it needs to be changed.", 403);
   }
-  if (!profile.school) {
-    await db(`accounts?username=eq.${enc(username)}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ school }),
-    });
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbu_set_school_after_id_check`, {
+    method: "POST",
+    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_username: username, p_password: password, p_school: school }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new UserError(result?.message ?? "Could not save your school.", response.status);
   }
-  return { ...profile, school };
+  return { ...profile, school, school_onboarding_completed: true };
 }
 
 async function loadPrivateChat(req: Request, username: string, roomValue: unknown) {
@@ -1983,7 +2016,8 @@ async function handleRequest(req: Request): Promise<Response> {
     if (action === "login") return await loginAccount(req, body);
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
     const isPresenceAction = action === "presence_ping";
-    const isSchoolAction = action === "get_chat_profile" || action === "set_school" || action === "load_chat";
+    const isSchoolAction = action === "get_chat_profile" || action === "set_school" ||
+      action === "validate_student_id" || action === "invites_list" || action === "load_chat";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
     if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && typeof message !== "string")) {
@@ -2016,8 +2050,22 @@ async function handleRequest(req: Request): Promise<Response> {
     if (action === "get_chat_profile") {
       return json(await getArlingtonProfile(req, realName));
     }
+    if (action === "validate_student_id") {
+      const studentId = typeof body.student_id === "string" ? body.student_id : "";
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hbu_validate_student_id`, {
+        method: "POST",
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_username: realName, p_password: String(password), p_student_id: studentId }),
+      });
+      if (!response.ok || await response.json().catch(() => false) !== true) throw new UserError("This is not valid.", 400);
+      return json({ ok: true });
+    }
     if (action === "set_school") {
-      return json({ ok: true, ...(await setSchoolForAccount(req, realName, body.school)) });
+      return json({ ok: true, ...(await setSchoolForAccount(req, realName, String(password), body.school)) });
+    }
+    if (action === "invites_list") {
+      const invites = await db(`hbu_invites?select=code,created_at&inviter_username=eq.${enc(realName)}&redeemed_at=is.null&order=created_at.asc`) ?? [];
+      return json({ invites: invites.slice(0, 3), remaining: invites.length });
     }
     if (action === "load_chat") {
       return json({ messages: await loadPrivateChat(req, realName, body.receiver) });
