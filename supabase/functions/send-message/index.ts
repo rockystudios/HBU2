@@ -2131,7 +2131,7 @@ async function handleRequest(req: Request): Promise<Response> {
     }
     const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction || isSchoolAction || isScheduleAction) ? "" : message.trim();
     const isEncryptedDmPayload = text.startsWith("HBU_E2EE_V1:");
-    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction &&
+    if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && !isScheduleAction &&
         (!text || (isEncryptedDmPayload ? text.length > 2500 : text.length > MAX_LENGTH))) {
       throw new UserError(isEncryptedDmPayload ? "Encrypted message is too large." : "Message must be 1-500 characters.");
     }
