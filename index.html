@@ -7524,7 +7524,7 @@
       }
       const before = messageText.value.slice(0, context.start);
       const after = messageText.value.slice(context.end);
-      const needsSpace = after.length === 0 || !/^\\s/.test(after);
+      const needsSpace = after.length === 0 || (after[0] !== " " && after[0] !== "\n" && after[0] !== "\t");
       const insertion = "@" + name + (needsSpace ? " " : "");
       messageText.value = before + insertion + after;
       const cursor = before.length + insertion.length;
@@ -7537,7 +7537,7 @@
     async function updateMentionSuggestions() {
       const context = getMentionContext();
       const requestId = ++mentionRequestId;
-      if (!account || !context || currentConvo.startsWith("g:")) {
+      if (!account || !context) {
         hideMentionSuggestions();
         return;
       }
