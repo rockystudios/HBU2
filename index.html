@@ -4168,15 +4168,16 @@
       const isArlingtonMember = arlingtonProfile?.arlington_eligible === true;
       const schoolRooms = isArlingtonMember && arlingtonProfile?.school
         ? ["arlington:main", `school:${arlingtonProfile.school}`]
-        : isOwner()
+        : isOwner() && arlingtonProfile
           ? ["arlington:main", "school:hb-woodlawn", "school:swanson", "school:kenmore", "school:barrett"]
           : [];
-      const order = [
+      const isRoomKey = name => name === "everyone" || name === "arlington:main" || /^school:/.test(name);
+      const order = [...new Set([
         ...(isOwner() || !isArlingtonMember ? ["everyone"] : []),
         ...schoolRooms,
         ...visibleGroups().map(group => `g:${group.id}`).sort(sortConversations),
-        ...dmPartners.filter(name => convoKey(name) === convoKey(currentConvo) || (!isBlocked(name) && !groupOnlyPartners.has(convoKey(name)))).sort(sortConversations)
-      ];
+        ...dmPartners.filter(name => convoKey(name) === convoKey(currentConvo) || (!isBlocked(name) && !groupOnlyPartners.has(convoKey(name)))).filter(name => !isRoomKey(name)).sort(sortConversations)
+      ])];
       const items = [];
       for (const convo of order) {
         let button;
