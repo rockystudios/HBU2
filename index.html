@@ -1054,7 +1054,7 @@
   </div>
   <dialog class="idea-dialog" id="auto-blank-help-dialog" aria-labelledby="auto-blank-help-title" aria-describedby="auto-blank-help-text">
     <h2 id="auto-blank-help-title">Allow pop-ups for HBU</h2>
-    <p id="auto-blank-help-text">Your browser controls pop-up permissions. Use the pop-up blocked icon in the address bar, or open your browser's site settings and allow pop-ups for this site. Then reload HBU. You can also use Open about:blank to try opening it now.</p>
+    <p id="auto-blank-help-text">Your browser controls pop-up permissions. Use the pop-up blocked icon in the address bar, or open your browser's site settings and allow pop-ups for this site. Then return to HBU and click Open about:blank.</p>
     <button class="button button-primary" id="auto-blank-help-close" type="button">OK</button>
   </dialog>
   <div id="desktop" inert>
@@ -1531,20 +1531,13 @@
       </div>
       <div class="rewards-card settings-launch">
         <div>
-          <h3>Open HBU in a new tab</h3>
-          <p>Automatic about:blank opening is on by default for this browser. Pop-ups may be blocked.</p>
-          <p id="auto-blank-status" role="status"></p>
+          <h3>Open a blank tab</h3>
+          <p>HBU will stay open in this tab. Open a blank tab only when you choose to.</p>
+          <p id="auto-blank-status" role="status" aria-live="polite"></p>
         </div>
-        <button class="button button-primary" id="about-blank-button" type="button">about:blank</button>
+        <button class="button button-primary" id="about-blank-button" type="button">Open about:blank</button>
         <button class="button" id="auto-blank-settings-help" type="button">How to allow pop-ups</button>
-        <button class="button" id="auto-blank-toggle" type="button">Disable auto open in about:blank</button>
       </div>
-      <dialog class="idea-dialog" id="auto-blank-confirm" aria-labelledby="auto-blank-confirm-title" aria-describedby="auto-blank-confirm-description">
-        <h2 id="auto-blank-confirm-title">Disable auto open in about:blank?</h2>
-        <p id="auto-blank-confirm-description">Are you sure you want to disable this? We highly recommend keeping it on to prevent teachers catching on.</p>
-        <button class="button" id="auto-blank-no" type="button">No</button>
-        <button class="button button-primary" id="auto-blank-yes" type="button">Yes</button>
-      </dialog>
       <p class="rewards-login" id="settings-login" hidden>Log in from <a href="#messages">Messages</a> to manage your account and profile.</p>
       <div class="settings-grid" id="settings-grid">
 <section class="settings-group" aria-labelledby="settings-schedule-title"><div class="settings-group-heading"><h3 id="settings-schedule-title">Class schedule</h3><p>HBU pauses during classes marked as blocked. Lunch, passing periods, TM, and I blocks stay available.</p></div><div class="settings-cards"><div class="rewards-card" id="class-schedule-card"><h3>Your classes</h3><p>Choose the class you have in each block. This schedule is saved to your HBU account.</p><div class="class-schedule-grid"><label for="class-block-A">Block A<select id="class-block-A" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
