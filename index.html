@@ -354,6 +354,13 @@
     .day-divider::before, .day-divider::after { flex: 1; height: 1px; background: var(--line); content: ""; }
     .message-entry.joined .message-entry-header { justify-content: flex-end; }
     .message-form { padding: 12px; display: flex; gap: 10px; align-items: flex-end; border-top: 1px solid var(--line); }
+    .message-input-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
+    .message-input-wrap textarea { display: block; }
+    .mention-suggestions { position: absolute; z-index: 45; left: 0; right: 0; bottom: calc(100% + 8px); max-height: 240px; overflow-y: auto; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #171021; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+    .mention-suggestions[hidden] { display: none; }
+    .mention-suggestion { display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 8px; color: var(--text); background: transparent; text-align: left; cursor: pointer; font: inherit; }
+    .mention-suggestion:hover, .mention-suggestion[aria-selected="true"] { background: rgba(168,85,247,.24); }
+
     .local-note { margin: 10px 8px; padding: 12px 14px; border: 1px dashed rgba(192,132,252,.55); border-radius: 12px; background: rgba(168,85,247,.1); font-size: 13px; display: grid; gap: 3px; }
     .local-note-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .local-note small { margin-top: 4px; color: var(--muted); }
@@ -1431,7 +1438,10 @@
                 </div>
                 <form class="message-form" id="message-form">
                   <label class="sr-only" for="message-text">Message</label>
-                  <textarea id="message-text" name="message" maxlength="500" rows="1" placeholder="Send a message... (Enter to send)" required></textarea>
+                  <div class="message-input-wrap">
+                    <textarea id="message-text" name="message" maxlength="500" rows="1" placeholder="Send a message... (Enter to send)" required></textarea>
+                    <div class="mention-suggestions" id="mention-suggestions" role="listbox" aria-label="Mention suggestions" hidden></div>
+                  </div>
                   <label class="sr-only" for="chat-text-color">Your message text color</label>
                   <input class="chat-text-color" id="chat-text-color" type="color" value="#f4efff" title="Choose your message text color" aria-label="Choose your message text color">
                   <span class="emoji-wrap">
@@ -7458,8 +7468,94 @@
     });
     // Typing indicator (main chat only): ping while typing, poll for others.
     const typingLine = document.querySelector("#typing-line");
+    const mentionSuggestions = document.querySelector("#mention-suggestions");
+    let mentionActiveIndex = 0;
+    let mentionRequestId = 0;
+    let mentionCurrentMatches = [];
+
+    function getMentionContext() {
+      const cursor = messageText.selectionStart;
+      const before = messageText.value.slice(0, cursor);
+      const match = before.match(/(^|[^A-Za-z0-9_])@([A-Za-z0-9_]{1,20})$/);
+      if (!match) return null;
+      return { query: match[2], start: cursor - match[2].length - 1, end: cursor };
+    }
+
+    function hideMentionSuggestions() {
+      mentionSuggestions.hidden = true;
+      mentionSuggestions.replaceChildren();
+      mentionCurrentMatches = [];
+      mentionActiveIndex = 0;
+    }
+
+    function renderMentionSuggestions(names) {
+      mentionCurrentMatches = names;
+      mentionActiveIndex = 0;
+      mentionSuggestions.replaceChildren();
+      if (!names.length) {
+        hideMentionSuggestions();
+        return;
+      }
+      for (const [index, name] of names.entries()) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "mention-suggestion";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", String(index === mentionActiveIndex));
+        option.textContent = "@" + name;
+        option.addEventListener("mousedown", event => event.preventDefault());
+        option.addEventListener("click", () => insertMention(name));
+        mentionSuggestions.append(option);
+      }
+      mentionSuggestions.hidden = false;
+    }
+
+    function updateMentionActiveOption() {
+      for (const [index, option] of [...mentionSuggestions.children].entries()) {
+        option.setAttribute("aria-selected", String(index === mentionActiveIndex));
+      }
+    }
+
+    function insertMention(name) {
+      const context = getMentionContext();
+      if (!context) {
+        hideMentionSuggestions();
+        return;
+      }
+      const before = messageText.value.slice(0, context.start);
+      const after = messageText.value.slice(context.end);
+      const needsSpace = after.length === 0 || !/^\\s/.test(after);
+      const insertion = "@" + name + (needsSpace ? " " : "");
+      messageText.value = before + insertion + after;
+      const cursor = before.length + insertion.length;
+      messageText.focus();
+      messageText.setSelectionRange(cursor, cursor);
+      hideMentionSuggestions();
+      messageText.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    async function updateMentionSuggestions() {
+      const context = getMentionContext();
+      const requestId = ++mentionRequestId;
+      if (!account || !context || currentConvo.startsWith("g:")) {
+        hideMentionSuggestions();
+        return;
+      }
+      try {
+        const result = await adminCall("mention_suggestions", { prefix: context.query });
+        if (requestId !== mentionRequestId || !getMentionContext()) return;
+        const names = (Array.isArray(result.users) ? result.users : [])
+          .filter(name => typeof name === "string" && !isBlocked(name));
+        renderMentionSuggestions(names);
+      } catch (error) {
+        if (requestId === mentionRequestId) hideMentionSuggestions();
+        console.warn("Mention suggestions are unavailable.", error);
+      }
+    }
+
     let lastTypingPing = 0;
     let typingPollBusy = false;
+    messageText.addEventListener("input", () => { void updateMentionSuggestions(); });
     messageText.addEventListener("input", () => {
       if (!account || currentConvo !== "everyone" || !messageText.value.trim() || messageText.value.startsWith("/")) return;
       if (Date.now() - lastTypingPing < 2500) return;
@@ -7491,6 +7587,30 @@
     window.setInterval(pollTyping, 2000);
 
     messageText.addEventListener("keydown", event => {
+      if (!mentionSuggestions.hidden && mentionCurrentMatches.length) {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          mentionActiveIndex = (mentionActiveIndex + 1) % mentionCurrentMatches.length;
+          updateMentionActiveOption();
+          return;
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          mentionActiveIndex = (mentionActiveIndex - 1 + mentionCurrentMatches.length) % mentionCurrentMatches.length;
+          updateMentionActiveOption();
+          return;
+        }
+        if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+          event.preventDefault();
+          insertMention(mentionCurrentMatches[mentionActiveIndex]);
+          return;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          hideMentionSuggestions();
+          return;
+        }
+      }
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !mobileQuery.matches) {
         event.preventDefault();
         messageForm.requestSubmit();
@@ -7574,6 +7694,7 @@
 
     messageForm.addEventListener("submit", event => {
       event.preventDefault();
+      hideMentionSuggestions();
       const message = messageText.value.trim();
       if (!account || !message) return;
       if (/^\/(help|rules|poll|endpoll|sum|rd|warn|sugban|ban|unban|mute|unmute|kick|clear|purge|announce|lock|unlock|slowmode|botban|botunban|banlist|mutelist|device|whois|warns|addword|delword|words|staff|me|shrug|tableflip|unflip|roll|flip|8ball|hug|highfive)(\s|$)/i.test(message)) {

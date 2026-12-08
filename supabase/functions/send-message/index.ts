@@ -2123,7 +2123,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const isPresenceAction = action === "presence_ping";
     const isScheduleAction = action === "class_schedule_get" || action === "class_schedule_save";
     const isSchoolAction = action === "get_chat_profile" || action === "set_school" ||
-      action === "validate_student_id" || action === "invites_list" || action === "load_chat";
+      action === "validate_student_id" || action === "invites_list" || action === "load_chat" || action === "mention_suggestions";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
     if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && !isScheduleAction && typeof message !== "string")) {
@@ -2174,6 +2174,27 @@ async function handleRequest(req: Request): Promise<Response> {
       const cleanSchedule = { blocks: Object.fromEntries(blocks.map((block) => [block, schedule.blocks[block]])), electives: [...schedule.electives] };
       await db("accounts?username=eq." + enc(realName), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ class_schedule: cleanSchedule }) });
       return json({ schedule: cleanSchedule });
+    }
+    if (action === "mention_suggestions") {
+      const prefix = typeof body.prefix === "string" ? body.prefix.trim() : "";
+      if (!/^[A-Za-z0-9_]{1,20}$/.test(prefix)) return json({ users: [] });
+      await requireRateLimit(`account:${realName.toLowerCase()}`, "mention_suggestions", 30, 60);
+      const profile = await getArlingtonProfile(req, realName);
+      if (!isAdmin(realName) && profile.arlington_check_completed !== true) {
+        throw new UserError("Your community location check is incomplete. Retry the check before using chat.", 403);
+      }
+      const arlingtonOnly = !isAdmin(realName) && profile.arlington_eligible === true;
+      const visibilityFilter = arlingtonOnly ? "&or=(arlington_eligible.eq.true,username.ilike.rocky)" : "";
+      const rows = await db(
+        `accounts?select=username,arlington_eligible&username=ilike.${enc(prefix)}*${visibilityFilter}&order=username.asc&limit=8`,
+      );
+      const users = (Array.isArray(rows) ? rows : [])
+        .filter((row) => typeof row.username === "string")
+        .filter((row) => row.username.toLowerCase().startsWith(prefix.toLowerCase()))
+        .filter((row) => row.username.toLowerCase() !== realName.toLowerCase())
+        .filter((row) => !arlingtonOnly || row.arlington_eligible === true || row.username.toLowerCase() === "rocky")
+        .map((row) => row.username);
+      return json({ users });
     }
     if (action === "get_chat_profile") {
       return json(await getArlingtonProfile(req, realName));
