@@ -2121,14 +2121,15 @@ async function handleRequest(req: Request): Promise<Response> {
     if (action === "login") return await loginAccount(req, body);
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
     const isPresenceAction = action === "presence_ping";
+    const isScheduleAction = action === "class_schedule_get" || action === "class_schedule_save";
     const isSchoolAction = action === "get_chat_profile" || action === "set_school" ||
       action === "validate_student_id" || action === "invites_list" || action === "load_chat";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
-    if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && typeof message !== "string")) {
+    if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && !isScheduleAction && typeof message !== "string")) {
       throw new UserError("Missing username, password or message.");
     }
-    const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction || isSchoolAction) ? "" : message.trim();
+    const text = (isAdminAction || isVoiceAction || isAdSubmit || isPresenceAction || isSchoolAction || isScheduleAction) ? "" : message.trim();
     const isEncryptedDmPayload = text.startsWith("HBU_E2EE_V1:");
     if (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction &&
         (!text || (isEncryptedDmPayload ? text.length > 2500 : text.length > MAX_LENGTH))) {
@@ -2156,6 +2157,24 @@ async function handleRequest(req: Request): Promise<Response> {
     const realName: string = await loginRes.json();
     await enforceDevice(realName, password, body.device_id);
     await requireRateLimit(`account:${realName.toLowerCase()}`, "hbu_endpoint", 240, 60);
+    if (action === "class_schedule_get") {
+      const rows = await db("accounts?select=class_schedule&username=eq." + enc(realName) + "&limit=1");
+      return json({ schedule: rows?.[0]?.class_schedule ?? null });
+    }
+    if (action === "class_schedule_save") {
+      const schedule = body.schedule;
+      const blocks = ["A","B","C","D","E","F","G","H"];
+      const courses = ["DL","English","DIT","History","Science","Math","PE","Band","Art","Creative Writing"];
+      const electives = ["Band","Art","Creative Writing"];
+      if (!schedule || typeof schedule !== "object" || !schedule.blocks || typeof schedule.blocks !== "object" || !Array.isArray(schedule.electives)) throw new UserError("Choose a class for every block and select your electives.");
+      if (Object.keys(schedule.blocks).length !== blocks.length || blocks.some((block) => !courses.includes(schedule.blocks[block])) || Object.keys(schedule.blocks).some((block) => !blocks.includes(block))) throw new UserError("Choose a valid class for every block A–H.");
+      if (schedule.electives.some((item: unknown) => typeof item !== "string" || !electives.includes(item)) || new Set(schedule.electives).size !== schedule.electives.length) throw new UserError("Choose valid, unique electives.");
+      const takesDL = Object.values(schedule.blocks).includes("DL");
+      if (schedule.electives.length !== (takesDL ? 1 : 2)) throw new UserError(takesDL ? "Students taking DL choose exactly 1 elective." : "Students not taking DL choose exactly 2 electives.");
+      const cleanSchedule = { blocks: Object.fromEntries(blocks.map((block) => [block, schedule.blocks[block]])), electives: [...schedule.electives] };
+      await db("accounts?username=eq." + enc(realName), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ class_schedule: cleanSchedule }) });
+      return json({ schedule: cleanSchedule });
+    }
     if (action === "get_chat_profile") {
       return json(await getArlingtonProfile(req, realName));
     }

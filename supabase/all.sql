@@ -208,6 +208,8 @@ grant execute on function
 to anon, authenticated;
 
 -- Make the API pick up the new functions immediately.
+alter table public.accounts add column if not exists class_schedule jsonb;
+
 notify pgrst, 'reload schema';
 
 -- ========== optional-student-id.sql ==========

@@ -73,6 +73,11 @@
       <p><strong>Storage:</strong> New one-to-one DMs are encrypted in the browser using ECDH P-256 key agreement and AES-GCM before being stored in Supabase. Each account's private key is wrapped with a key derived from that account password using PBKDF2 and AES-GCM. HBU stores the public key and encrypted private-key package, not the unwrapped private key. Messages sent before this feature was enabled remain plaintext. Group chats and public/school rooms remain readable by the service. The 100-message DM view limit is not a deletion schedule. DMs are not passed through the server's normal text-filtering step because their contents are encrypted. If an account password is reset and the encrypted private key cannot be unlocked, the account may permanently lose access to its earlier encrypted DMs; the platform cannot recover the private key.</p>
     </div>
     <div class="item">
+      <h3>Class schedule</h3>
+      <p><strong>Why:</strong> To apply the user-selected class-time access pause.</p>
+      <p><strong>Storage:</strong> HBU stores selected class labels for blocks A–H and elective selections as a JSON schedule on the account. It does not collect grades, attendance, student ID numbers, or course grades through this feature. The schedule is readable by the service and can be changed in account settings.</p>
+    </div>
+    <div class="item">
       <h3>Technical and security information</h3>
       <p><strong>Why:</strong> To help operate the service, protect accounts, estimate whether a connection is in the Arlington area, and investigate suspicious activity.</p>
       <p><strong>Storage:</strong> HBU records the most recent IP address associated with an account and a last-seen time in Supabase. During signup and login, HBU sends the connection IP address to the IPWho.is location service to estimate the connection's approximate area. HBU stores the location-check result and timestamp, not precise GPS coordinates. IP-based estimates can be wrong and do not prove residence or school attendance. The IP update is rate-limited to at most once every 10 minutes. The site also uses browser storage for some local settings and session information.</p>

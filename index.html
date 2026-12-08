@@ -10,6 +10,7 @@
   <title>Clever</title>
   <script src="js/auto-about-blank.js"></script>
   <script src="assets/dm-crypto.js"></script>
+  <script src="js/class-schedule.js"></script>
   <script>
     (() => {
       function coverHiddenTab() {
@@ -180,6 +181,17 @@
     .rewards-login a { color: #d7b4ff; text-decoration: underline; }
     @media (max-width: 800px) { .rewards-grid { grid-template-columns: 1fr; } }
     .settings-view { padding-top: 40px; }
+    .class-schedule-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:14px 0; }
+    .class-schedule-grid label { display:grid; gap:6px; color:var(--muted); font-size:13px; font-weight:700; }
+    .class-schedule-grid select { width:100%; min-width:0; padding:10px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); color:var(--text); }
+    .class-electives { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
+    .class-electives label { display:flex; align-items:center; gap:6px; }
+    #hbu-class-schedule-gate { position:fixed; inset:0; z-index:2147483000; display:none; place-items:center; padding:20px; background:rgba(5,4,12,.94); backdrop-filter:blur(18px); color:#f7f3ff; text-align:center; }
+    #hbu-class-schedule-gate[aria-hidden="false"] { display:grid; }
+    #hbu-class-schedule-gate .gate-card { width:min(100%,460px); padding:30px; border:1px solid rgba(190,160,255,.3); border-radius:20px; background:#100e1b; box-shadow:0 25px 90px rgba(0,0,0,.5); }
+    #hbu-class-schedule-gate h2 { margin:0 0 10px; font-size:26px; }
+    #hbu-class-schedule-gate p { color:#c9c1d8; }
+    #hbu-class-schedule-gate button { min-height:44px; margin-top:12px; padding:0 18px; border:0; border-radius:10px; background:linear-gradient(105deg,#a855f7,#8b5cf6); color:white; font-weight:800; cursor:pointer; }
     .settings-hero { padding: 22px; margin-bottom: 20px; border: 1px solid rgba(192,132,252,.35); border-radius: 18px; background: linear-gradient(120deg, rgba(168,85,247,.18), rgba(56,189,248,.06)); }
     .settings-hero h2 { margin: 0 0 5px; font-size: 24px; }
     .settings-hero p, .settings-group-heading p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -1536,6 +1548,16 @@
       </dialog>
       <p class="rewards-login" id="settings-login" hidden>Log in from <a href="#messages">Messages</a> to manage your account and profile.</p>
       <div class="settings-grid" id="settings-grid">
+<section class="settings-group" aria-labelledby="settings-schedule-title"><div class="settings-group-heading"><h3 id="settings-schedule-title">Class schedule</h3><p>HBU pauses during classes marked as blocked. Lunch, passing periods, TM, and I blocks stay available.</p></div><div class="settings-cards"><div class="rewards-card" id="class-schedule-card"><h3>Your classes</h3><p>Choose the class you have in each block. This schedule is saved to your HBU account.</p><div class="class-schedule-grid"><label for="class-block-A">Block A<select id="class-block-A" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-B">Block B<select id="class-block-B" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-C">Block C<select id="class-block-C" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-D">Block D<select id="class-block-D" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-E">Block E<select id="class-block-E" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-F">Block F<select id="class-block-F" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-G">Block G<select id="class-block-G" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
+<label for="class-block-H">Block H<select id="class-block-H" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label></div><h4>Your electives</h4><div class="class-electives"><label><input type="checkbox" value="Band" class="class-elective"> Band</label>
+<label><input type="checkbox" value="Art" class="class-elective"> Art</label>
+<label><input type="checkbox" value="Creative Writing" class="class-elective"> Creative Writing</label></div><p class="app-note" id="class-schedule-elective-note">If you take DL, choose 1 elective. If you do not take DL, choose 2 electives.</p><button class="button button-primary" id="class-schedule-save" type="button">Save class schedule</button><p class="app-note" id="class-schedule-status" role="status" aria-live="polite"></p><p class="app-note">Class times use Eastern Time. The short I block runs 1:55–2:09 PM. Passing periods are unrestricted.</p></div></div></section>
         <section class="settings-group" aria-labelledby="settings-profile-title">
           <div class="settings-group-heading">
             <h3 id="settings-profile-title">Profile</h3>
@@ -1631,6 +1653,7 @@
       </div>
       <span class="win-resize" aria-hidden="true"></span>
     </section>
+    <div id="hbu-class-schedule-gate" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="hbu-class-gate-title"><div class="gate-card"><h2 id="hbu-class-gate-title">HBU is paused during this class</h2><p id="hbu-class-gate-description">Your schedule says you are in a class marked as blocked.</p><p>HBU will become available again when this class ends. Lunch, passing periods, TM, and I blocks are always available.</p><button id="hbu-class-gate-settings" type="button">Open schedule settings</button></div></div>
     <section class="app-window" id="win-profiles" data-app="profiles" role="dialog" aria-label="Profiles" hidden>
       <div class="win-titlebar">
         <span class="win-title"><span aria-hidden="true">👤</span> Profiles</span>
@@ -4567,6 +4590,67 @@
       }
     }
 
+    const classScheduleStatus = document.querySelector("#class-schedule-status");
+    const classScheduleSave = document.querySelector("#class-schedule-save");
+    const classScheduleGate = document.querySelector("#hbu-class-schedule-gate");
+    const classScheduleGateDescription = document.querySelector("#hbu-class-gate-description");
+    let savedClassSchedule = null;
+    let classScheduleLoadToken = 0;
+    function readClassScheduleForm() {
+      const blocks = {};
+      for (const block of HBUClassSchedule.BLOCKS) blocks[block] = document.querySelector("#class-block-" + block).value;
+      return { blocks, electives: [...document.querySelectorAll(".class-elective:checked")].map(input => input.value) };
+    }
+    function writeClassScheduleForm(schedule) {
+      for (const block of HBUClassSchedule.BLOCKS) document.querySelector("#class-block-" + block).value = schedule?.blocks?.[block] || "";
+      for (const input of document.querySelectorAll(".class-elective")) input.checked = Array.isArray(schedule?.electives) && schedule.electives.includes(input.value);
+    }
+    function updateClassScheduleElectiveHint() {
+      const takesDL = Object.values(readClassScheduleForm().blocks).includes("DL");
+      document.querySelector("#class-schedule-elective-note").textContent = takesDL ? "You selected DL, so choose exactly 1 elective." : "You did not select DL, so choose exactly 2 electives.";
+    }
+    async function loadClassSchedule() {
+      if (!account) return;
+      const token = ++classScheduleLoadToken;
+      classScheduleStatus.textContent = "Loading your class schedule…";
+      try {
+        const result = await adminCall("class_schedule_get");
+        if (!account || token !== classScheduleLoadToken) return;
+        savedClassSchedule = result.schedule || null;
+        writeClassScheduleForm(savedClassSchedule || { blocks: {}, electives: [] });
+        classScheduleStatus.textContent = savedClassSchedule ? "Your saved schedule is loaded." : "Set up your schedule to enable class-time restrictions.";
+        updateClassScheduleElectiveHint();
+        refreshClassScheduleGate();
+      } catch (error) { classScheduleStatus.textContent = "Could not load your schedule: " + error.message; }
+    }
+    async function saveClassSchedule() {
+      if (!account) return;
+      const schedule = readClassScheduleForm();
+      const validation = HBUClassSchedule.validateSchedule(schedule);
+      if (!validation.valid) { classScheduleStatus.textContent = validation.error; return; }
+      classScheduleSave.disabled = true;
+      classScheduleStatus.textContent = "Saving…";
+      try {
+        const result = await adminCall("class_schedule_save", { schedule });
+        savedClassSchedule = result.schedule || schedule;
+        classScheduleStatus.textContent = "Your class schedule has been saved.";
+        refreshClassScheduleGate();
+      } catch (error) { classScheduleStatus.textContent = "Could not save your schedule: " + error.message; }
+      finally { classScheduleSave.disabled = false; }
+    }
+    function refreshClassScheduleGate() {
+      if (!classScheduleGate) return;
+      const settingsOpen = !document.querySelector("#win-settings").hidden;
+      const status = account && savedClassSchedule ? HBUClassSchedule.getStatus(savedClassSchedule, new Date(), "America/New_York") : { type: "free", label: "" };
+      const shouldBlock = status.type === "blocked" && !settingsOpen;
+      classScheduleGate.setAttribute("aria-hidden", String(!shouldBlock));
+      if (shouldBlock) classScheduleGateDescription.textContent = "Your " + status.label + " class (Block " + status.block + ") is scheduled right now. HBU will unlock when this class ends.";
+    }
+    classScheduleSave.addEventListener("click", saveClassSchedule);
+    for (const input of document.querySelectorAll(".class-block-select,.class-elective")) input.addEventListener("change", updateClassScheduleElectiveHint);
+    document.querySelector("#hbu-class-gate-settings").addEventListener("click", () => { openApp("settings"); refreshClassScheduleGate(); });
+    window.setInterval(refreshClassScheduleGate, 15000);
+    window.hbuScheduleRefresh = refreshClassScheduleGate;
     function renderSettings() {
       settingsLogin.hidden = Boolean(account);
       settingsGrid.hidden = !account;
@@ -4576,6 +4660,7 @@
         void loadPlates(true);
         drawAvatarPreview();
         renderCustomPlateSettings();
+        void loadClassSchedule();
       }
     }
 
@@ -7276,6 +7361,8 @@
       drawPoll();
       saveSession();
       showChat();
+      savedClassSchedule = null;
+      refreshClassScheduleGate();
     }
     convoMain.addEventListener("click", () => openConvo("everyone"));
     dmNewForm.addEventListener("submit", event => {
@@ -8044,6 +8131,7 @@
       const next = Object.values(windowEls).filter(el => !el.hidden).sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0];
       if (next) focusWindow(next);
       applyBadge();
+      window.hbuScheduleRefresh?.();
     }
 
     function toggleMaximize(win) {
