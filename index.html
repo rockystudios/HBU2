@@ -5654,12 +5654,97 @@
             renderConvos();
             loadMessages();
             showToast("School saved to your HBU account.");
+            showArlingtonPrompt("class-schedule");
           } catch (error) {
             status.textContent = error.message;
             save.disabled = false;
           }
         });
         card.append(select, save, status);
+      } else if (mode === "class-schedule") {
+        heading.textContent = "Set up your class schedule";
+        description.textContent = "Before you continue, choose the class you have in every block and your electives. HBU uses this to pause during selected classes.";
+        const grid = document.createElement("div");
+        grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px;max-height:42vh;overflow:auto;";
+        const selects = {};
+        for (const block of HBUClassSchedule.BLOCKS) {
+          const label = document.createElement("label");
+          label.textContent = "Block " + block;
+          label.style.cssText = "display:grid;gap:5px;font-size:12px;color:#c9c1d8;";
+          const select = document.createElement("select");
+          select.setAttribute("aria-label", "Block " + block + " class");
+          select.style.cssText = "width:100%;min-width:0;min-height:42px;padding:0 8px;border:1px solid rgba(190,160,255,.25);border-radius:8px;background:#151222;color:#fff;";
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = "Choose class…";
+          select.append(placeholder);
+          for (const course of HBUClassSchedule.COURSES) {
+            const option = document.createElement("option");
+            option.value = course;
+            option.textContent = course;
+            select.append(option);
+          }
+          selects[block] = select;
+          label.append(select);
+          grid.append(label);
+        }
+        const electiveTitle = document.createElement("h3");
+        electiveTitle.textContent = "Choose your electives";
+        electiveTitle.style.cssText = "margin:18px 0 6px;font-size:16px;";
+        const electiveWrap = document.createElement("div");
+        electiveWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;";
+        const electiveInputs = [];
+        for (const elective of HBUClassSchedule.ELECTIVES) {
+          const label = document.createElement("label");
+          label.style.cssText = "display:flex;align-items:center;gap:6px;color:#eee;";
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = elective;
+          const text = document.createElement("span");
+          text.textContent = elective;
+          label.append(input, text);
+          electiveInputs.push(input);
+          electiveWrap.append(label);
+        }
+        const hint = document.createElement("p");
+        hint.style.cssText = "margin:8px 0;color:#aaa2b8;font-size:13px;";
+        function updateHint() {
+          const takesDL = Object.values(selects).some(select => select.value === "DL");
+          hint.textContent = takesDL ? "DL students must choose exactly 1 elective." : "Students not taking DL must choose exactly 2 electives.";
+        }
+        Object.values(selects).forEach(select => select.addEventListener("change", updateHint));
+        const existing = savedClassSchedule;
+        if (existing) {
+          for (const block of HBUClassSchedule.BLOCKS) selects[block].value = existing.blocks?.[block] || "";
+          for (const input of electiveInputs) input.checked = existing.electives?.includes(input.value) || false;
+        }
+        updateHint();
+        const save = button("Save schedule and continue");
+        save.addEventListener("click", async () => {
+          const schedule = {
+            blocks: Object.fromEntries(HBUClassSchedule.BLOCKS.map(block => [block, selects[block].value])),
+            electives: electiveInputs.filter(input => input.checked).map(input => input.value)
+          };
+          const validation = HBUClassSchedule.validateSchedule(schedule);
+          if (!validation.valid) {
+            status.textContent = validation.error;
+            return;
+          }
+          save.disabled = true;
+          status.textContent = "Saving your schedule…";
+          try {
+            const result = await adminCall("class_schedule_save", { schedule });
+            savedClassSchedule = result.schedule || schedule;
+            writeClassScheduleForm(savedClassSchedule);
+            closeArlingtonPrompt();
+            refreshClassScheduleGate();
+            showToast("Class schedule saved. You're ready to use HBU.");
+          } catch (error) {
+            status.textContent = error.message || "Could not save your schedule.";
+            save.disabled = false;
+          }
+        });
+        card.append(grid, electiveTitle, electiveWrap, hint, save, status);
       } else if (mode === "retry") {
         heading.textContent = "Check your Arlington area";
         description.textContent = "HBU checks the approximate location of your internet connection once. If it cannot get a result, you can retry or continue using General Main Chat.";
@@ -5698,6 +5783,10 @@
           showArlingtonPrompt("retry");
         } else if (profile.arlington_eligible === true && profile.school_onboarding_completed !== true) {
           showArlingtonPrompt("student-id");
+        } else if (profile.arlington_eligible === true && profile.school_onboarding_completed === true) {
+          const scheduleResult = await adminCall("class_schedule_get");
+          savedClassSchedule = scheduleResult.schedule || null;
+          if (!savedClassSchedule) showArlingtonPrompt("class-schedule");
         }
       } catch (error) {
         console.warn("Could not load Arlington school profile.", error);
