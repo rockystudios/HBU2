@@ -24,8 +24,9 @@ test("lunch, passing periods, TM, and both I blocks remain free", () => {
   assert.equal(api.getStatus(allMath,at(8,11,40)).type,"free");
   assert.equal(api.getStatus(allMath,at(8,9,50)).type,"free");
   assert.equal(api.getStatus(allMath,at(8,14,0)).type,"free");
-  assert.equal(api.getStatus(allMath,at(9,9,20)).type,"free");
-  assert.equal(api.getStatus(allMath,at(10,15,20)).type,"free");
+  assert.equal(api.getStatus(allMath,at(8,9,20)).type,"free");
+  assert.equal(api.getStatus(allMath,at(9,15,20)).type,"free");
+  assert.equal(api.getStatus(allMath,at(10,10,0)).type,"free");
 });
 test("blocked classes apply only during their class block", () => {
   const schedule = { blocks:Object.fromEntries(api.BLOCKS.map(block => [block,"Math"])), electives:["Band","Creative Writing"] };
