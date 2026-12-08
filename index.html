@@ -5676,7 +5676,7 @@
         card.append(select, save, status);
       } else if (mode === "class-schedule") {
         heading.textContent = "Set up your class schedule";
-        description.textContent = "Before you continue, choose the class you have in every block and your electives. HBU uses this to pause during selected classes.";
+        description.textContent = "Choose the class you have in every block. Each class can only be selected once; Band, Art, and Creative Writing count as electives.";
         const grid = document.createElement("div");
         grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px;max-height:42vh;overflow:auto;";
         const selects = {};
@@ -5742,7 +5742,7 @@
             save.disabled = false;
           }
         });
-        card.append(grid, electiveTitle, electiveWrap, hint, save, status);
+        card.append(grid, hint, save, status);
       } else if (mode === "retry") {
         heading.textContent = "Check your Arlington area";
         description.textContent = "HBU checks the approximate location of your internet connection once. If it cannot get a result, you can retry or continue using General Main Chat.";
