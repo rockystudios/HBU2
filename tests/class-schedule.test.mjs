@@ -18,7 +18,7 @@ test("students without DL choose exactly two electives", () => {
   assert.equal(api.validateSchedule(validNoDL).valid, true);
   assert.equal(api.validateSchedule({...validNoDL,electives:["Band"]}).valid, false);
 });
-test("the blocked course set is exact", () => assert.deepEqual([...api.BLOCKED_COURSES].sort(), ["Art","DL","DIT","History","Math"]));
+test("the blocked course set is exact", () => assert.deepEqual([...api.BLOCKED_COURSES].sort(), ["Art","DIT","DL","History","Math"]));
 test("lunch, passing periods, TM, and both I blocks remain free", () => {
   const allMath = { blocks:Object.fromEntries(api.BLOCKS.map(block => [block,"Math"])), electives:["Band","Creative Writing"] };
   assert.equal(api.getStatus(allMath,at(8,11,40)).type,"free");
