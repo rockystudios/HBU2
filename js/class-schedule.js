@@ -15,9 +15,11 @@
     if (!schedule || typeof schedule !== "object" || !schedule.blocks || typeof schedule.blocks !== "object" || !Array.isArray(schedule.electives)) return { valid: false, error: "Choose a class for every block and select your electives." };
     for (const block of BLOCKS) if (!COURSES.includes(schedule.blocks[block])) return { valid: false, error: "Choose a valid class for block " + block + "." };
     if (Object.keys(schedule.blocks).some(key => !BLOCKS.includes(key))) return { valid: false, error: "The schedule contains an unknown block." };
-    if (schedule.electives.some(item => !ELECTIVES.includes(item)) || new Set(schedule.electives).size !== schedule.electives.length) return { valid: false, error: "Choose valid, unique electives." };
-    const required = Object.values(schedule.blocks).includes("DL") ? 1 : 2;
-    if (schedule.electives.length !== required) return { valid: false, error: "Students taking DL choose 1 elective. Students not taking DL choose 2 electives." };
+    const selectedCourses = BLOCKS.map(block => schedule.blocks[block]);
+    if (new Set(selectedCourses).size !== selectedCourses.length) return { valid: false, error: "Each class can only be selected once across Blocks A–H." };
+    const selectedElectives = selectedCourses.filter(course => ELECTIVES.includes(course));
+    const required = selectedCourses.includes("DL") ? 1 : 2;
+    if (selectedElectives.length !== required) return { valid: false, error: selectedCourses.includes("DL") ? "Because you take DL, choose exactly 1 elective (Band, Art, or Creative Writing) in a block." : "Choose exactly 2 electives (Band, Art, or Creative Writing) in your blocks." };
     return { valid: true };
   }
   function getCurrentPeriod(date, timeZone, schedule) {

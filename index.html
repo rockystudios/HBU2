@@ -1555,9 +1555,7 @@
 <label for="class-block-E">Block E<select id="class-block-E" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
 <label for="class-block-F">Block F<select id="class-block-F" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
 <label for="class-block-G">Block G<select id="class-block-G" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label>
-<label for="class-block-H">Block H<select id="class-block-H" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label></div><h4>Your electives</h4><div class="class-electives"><label><input type="checkbox" value="Band" class="class-elective"> Band</label>
-<label><input type="checkbox" value="Art" class="class-elective"> Art</label>
-<label><input type="checkbox" value="Creative Writing" class="class-elective"> Creative Writing</label></div><p class="app-note" id="class-schedule-elective-note">If you take DL, choose 1 elective. If you do not take DL, choose 2 electives.</p><button class="button button-primary" id="class-schedule-save" type="button">Save class schedule</button><p class="app-note" id="class-schedule-status" role="status" aria-live="polite"></p><p class="app-note">Class times use Eastern Time. The short I block runs 1:55–2:09 PM. Passing periods are unrestricted.</p></div></div></section>
+<label for="class-block-H">Block H<select id="class-block-H" class="class-block-select"><option value="">Choose a class</option><option>DL</option><option>English</option><option>DIT</option><option>History</option><option>Science</option><option>Math</option><option>PE</option><option>Band</option><option>Art</option><option>Creative Writing</option></select></label></div><p class="app-note" id="class-schedule-elective-note">Choose each class only once. Band, Art, and Creative Writing count as electives: choose 1 if you take DL, or 2 if you do not.</p><button class="button button-primary" id="class-schedule-save" type="button">Save class schedule</button><p class="app-note" id="class-schedule-status" role="status" aria-live="polite"></p><p class="app-note">Class times use Eastern Time. The short I block runs 1:55–2:09 PM. Passing periods are unrestricted.</p></div></div></section>
         <section class="settings-group" aria-labelledby="settings-profile-title">
           <div class="settings-group-heading">
             <h3 id="settings-profile-title">Profile</h3>
@@ -4599,15 +4597,29 @@
     function readClassScheduleForm() {
       const blocks = {};
       for (const block of HBUClassSchedule.BLOCKS) blocks[block] = document.querySelector("#class-block-" + block).value;
-      return { blocks, electives: [...document.querySelectorAll(".class-elective:checked")].map(input => input.value) };
+      return { blocks, electives: HBUClassSchedule.BLOCKS.map(block => blocks[block]).filter(course => HBUClassSchedule.ELECTIVES.includes(course)) };
     }
     function writeClassScheduleForm(schedule) {
       for (const block of HBUClassSchedule.BLOCKS) document.querySelector("#class-block-" + block).value = schedule?.blocks?.[block] || "";
-      for (const input of document.querySelectorAll(".class-elective")) input.checked = Array.isArray(schedule?.electives) && schedule.electives.includes(input.value);
+      updateClassScheduleOptions();
+      updateClassScheduleElectiveHint();
     }
     function updateClassScheduleElectiveHint() {
-      const takesDL = Object.values(readClassScheduleForm().blocks).includes("DL");
-      document.querySelector("#class-schedule-elective-note").textContent = takesDL ? "You selected DL, so choose exactly 1 elective." : "You did not select DL, so choose exactly 2 electives.";
+      const schedule = readClassScheduleForm();
+      const takesDL = Object.values(schedule.blocks).includes("DL");
+      const count = schedule.electives.length;
+      const note = document.querySelector("#class-schedule-elective-note");
+      note.textContent = takesDL
+        ? "Choose exactly 1 elective in the blocks above (" + count + "/1 selected). Every class can only be used once."
+        : "Choose exactly 2 electives in the blocks above (" + count + "/2 selected). Every class can only be used once.";
+    }
+    function updateClassScheduleOptions() {
+      const selects = [...document.querySelectorAll(".class-block-select")];
+      for (const select of selects) {
+        const current = select.value;
+        const usedElsewhere = new Set(selects.filter(other => other !== select && other.value).map(other => other.value));
+        for (const option of select.options) if (option.value) option.disabled = usedElsewhere.has(option.value) && option.value !== current;
+      }
     }
     async function loadClassSchedule() {
       if (!account) return;
@@ -4647,7 +4659,7 @@
       if (shouldBlock) classScheduleGateDescription.textContent = "Your " + status.label + " class (Block " + status.block + ") is scheduled right now. HBU will unlock when this class ends.";
     }
     classScheduleSave.addEventListener("click", saveClassSchedule);
-    for (const input of document.querySelectorAll(".class-block-select,.class-elective")) input.addEventListener("change", updateClassScheduleElectiveHint);
+    for (const input of document.querySelectorAll(".class-block-select")) input.addEventListener("change", () => { updateClassScheduleElectiveHint(); updateClassScheduleOptions(); });
     document.querySelector("#hbu-class-gate-settings").addEventListener("click", () => { openApp("settings"); refreshClassScheduleGate(); });
     window.setInterval(refreshClassScheduleGate, 15000);
     window.hbuScheduleRefresh = refreshClassScheduleGate;
@@ -5689,43 +5701,28 @@
           label.append(select);
           grid.append(label);
         }
-        const electiveTitle = document.createElement("h3");
-        electiveTitle.textContent = "Choose your electives";
-        electiveTitle.style.cssText = "margin:18px 0 6px;font-size:16px;";
-        const electiveWrap = document.createElement("div");
-        electiveWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;";
-        const electiveInputs = [];
-        for (const elective of HBUClassSchedule.ELECTIVES) {
-          const label = document.createElement("label");
-          label.style.cssText = "display:flex;align-items:center;gap:6px;color:#eee;";
-          const input = document.createElement("input");
-          input.type = "checkbox";
-          input.value = elective;
-          const text = document.createElement("span");
-          text.textContent = elective;
-          label.append(input, text);
-          electiveInputs.push(input);
-          electiveWrap.append(label);
-        }
         const hint = document.createElement("p");
         hint.style.cssText = "margin:8px 0;color:#aaa2b8;font-size:13px;";
         function updateHint() {
-          const takesDL = Object.values(selects).some(select => select.value === "DL");
-          hint.textContent = takesDL ? "DL students must choose exactly 1 elective." : "Students not taking DL must choose exactly 2 electives.";
+          const selected = Object.values(selects).map(select => select.value).filter(Boolean);
+          const takesDL = selected.includes("DL");
+          const electiveCount = selected.filter(course => HBUClassSchedule.ELECTIVES.includes(course)).length;
+          const required = takesDL ? 1 : 2;
+          hint.textContent = "Choose " + required + " elective" + (required === 1 ? "" : "s") + " in the blocks above (" + electiveCount + "/" + required + "). Each class can only be selected once.";
+          for (const select of Object.values(selects)) {
+            const current = select.value;
+            const usedElsewhere = new Set(Object.values(selects).filter(other => other !== select && other.value).map(other => other.value));
+            for (const option of select.options) if (option.value) option.disabled = usedElsewhere.has(option.value) && option.value !== current;
+          }
         }
         Object.values(selects).forEach(select => select.addEventListener("change", updateHint));
         const existing = savedClassSchedule;
-        if (existing) {
-          for (const block of HBUClassSchedule.BLOCKS) selects[block].value = existing.blocks?.[block] || "";
-          for (const input of electiveInputs) input.checked = existing.electives?.includes(input.value) || false;
-        }
+        if (existing) for (const block of HBUClassSchedule.BLOCKS) selects[block].value = existing.blocks?.[block] || "";
         updateHint();
         const save = button("Save schedule and continue");
         save.addEventListener("click", async () => {
-          const schedule = {
-            blocks: Object.fromEntries(HBUClassSchedule.BLOCKS.map(block => [block, selects[block].value])),
-            electives: electiveInputs.filter(input => input.checked).map(input => input.value)
-          };
+          const blocks = Object.fromEntries(HBUClassSchedule.BLOCKS.map(block => [block, selects[block].value]));
+          const schedule = { blocks, electives: Object.values(blocks).filter(course => HBUClassSchedule.ELECTIVES.includes(course)) };
           const validation = HBUClassSchedule.validateSchedule(schedule);
           if (!validation.valid) {
             status.textContent = validation.error;
