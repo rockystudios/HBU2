@@ -7471,6 +7471,7 @@
     const mentionSuggestions = document.querySelector("#mention-suggestions");
     let mentionActiveIndex = 0;
     let mentionRequestId = 0;
+    let mentionLookupTimer = null;
     let mentionCurrentMatches = [];
 
     function getMentionContext() {
@@ -7534,9 +7535,8 @@
       messageText.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
-    async function updateMentionSuggestions() {
+    async function updateMentionSuggestions(requestId) {
       const context = getMentionContext();
-      const requestId = ++mentionRequestId;
       if (!account || !context) {
         hideMentionSuggestions();
         return;
@@ -7553,9 +7553,22 @@
       }
     }
 
+    function scheduleMentionSuggestions() {
+      const requestId = ++mentionRequestId;
+      if (mentionLookupTimer !== null) window.clearTimeout(mentionLookupTimer);
+      if (!account || !getMentionContext()) {
+        hideMentionSuggestions();
+        return;
+      }
+      mentionLookupTimer = window.setTimeout(() => {
+        mentionLookupTimer = null;
+        void updateMentionSuggestions(requestId);
+      }, 180);
+    }
+
     let lastTypingPing = 0;
     let typingPollBusy = false;
-    messageText.addEventListener("input", () => { void updateMentionSuggestions(); });
+    messageText.addEventListener("input", scheduleMentionSuggestions);
     messageText.addEventListener("input", () => {
       if (!account || currentConvo !== "everyone" || !messageText.value.trim() || messageText.value.startsWith("/")) return;
       if (Date.now() - lastTypingPing < 2500) return;
