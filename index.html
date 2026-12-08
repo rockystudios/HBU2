@@ -186,12 +186,11 @@
     .class-schedule-grid select { width:100%; min-width:0; padding:10px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); color:var(--text); }
     .class-electives { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
     .class-electives label { display:flex; align-items:center; gap:6px; }
-    #hbu-class-schedule-gate { position:fixed; inset:0; z-index:2147483000; display:none; place-items:center; padding:20px; background:rgba(5,4,12,.94); backdrop-filter:blur(18px); color:#f7f3ff; text-align:center; }
+    #hbu-class-schedule-gate { position:fixed; inset:0; z-index:2147483647; display:none; place-items:center; padding:24px; background:#090711; color:#f7f3ff; text-align:center; }
     #hbu-class-schedule-gate[aria-hidden="false"] { display:grid; }
-    #hbu-class-schedule-gate .gate-card { width:min(100%,460px); padding:30px; border:1px solid rgba(190,160,255,.3); border-radius:20px; background:#100e1b; box-shadow:0 25px 90px rgba(0,0,0,.5); }
-    #hbu-class-schedule-gate h2 { margin:0 0 10px; font-size:26px; }
-    #hbu-class-schedule-gate p { color:#c9c1d8; }
-    #hbu-class-schedule-gate button { min-height:44px; margin-top:12px; padding:0 18px; border:0; border-radius:10px; background:linear-gradient(105deg,#a855f7,#8b5cf6); color:white; font-weight:800; cursor:pointer; }
+    #hbu-class-schedule-gate .gate-card { width:min(100%,460px); padding:30px; }
+    #hbu-class-schedule-gate h2 { margin:0 0 12px; font-size:clamp(26px,5vw,36px); }
+    #hbu-class-schedule-gate p { margin:0; color:#c9c1d8; font-size:16px; }
     .settings-hero { padding: 22px; margin-bottom: 20px; border: 1px solid rgba(192,132,252,.35); border-radius: 18px; background: linear-gradient(120deg, rgba(168,85,247,.18), rgba(56,189,248,.06)); }
     .settings-hero h2 { margin: 0 0 5px; font-size: 24px; }
     .settings-hero p, .settings-group-heading p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -1651,7 +1650,7 @@
       </div>
       <span class="win-resize" aria-hidden="true"></span>
     </section>
-    <div id="hbu-class-schedule-gate" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="hbu-class-gate-title"><div class="gate-card"><h2 id="hbu-class-gate-title">HBU is paused during this class</h2><p id="hbu-class-gate-description">Your schedule says you are in a class marked as blocked.</p><p>HBU will become available again when this class ends. Lunch, passing periods, TM, and I blocks are always available.</p><button id="hbu-class-gate-settings" type="button">Open schedule settings</button></div></div>
+    <div id="hbu-class-schedule-gate" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="hbu-class-gate-title"><div class="gate-card"><h2 id="hbu-class-gate-title">HBU is paused during this class</h2><p id="hbu-class-gate-description">Your schedule says you are in a class marked as blocked.</p></div></div>
     <section class="app-window" id="win-profiles" data-app="profiles" role="dialog" aria-label="Profiles" hidden>
       <div class="win-titlebar">
         <span class="win-title"><span aria-hidden="true">👤</span> Profiles</span>
@@ -4652,9 +4651,8 @@
     }
     function refreshClassScheduleGate() {
       if (!classScheduleGate) return;
-      const settingsOpen = !document.querySelector("#win-settings").hidden;
       const status = account && savedClassSchedule ? HBUClassSchedule.getStatus(savedClassSchedule, new Date(), "America/New_York") : { type: "free", label: "" };
-      const shouldBlock = status.type === "blocked" && !settingsOpen;
+      const shouldBlock = status.type === "blocked";
       classScheduleGate.setAttribute("aria-hidden", String(!shouldBlock));
       if (shouldBlock) classScheduleGateDescription.textContent = "Your " + status.label + " class (Block " + status.block + ") is scheduled right now. HBU will unlock when this class ends.";
     }
