@@ -5051,12 +5051,12 @@
       if (!account || inboxBusy) return;
       inboxBusy = true;
       const current = account;
+      const mainRoom = !isOwner() && arlingtonProfile?.arlington_eligible === true ? "arlington:main" : "everyone";
       try {
         const next = {};
         let mainRows = [];
         let mainChecked = false;
         try {
-          const mainRoom = !isOwner() && arlingtonProfile?.arlington_eligible === true ? "arlington:main" : "everyone";
           const latest = await adminCall("load_chat", { receiver: "everyone" });
           mainRows = latest?.messages;
           if (!Array.isArray(mainRows)) throw new Error("Unexpected main chat history.");
@@ -5156,7 +5156,7 @@
             }
           }
         }
-        if (mainChecked) notificationMainAt = next.everyone?.at ?? notificationMainAt ?? 0;
+        if (mainChecked) notificationMainAt = next[mainRoom]?.at ?? notificationMainAt ?? 0;
         for (const [key, info] of Object.entries(next)) {
           if (key !== "everyone") notificationConvoAt[key] = Math.max(notificationConvoAt[key] || 0, info.at);
         }

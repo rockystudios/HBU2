@@ -70,8 +70,8 @@ test("inbox checks detect mentions and DMs even when chat activity was already r
   const c = {
     account: { username: "alice" }, inboxBusy: false, inboxBaseline: false,
     convoActivity: {}, dmPartners: [], groupOnlyPartners: new Set(), partnerLastAt: {}, groupScanAt: {}, groups: {}, groupCache: {},
-    currentConvo: "everyone", supabaseMessagesUrl: "/messages", supabaseAnonKey: "key",
-    fetch: async () => ({ ok: true, json: async () => [...main] }),
+    currentConvo: "everyone", arlingtonProfile: null,
+    adminCall: async () => ({ messages: [...main] }),
     fetchInboxActivity: async () => inbox, mergePartners: names => { c.dmPartners = names; },
     isOwner: () => false, sameUser: (a, b) => a.toLowerCase() === b.toLowerCase(),
     convoKey: name => name.toLowerCase(), parseGroupMessage: () => null,
@@ -120,4 +120,41 @@ test("Rocky receives previously unseen signup notices once", async () => {
   await c.pollInbox();
   assert.equal(notices.length, 1);
   assert.equal(notices[0][1], "NewUser just joined!");
+});
+
+
+test("@everyone mention notifications only fire once for Arlington main chat users", async () => {
+  const notices = [];
+  const stamp = seconds => new Date(Date.parse("2026-12-09T20:00:00Z") + seconds * 1000).toISOString();
+  let main = [{ user: "alice", message: "older message", created_at: stamp(1) }];
+  const c = {
+    account: { username: "student" }, inboxBusy: false, inboxBaseline: false,
+    arlingtonProfile: { arlington_eligible: true },
+    convoActivity: {}, dmPartners: [], groupOnlyPartners: new Set(), partnerLastAt: {}, groupScanAt: {}, groups: {}, groupCache: {},
+    currentConvo: "everyone",
+    adminCall: async () => ({ messages: [...main] }),
+    fetchInboxActivity: async () => [], mergePartners: names => { c.dmPartners = names; },
+    isOwner: () => false, sameUser: (a, b) => a.toLowerCase() === b.toLowerCase(),
+    convoKey: name => name.toLowerCase(), parseGroupMessage: () => null,
+    isGroupConvo: () => false, isBlocked: () => false,
+    mentionsMe: text => /@everyone\b/i.test(text), stripEdit: text => text, parseReply: text => ({ body: text }),
+    chatNotice: (...args) => notices.push(args), renderConvos() {}, messageStatus: {}, console, Date, Math, Set,
+  };
+  vm.createContext(c);
+  vm.runInContext(extract("    let notificationMainAt = null;", "\n    async function checkSpinReady"), c);
+
+  await c.pollInbox();
+  assert.equal(vm.runInContext("notificationMainAt", c), Date.parse(stamp(1)));
+
+  main = [
+    { user: "alice", message: "older message", created_at: stamp(1) },
+    { user: "Rocky", message: "hello @everyone", created_at: stamp(2) },
+  ];
+  await c.pollInbox();
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0][0], "Rocky mentioned you");
+
+  await c.pollInbox();
+  assert.equal(notices.length, 1);
+  assert.equal(vm.runInContext("notificationMainAt", c), Date.parse(stamp(2)));
 });
