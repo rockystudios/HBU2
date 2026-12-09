@@ -39,7 +39,8 @@
     .desktop-widgets { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
     .desktop-widgets > div { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(15, 10, 30, .8); }
     :root {
-      color-scheme: dark;
+      color-scheme: var(--theme-color-scheme, dark);
+      --theme-color-scheme: dark;
       --bg: #090711;
       --surface: #100e1b;
       --surface-2: #151222;
@@ -1029,6 +1030,71 @@
  .emoji-popup { width: min(252px, 85vw); }
 }
 
+
+    /* Light themes: keep application surfaces, controls, and chat readable and bright. */
+    :root[data-theme-mode="light"] .desktop-widgets > div {
+      color: var(--text);
+      border-color: var(--line);
+      background: var(--surface);
+    }
+    :root[data-theme-mode="light"] .win-titlebar {
+      background: rgba(35, 49, 38, .035);
+    }
+    :root[data-theme-mode="light"] .emoji-popup,
+    :root[data-theme-mode="light"] .mention-suggestions {
+      color: var(--text);
+      border-color: var(--line);
+      background: var(--surface);
+      box-shadow: 0 12px 30px rgba(40, 55, 42, .12);
+    }
+    :root[data-theme-mode="light"] .emoji-search {
+      color: var(--text);
+      border-color: var(--line);
+      background: var(--surface-2);
+    }
+    :root[data-theme-mode="light"] .message-entry {
+      color: var(--text);
+      border-color: var(--line);
+      background: rgba(35, 49, 38, .035);
+    }
+    :root[data-theme-mode="light"] .message-entry.own {
+      border-color: rgba(var(--secondary-rgb), .45);
+      background: linear-gradient(105deg, rgba(var(--accent-rgb), .22), rgba(var(--secondary-rgb), .16));
+    }
+    :root[data-theme-mode="light"] .message-entry.own .message-entry-header {
+      color: var(--purple);
+    }
+    :root[data-theme-mode="light"] .message-entry.bot {
+      border-color: rgba(14, 116, 144, .22);
+      background: rgba(14, 116, 144, .06);
+    }
+    :root[data-theme-mode="light"] .chat-convo.unread {
+      color: var(--text);
+    }
+    :root[data-theme-mode="light"] .calc-screen {
+      color: var(--text);
+      background: var(--surface);
+    }
+    :root[data-theme-mode="light"] .calc-key {
+      color: var(--text);
+      background: rgba(35, 49, 38, .045);
+    }
+    :root[data-theme-mode="light"] .calc-fn {
+      background: rgba(35, 49, 38, .08);
+    }
+    :root[data-theme-mode="light"] .button-quiet,
+    :root[data-theme-mode="light"] .icon-button {
+      color: var(--text);
+      border-color: var(--line);
+      background: rgba(35, 49, 38, .035);
+    }
+    :root[data-theme-mode="light"] .button-primary {
+      color: #ffffff;
+    }
+    :root[data-theme-mode="light"] .app-note,
+    :root[data-theme-mode="light"] .clock-date {
+      color: var(--muted);
+    }
 </style>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.23.0/dist/livekit-client.umd.min.js"></script>
   <script>
@@ -11115,6 +11181,61 @@
         glow: "219,39,119",
         background: "radial-gradient(ellipse at 80% 0%,rgba(251,113,133,.2),transparent 34rem),radial-gradient(ellipse at 12% 58%,rgba(236,72,153,.16),transparent 30rem),linear-gradient(145deg,#190a16,#2c1025)",
         swatch: "linear-gradient(135deg,#190a16,#db2777 52%,#fbcfe8)"
+      },
+      snow: {
+        name: "Snow", description: "Clean white with icy blue",
+        mode: "light",
+        purple: "#0284c7", pink: "#0f766e", cyan: "#bae6fd",
+        bg: "#f8fbff", surface: "#ffffff", surface2: "#edf5fb",
+        line: "rgba(30,64,90,.14)", windowBorder: "rgba(2,132,199,.28)",
+        topbar: "rgba(255,255,255,.94)", text: "#172b3d", muted: "#657b8d",
+        glow: "2,132,199",
+        background: "linear-gradient(145deg,#ffffff 0%,#f6fbff 52%,#eaf5fc 100%)",
+        swatch: "linear-gradient(135deg,#ffffff 0%,#eaf5fc 55%,#38bdf8 100%)"
+      },
+      bamboo: {
+        name: "Bamboo", description: "Warm bamboo and soft green",
+        mode: "light",
+        purple: "#527a42", pink: "#9a7438", cyan: "#c6d7a8",
+        bg: "#f3f0e2", surface: "#fffdf5", surface2: "#e9eddc",
+        line: "rgba(65,79,48,.16)", windowBorder: "rgba(82,122,66,.3)",
+        topbar: "rgba(255,253,245,.94)", text: "#303b2a", muted: "#788064",
+        glow: "111,145,73",
+        background: "linear-gradient(145deg,#fffdf5 0%,#f4f0df 48%,#e4ebd5 100%)",
+        swatch: "repeating-linear-gradient(90deg,rgba(82,122,66,.15) 0 2px,transparent 2px 13px),linear-gradient(135deg,#fffdf5 0%,#e8eddb 55%,#8da66b 100%)"
+      },
+      linen: {
+        name: "Linen", description: "Soft cream and natural tan",
+        mode: "light",
+        purple: "#a96536", pink: "#c18a55", cyan: "#ead6b8",
+        bg: "#f7f0e5", surface: "#fffaf2", surface2: "#efe5d5",
+        line: "rgba(104,75,48,.15)", windowBorder: "rgba(169,101,54,.28)",
+        topbar: "rgba(255,250,242,.94)", text: "#453426", muted: "#897763",
+        glow: "169,101,54",
+        background: "linear-gradient(145deg,#fffaf2 0%,#f6eee1 56%,#eee2d0 100%)",
+        swatch: "linear-gradient(135deg,#fffaf2 0%,#ead9c2 58%,#b98250 100%)"
+      },
+      sage: {
+        name: "Sage", description: "Airy botanical green",
+        mode: "light",
+        purple: "#52796f", pink: "#7c9b83", cyan: "#c7d9c4",
+        bg: "#edf4ed", surface: "#fbfdf9", surface2: "#e4eee4",
+        line: "rgba(57,91,70,.15)", windowBorder: "rgba(82,121,111,.3)",
+        topbar: "rgba(251,253,249,.94)", text: "#293d32", muted: "#718477",
+        glow: "82,121,111",
+        background: "linear-gradient(145deg,#fbfdf9 0%,#eef5ed 54%,#e0ebdf 100%)",
+        swatch: "linear-gradient(135deg,#fbfdf9 0%,#dce9d9 56%,#71977e 100%)"
+      },
+      peach: {
+        name: "Peach", description: "Bright peach and warm coral",
+        mode: "light",
+        purple: "#c45d3d", pink: "#e58a68", cyan: "#ffd7b5",
+        bg: "#fff2e8", surface: "#fffaf5", surface2: "#ffe8d9",
+        line: "rgba(150,77,48,.15)", windowBorder: "rgba(196,93,61,.3)",
+        topbar: "rgba(255,250,245,.95)", text: "#4a3028", muted: "#98776a",
+        glow: "196,93,61",
+        background: "linear-gradient(145deg,#fffaf5 0%,#fff1e6 54%,#ffe4d2 100%)",
+        swatch: "linear-gradient(135deg,#fffaf5 0%,#ffd9c4 56%,#de7958 100%)"
       }
     };
     const themeGrid = document.querySelector("#theme-grid");
@@ -11134,6 +11255,8 @@
       root.setProperty("--topbar-bg", t.topbar);
       root.setProperty("--window-bg", t.surface);
       root.setProperty("--window-border", t.windowBorder);
+      root.setProperty("--theme-color-scheme", t.mode === "light" ? "light" : "dark");
+      document.documentElement.dataset.themeMode = t.mode === "light" ? "light" : "dark";
       const colorToRgb = (hex) => {
         const value = hex.replace("#", "");
         const normalized = value.length === 3 ? value.split("").map(part => part + part).join("") : value;
