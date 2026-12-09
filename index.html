@@ -9058,7 +9058,7 @@
     const desktopDefaultState = () => ({
       order: [], iconSize: "medium", showLabels: true, currentPage: "main",
       pages: [{ id: "main", name: "Main" }], appPages: {}, hidden: [], labels: [],
-      folders: [], widgets: []
+      folders: [], widgets: [], widgetPositions: {},
     });
     function normalizeDesktopState(raw) {
       const fallback = desktopDefaultState();
@@ -9213,7 +9213,14 @@
         remove.addEventListener("click", () => {
           folder.apps = folder.apps.filter(id => id !== appId);
           desktopState.appPages[appId] = folder.page || desktopState.currentPage;
-          if (!folder.apps.length) desktopState.folders = desktopState.folders.filter(item => item.id !== folder.id);
+          if (!folder.apps.length) {
+            desktopState.folders = desktopState.folders.filter(item => item.id !== folder.id);
+            saveDesktopState();
+            renderFolderButtons();
+            layoutAppGrid();
+            if (folderDialog.open) folderDialog.close();
+            return;
+          }
           saveDesktopState();
           renderFolderButtons();
           layoutAppGrid();
@@ -9228,8 +9235,8 @@
         empty.textContent = "This folder is empty.";
         folderDialog.append(empty);
       }
-      if (typeof folderDialog.showModal === "function") folderDialog.showModal();
-      else folderDialog.setAttribute("open", "");
+      if (typeof folderDialog.showModal === "function" && !folderDialog.open) folderDialog.showModal();
+      else if (!folderDialog.open) folderDialog.setAttribute("open", "");
     }
     function closeAppContextMenu() {
       const menu = document.querySelector("#app-context-menu");
@@ -9278,6 +9285,13 @@
         addContextAction(menu, "Move to " + currentPageName(), () => {
           desktopState.appPages[appId] = desktopState.currentPage;
           saveDesktopState(); layoutAppGrid();
+        });
+        addContextAction(menu, "Move to another page…", () => {
+          const choices = desktopState.pages.filter(page => page.id !== desktopState.currentPage);
+          if (!choices.length) { showToast("Create another desktop page first."); return; }
+          const name = window.prompt("Move this app to which page?\n" + choices.map(page => page.name).join("\n"), choices[0].name);
+          const page = choices.find(item => item.name.toLowerCase() === String(name || "").trim().toLowerCase());
+          if (page) { desktopState.appPages[appId] = page.id; saveDesktopState(); layoutAppGrid(); }
         });
         addContextAction(menu, "Rename shortcut", () => {
           const name = window.prompt("Shortcut name:", label);
@@ -9420,8 +9434,20 @@
       for (const icon of allIcons) {
         const id = icon.dataset.app;
         const labelNode = icon.querySelector(".app-label");
-        if (labelNode) labelNode.textContent = desktopState.labels[id] || labelNode.dataset.originalLabel || (labelNode.dataset.originalLabel = labelNode.textContent);
+        if (labelNode) {
+          if (!labelNode.dataset.originalLabel) labelNode.dataset.originalLabel = labelNode.textContent;
+          const nextLabel = desktopState.labels[id] || labelNode.dataset.originalLabel;
+          if (labelNode.textContent !== nextLabel) labelNode.textContent = nextLabel;
+        }
         icon.classList.toggle("hidden-shortcut", desktopState.hidden.includes(id));
+      }
+      const orderedKeys = new Set(desktopState.order);
+      for (const icon of allIcons) {
+        if (!orderedKeys.has(icon.dataset.app)) { desktopState.order.push(icon.dataset.app); orderedKeys.add(icon.dataset.app); }
+      }
+      for (const folder of desktopState.folders) {
+        const key = "folder:" + folder.id;
+        if (!orderedKeys.has(key)) { desktopState.order.push(key); orderedKeys.add(key); }
       }
       appPinList.replaceChildren();
       for (const icon of available) {
@@ -9510,7 +9536,10 @@
       saveDesktopState();
       renderFolderButtons();
       layoutAppGrid();
-      desktopState.widgets.forEach(renderWidget);
+      ["clock", "agenda", "weather"].forEach(type => {
+        if (desktopState.widgets.includes(type)) renderWidget(type);
+        else document.querySelector("#widget-" + type).hidden = true;
+      });
       updateWidgetButtons();
       showToast("Desktop layout loaded.");
     }
