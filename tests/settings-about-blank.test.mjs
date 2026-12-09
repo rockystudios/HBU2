@@ -170,12 +170,9 @@ test("retry uses real clicks only and leaves settings accessible", () => {
   assert.equal(t.store[key], "1");
 });
 
-test("login screen interactions do not trigger about:blank retries", () => {
+test("login screen interactions still trigger about:blank retries", () => {
   const t = setup({ blocked: true });
   t.element("#chat-join").hidden = false;
-  t.clickPage();
-  assert.equal(t.opened.length, 1);
-  t.element("#chat-join").hidden = true;
   t.clickPage();
   assert.equal(t.opened.length, 2);
 });

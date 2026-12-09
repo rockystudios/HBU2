@@ -146,7 +146,6 @@
     document.querySelector("#auto-blank-help-close").addEventListener("click", () => helpDialog.close());
     document.addEventListener("click", event => {
       if (!reopenOnClick || !enabled || !event.isTrusted) return;
-      if (!document.querySelector("#chat-join")?.hidden) return;
       if (event.target?.closest?.("#about-blank-button, #auto-blank-toggle, #auto-blank-confirm, #auto-blank-settings-help, #auto-blank-help-dialog")) return;
       attemptOpen();
       updateSetting();
