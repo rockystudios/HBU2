@@ -371,7 +371,7 @@
     .local-note-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .local-note small { margin-top: 4px; color: var(--muted); }
     .emoji-wrap { position: relative; }
-    .emoji-popup { position: absolute; right: 0; bottom: 52px; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; width: 252px; max-height: 50vh; overflow-y: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #120d20; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    .emoji-popup { position: absolute; right: 0; bottom: 52px; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; width: 252px; max-height: 50vh; overflow-y: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
     .emoji-search { grid-column: 1 / -1; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface-2); }
     .emoji-empty { grid-column: 1 / -1; margin: 4px 0; color: var(--muted); font-size: 12px; text-align: center; }
     .emoji-popup button { padding: 4px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
@@ -813,7 +813,7 @@
     .app-grid .app-glyph { width: clamp(50px, 5vw, 72px); height: clamp(50px, 5vw, 72px); font-size: clamp(25px, 2.5vw, 36px); border-radius: clamp(15px, 1.5vw, 21px); }
     .app-grid .app-logo { width: 62%; height: 62%; }
     .app-grid .app-icon { gap: 6px; font-size: 12px; white-space: nowrap; }
-    .app-icon { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; color: #efe7ff; font-size: 13px; font-weight: 700; transition: transform .2s ease; }
+    .app-icon { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--text); font-size: 13px; font-weight: 700; transition: transform .2s ease; }
     .app-icon:hover { transform: translateY(-6px) scale(1.05); }
     .app-icon:active { transform: scale(.95); }
     .app-glyph { position: relative; width: 92px; height: 92px; display: grid; place-items: center; border-radius: 26px; font-size: 46px; border: 1px solid rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 14px 34px rgba(0,0,0,.45), 0 0 30px var(--glow, rgba(var(--accent-rgb),.5)); }
@@ -1094,6 +1094,237 @@
     :root[data-theme-mode="light"] .app-note,
     :root[data-theme-mode="light"] .clock-date {
       color: var(--muted);
+    }
+
+    /* True light mode: keep all HBU interface surfaces bright and labels readable. */
+    :root[data-theme-mode="light"] {
+      color-scheme: light;
+    }
+    :root[data-theme-mode="light"] body {
+      color: var(--text);
+      background: var(--bg);
+    }
+    :root[data-theme-mode="light"] .statusbar {
+      color: var(--text);
+      background: var(--topbar-bg);
+      border-bottom-color: var(--line);
+      backdrop-filter: blur(14px);
+    }
+    :root[data-theme-mode="light"] .clock,
+    :root[data-theme-mode="light"] .status,
+    :root[data-theme-mode="light"] .home-footer,
+    :root[data-theme-mode="light"] .home-greeting p {
+      color: var(--muted);
+    }
+    :root[data-theme-mode="light"] .app-icon {
+      color: var(--text);
+      text-shadow: none;
+    }
+    :root[data-theme-mode="light"] .app-label {
+      color: var(--text) !important;
+      opacity: 1;
+      text-shadow: none;
+      font-weight: 750;
+    }
+    :root[data-theme-mode="light"] .app-window {
+      color: var(--text);
+      border-color: var(--window-border);
+      background: var(--surface);
+      box-shadow: 0 12px 34px rgba(55, 75, 65, .12);
+    }
+    :root[data-theme-mode="light"] .app-window.active {
+      border-color: var(--window-border);
+      box-shadow: 0 14px 38px rgba(55, 75, 65, .16);
+    }
+    :root[data-theme-mode="light"] .win-titlebar {
+      color: var(--text);
+      background: var(--surface-2);
+      border-bottom-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .win-title {
+      color: var(--purple);
+      text-shadow: none;
+    }
+    :root[data-theme-mode="light"] .win-btn {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .win-btn:hover {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--window-border);
+    }
+    :root[data-theme-mode="light"] .win-body,
+    :root[data-theme-mode="light"] .app-pane,
+    :root[data-theme-mode="light"] .settings-view,
+    :root[data-theme-mode="light"] .rewards-view {
+      color: var(--text);
+      background-color: var(--surface);
+    }
+    :root[data-theme-mode="light"] .app-note,
+    :root[data-theme-mode="light"] .section-heading p,
+    :root[data-theme-mode="light"] .settings-group-heading p,
+    :root[data-theme-mode="light"] .clock-date,
+    :root[data-theme-mode="light"] .home-ad,
+    :root[data-theme-mode="light"] .home-ad-credit {
+      color: var(--muted);
+    }
+    :root[data-theme-mode="light"] .app-pin-panel,
+    :root[data-theme-mode="light"] .clock-card,
+    :root[data-theme-mode="light"] .rewards-card,
+    :root[data-theme-mode="light"] .plate-card,
+    :root[data-theme-mode="light"] .player-details,
+    :root[data-theme-mode="light"] .local-note,
+    :root[data-theme-mode="light"] .settings-hero,
+    :root[data-theme-mode="light"] .section-card,
+    :root[data-theme-mode="light"] .soc-card,
+    :root[data-theme-mode="light"] .theme-card {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--line);
+      box-shadow: none;
+    }
+    :root[data-theme-mode="light"] .home-ad-link {
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .app-organizer select,
+    :root[data-theme-mode="light"] .desktop-tool input,
+    :root[data-theme-mode="light"] .desktop-tool select,
+    :root[data-theme-mode="light"] .chat input,
+    :root[data-theme-mode="light"] .chat textarea,
+    :root[data-theme-mode="light"] .settings-form input,
+    :root[data-theme-mode="light"] .settings-form select,
+    :root[data-theme-mode="light"] .settings-form textarea,
+    :root[data-theme-mode="light"] .emoji-search {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] input::placeholder,
+    :root[data-theme-mode="light"] textarea::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
+    :root[data-theme-mode="light"] .button-quiet,
+    :root[data-theme-mode="light"] .icon-button,
+    :root[data-theme-mode="light"] .calc-key,
+    :root[data-theme-mode="light"] .chat-convo,
+    :root[data-theme-mode="light"] .mention-suggestion {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .button-quiet:hover,
+    :root[data-theme-mode="light"] .icon-button:hover,
+    :root[data-theme-mode="light"] .chat-convo:hover,
+    :root[data-theme-mode="light"] .mention-suggestion:hover {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--window-border);
+    }
+    :root[data-theme-mode="light"] .button-primary,
+    :root[data-theme-mode="light"] .calc-op {
+      color: #ffffff;
+      background: linear-gradient(105deg, var(--purple), var(--pink));
+    }
+    :root[data-theme-mode="light"] .chat,
+    :root[data-theme-mode="light"] .chat-main,
+    :root[data-theme-mode="light"] .message-list,
+    :root[data-theme-mode="light"] .chat-sidebar,
+    :root[data-theme-mode="light"] .admin-panel,
+    :root[data-theme-mode="light"] .message-form,
+    :root[data-theme-mode="light"] .chat-bar,
+    :root[data-theme-mode="light"] .chat-convo-title {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .message-entry,
+    :root[data-theme-mode="light"] .message-entry.bot {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .message-entry.own {
+      color: var(--text);
+      background: rgba(var(--accent-rgb), .13);
+      border-color: var(--window-border);
+    }
+    :root[data-theme-mode="light"] .message-entry.own .message-entry-header,
+    :root[data-theme-mode="light"] .chat-bar strong {
+      color: var(--purple);
+    }
+    :root[data-theme-mode="light"] .chat-convo[aria-pressed="true"],
+    :root[data-theme-mode="light"] .app-pin-list button[aria-pressed="true"],
+    :root[data-theme-mode="light"] .theme-card[aria-pressed="true"] {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--purple);
+    }
+    :root[data-theme-mode="light"] .emoji-popup,
+    :root[data-theme-mode="light"] .mention-suggestions {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--line);
+      box-shadow: 0 10px 28px rgba(55, 75, 65, .12);
+    }
+    :root[data-theme-mode="light"] .calc-screen {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    :root[data-theme-mode="light"] .entry-gate,
+    :root[data-theme-mode="light"] #hbu-class-schedule-gate {
+      color: var(--text);
+      background: var(--bg);
+    }
+    :root[data-theme-mode="light"] .entry-card {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--line);
+      box-shadow: 0 14px 38px rgba(55, 75, 65, .12);
+    }
+    :root[data-theme-mode="light"] #hbu-class-schedule-gate p {
+      color: var(--muted);
+    }
+    :root[data-theme-mode="light"] .auth-error {
+      color: #8b2635;
+      background: #fff0f1;
+      border-color: #f2b8bf;
+    }
+    :root[data-theme-mode="light"] .toast {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--line);
+      box-shadow: 0 10px 30px rgba(55, 75, 65, .14);
+    }
+    :root[data-theme-mode="light"] .owner-ai-message pre {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+    :root[data-theme-mode="light"] .message-entry.owner-matrix,
+    :root[data-theme-mode="light"] .message-entry.own.owner-matrix {
+      color: #14532d;
+      background: #e9f8ec;
+      border-color: #86c99a;
+      box-shadow: none;
+    }
+    :root[data-theme-mode="light"] .message-entry.owner-matrix::before {
+      opacity: .12;
+    }
+    :root[data-theme-mode="light"] .message-entry.owner-matrix .message-entry-header > span:first-child {
+      color: #166534;
+      text-shadow: none;
+    }
+    :root[data-theme-mode="light"] .chip.c5 {
+      color: #475569;
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+    :root[data-theme-mode="light"] .wheel {
+      box-shadow: 0 6px 18px rgba(55, 75, 65, .1);
     }
 </style>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.23.0/dist/livekit-client.umd.min.js"></script>
