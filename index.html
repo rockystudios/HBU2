@@ -7473,6 +7473,11 @@
     let mentionRequestId = 0;
     let mentionLookupTimer = null;
     let mentionCurrentMatches = [];
+    let mentionNamesCache = [];
+    let mentionNamesCacheAccount = "";
+    let mentionNamesCacheAt = 0;
+    let mentionNamesLoadPromise = null;
+    let mentionNamesLoadAccount = "";
 
     function getMentionContext() {
       const cursor = messageText.selectionStart;
@@ -7535,17 +7540,54 @@
       messageText.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
+    async function loadMentionNames() {
+      if (!account) return [];
+
+      const requestedAccount = account.username.toLowerCase();
+      const cacheIsFresh = mentionNamesCacheAccount === requestedAccount
+        && Date.now() - mentionNamesCacheAt < 120000;
+      if (cacheIsFresh) return mentionNamesCache;
+
+      if (mentionNamesLoadPromise && mentionNamesLoadAccount === requestedAccount) {
+        return mentionNamesLoadPromise;
+      }
+
+      mentionNamesLoadAccount = requestedAccount;
+      const pending = (async () => {
+        const result = await adminCall("mention_suggestions", { prefix: "" });
+        if (!account || account.username.toLowerCase() !== requestedAccount) return [];
+        const names = (Array.isArray(result.users) ? result.users : [])
+          .filter(name => typeof name === "string");
+        mentionNamesCache = names;
+        mentionNamesCacheAccount = requestedAccount;
+        mentionNamesCacheAt = Date.now();
+        return names;
+      })();
+      mentionNamesLoadPromise = pending;
+
+      try {
+        return await pending;
+      } finally {
+        if (mentionNamesLoadPromise === pending) {
+          mentionNamesLoadPromise = null;
+          mentionNamesLoadAccount = "";
+        }
+      }
+    }
+
     async function updateMentionSuggestions(requestId) {
-      const context = getMentionContext();
-      if (!account || !context) {
+      if (!account || !getMentionContext()) {
         hideMentionSuggestions();
         return;
       }
       try {
-        const result = await adminCall("mention_suggestions", { prefix: context.query });
-        if (requestId !== mentionRequestId || !getMentionContext()) return;
-        const names = (Array.isArray(result.users) ? result.users : [])
-          .filter(name => typeof name === "string" && !isBlocked(name));
+        const allNames = await loadMentionNames();
+        const context = getMentionContext();
+        if (requestId !== mentionRequestId || !context) return;
+        const query = context.query.toLowerCase();
+        const names = allNames
+          .filter(name => name.toLowerCase().startsWith(query))
+          .filter(name => !isBlocked(name));
         renderMentionSuggestions(names);
       } catch (error) {
         if (requestId === mentionRequestId) hideMentionSuggestions();
