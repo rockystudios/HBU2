@@ -103,8 +103,8 @@ test("Rocky receives previously unseen signup notices once", async () => {
   const c = {
     account: { username: "Rocky" }, inboxBusy: false, inboxBaseline: false,
     convoActivity: {}, dmPartners: [], groupOnlyPartners: new Set(), partnerLastAt: {}, groupScanAt: {}, groups: {}, groupCache: {},
-    currentConvo: "everyone", supabaseMessagesUrl: "/messages", supabaseAnonKey: "key",
-    fetch: async () => ({ ok: true, json: async () => [] }),
+    currentConvo: "everyone", arlingtonProfile: null,
+    adminCall: async () => ({ messages: [] }),
     fetchInboxActivity: async () => [{ partner: "mod-bot", last_at: rows[1].created_at, last_user: "mod-bot", last_message: rows[1].message }],
     fetchPartnerDms: async () => rows, mergePartners: names => { c.dmPartners = names; },
     isOwner: () => true, sameUser: (a, b) => a.toLowerCase() === b.toLowerCase(),

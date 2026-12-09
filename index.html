@@ -5147,18 +5147,17 @@
             const isNew = info.at > before;
             const mine = info.user.toLowerCase() === account.username.toLowerCase();
             if (!isNew || mine || isBlocked(info.user)) continue;
-            const convo = key === "everyone" ? "everyone" : dmPartners.find(name => convoKey(name) === key) || key;
+            const isPublicRoom = key === "everyone" || key === "arlington:main" || key.startsWith("school:");
+            if (isPublicRoom) continue;
+            const convo = dmPartners.find(name => convoKey(name) === key) || key;
             if (isOwner() && sameUser(info.user, "mod-bot") && /^[A-Za-z0-9_]{3,20} just joined!$/.test(info.text)) continue;
-            if (convo === "everyone") {
-              continue;
-            } else {
-              await chatNotice(`New message from ${info.user}`, info.text, convo);
-            }
+            await chatNotice(`New message from ${info.user}`, info.text, convo);
           }
         }
         if (mainChecked) notificationMainAt = next[mainRoom]?.at ?? notificationMainAt ?? 0;
         for (const [key, info] of Object.entries(next)) {
-          if (key !== "everyone") notificationConvoAt[key] = Math.max(notificationConvoAt[key] || 0, info.at);
+          const isPublicRoom = key === "everyone" || key === "arlington:main" || key.startsWith("school:");
+          if (!isPublicRoom) notificationConvoAt[key] = Math.max(notificationConvoAt[key] || 0, info.at);
         }
         inboxBaseline = true;
         renderConvos();
