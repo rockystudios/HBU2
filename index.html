@@ -7477,7 +7477,7 @@
     function getMentionContext() {
       const cursor = messageText.selectionStart;
       const before = messageText.value.slice(0, cursor);
-      const match = before.match(/(^|[^A-Za-z0-9_])@([A-Za-z0-9_]{1,20})$/);
+      const match = before.match(/(^|[^A-Za-z0-9_])@([A-Za-z0-9_]{0,20})$/);
       if (!match) return null;
       return { query: match[2], start: cursor - match[2].length - 1, end: cursor };
     }
@@ -7504,7 +7504,7 @@
         option.setAttribute("role", "option");
         option.setAttribute("aria-selected", String(index === mentionActiveIndex));
         option.textContent = "@" + name;
-        option.addEventListener("mousedown", event => event.preventDefault());
+        option.addEventListener("pointerdown", event => event.preventDefault());
         option.addEventListener("click", () => insertMention(name));
         mentionSuggestions.append(option);
       }
