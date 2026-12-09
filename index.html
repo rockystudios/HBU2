@@ -4661,7 +4661,7 @@
     }
     classScheduleSave.addEventListener("click", saveClassSchedule);
     for (const input of document.querySelectorAll(".class-block-select")) input.addEventListener("change", () => { updateClassScheduleElectiveHint(); updateClassScheduleOptions(); });
-    document.querySelector("#hbu-class-gate-settings").addEventListener("click", () => { openApp("settings"); refreshClassScheduleGate(); });
+    // The lock screen intentionally contains no controls; no settings bypass handler is installed.
     window.setInterval(refreshClassScheduleGate, 15000);
     window.hbuScheduleRefresh = refreshClassScheduleGate;
     function renderSettings() {
