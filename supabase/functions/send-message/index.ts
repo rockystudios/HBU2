@@ -2177,7 +2177,7 @@ async function handleRequest(req: Request): Promise<Response> {
     }
     if (action === "mention_suggestions") {
       const prefix = typeof body.prefix === "string" ? body.prefix.trim() : "";
-      if (!/^[A-Za-z0-9_]{1,20}$/.test(prefix)) return json({ users: [] });
+      if (!/^[A-Za-z0-9_]{0,20}$/.test(prefix)) return json({ users: [] });
       await requireRateLimit(`account:${realName.toLowerCase()}`, "mention_suggestions", 30, 60);
       const profile = await getArlingtonProfile(req, realName);
       if (!isAdmin(realName) && profile.arlington_check_completed !== true) {
@@ -2185,15 +2185,27 @@ async function handleRequest(req: Request): Promise<Response> {
       }
       const arlingtonOnly = !isAdmin(realName) && profile.arlington_eligible === true;
       const visibilityFilter = arlingtonOnly ? "&or=(arlington_eligible.eq.true,username.ilike.rocky)" : "";
-      const rows = await db(
-        `accounts?select=username,arlington_eligible&username=ilike.${enc(prefix)}*${visibilityFilter}&order=username.asc&limit=8`,
-      );
-      const users = (Array.isArray(rows) ? rows : [])
-        .filter((row) => typeof row.username === "string")
-        .filter((row) => row.username.toLowerCase().startsWith(prefix.toLowerCase()))
-        .filter((row) => row.username.toLowerCase() !== realName.toLowerCase())
-        .filter((row) => !arlingtonOnly || row.arlington_eligible === true || row.username.toLowerCase() === "rocky")
-        .map((row) => row.username);
+      const pageSize = 500;
+      let offset = 0;
+      const users: string[] = [];
+
+      // Fetch every matching username in pages instead of silently stopping at eight.
+      while (true) {
+        const rows = await db(
+          `accounts?select=username,arlington_eligible&username=ilike.${enc(prefix)}*${visibilityFilter}&order=username.asc&limit=${pageSize}&offset=${offset}`,
+        );
+        const page = Array.isArray(rows) ? rows : [];
+        for (const row of page) {
+          if (typeof row.username !== "string") continue;
+          if (!row.username.toLowerCase().startsWith(prefix.toLowerCase())) continue;
+          if (row.username.toLowerCase() === realName.toLowerCase()) continue;
+          if (arlingtonOnly && row.arlington_eligible !== true && row.username.toLowerCase() !== "rocky") continue;
+          users.push(row.username);
+        }
+        if (page.length < pageSize) break;
+        offset += page.length;
+      }
+
       return json({ users });
     }
     if (action === "get_chat_profile") {
