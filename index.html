@@ -8075,9 +8075,25 @@
     let windowCount = 0;
     const appOpen = name => Boolean(windowEls[name]) && !windowEls[name].hidden;
 
+    function focusAppFrame(win) {
+      if (!win || win.hidden) return;
+      const frame = [...win.querySelectorAll("iframe")].find(candidate =>
+        !candidate.hidden && candidate.getClientRects().length > 0
+      );
+      if (!frame) return;
+      frame.tabIndex = 0;
+      try {
+        frame.focus({ preventScroll: true });
+        frame.contentWindow?.focus();
+      } catch (error) {
+        try { frame.focus(); } catch (_) {}
+      }
+    }
+
     function focusWindow(win) {
       win.style.zIndex = ++windowZ;
       for (const other of Object.values(windowEls)) other.classList.toggle("active", other === win);
+      focusAppFrame(win);
     }
 
     function placeWindow(win, name) {
@@ -8588,6 +8604,12 @@
     }
 
     function wireWindow(name, win) {
+      for (const frame of win.querySelectorAll("iframe")) {
+        frame.tabIndex = 0;
+        frame.addEventListener("load", () => {
+          if (!win.hidden && win.classList.contains("active")) focusAppFrame(win);
+        });
+      }
       win.addEventListener("pointerdown", () => focusWindow(win), true);
       win.querySelector(".win-close").addEventListener("click", () => closeApp(name));
       win.querySelector(".win-full").addEventListener("click", () => toggleMaximize(win));
