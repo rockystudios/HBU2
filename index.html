@@ -5080,7 +5080,7 @@
     const wheelEl = document.querySelector("#wheel");
     const plateGrid = document.querySelector("#plate-grid");
     const wheelSegments = [10, 25, 50, 10, 75, 25, 100, 250];
-    const wheelColors = ["#6d28d9", "#9333ea", "#7c3aed", "#a855f7"];
+    const wheelColors = ["var(--purple)", "var(--pink)", "var(--cyan)", "var(--surface-2)"];
     let wallet = null;
     let plateCatalog = [];
     let plateByUser = {};
@@ -5258,7 +5258,7 @@
       dismiss.textContent = "Please wait 3 seconds…";
       Object.assign(dismiss.style, {
         minHeight: "46px", border: "0", borderRadius: "12px", padding: "12px 18px",
-        background: "#c084fc", color: "#1b1028", fontWeight: "850", fontSize: "15px",
+        background: "var(--purple)", color: "var(--text)", fontWeight: "850", fontSize: "15px",
         cursor: "not-allowed", opacity: ".55"
       });
       const current = account;
@@ -5618,14 +5618,14 @@
       const description = document.createElement("p");
       description.style.cssText = "margin:0 0 18px;color:#aaa2b8;line-height:1.5;";
       const status = document.createElement("p");
-      status.style.cssText = "min-height:22px;margin:12px 0 0;color:#d7b4ff;font-size:13px;";
+      status.style.cssText = "min-height:22px;margin:12px 0 0;color:var(--pink);font-size:13px;";
       card.append(heading, description);
 
       const button = (label) => {
         const el = document.createElement("button");
         el.type = "button";
         el.textContent = label;
-        el.style.cssText = "width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:linear-gradient(105deg,#a855f7,#8b5cf6);color:white;font-weight:800;cursor:pointer;";
+        el.style.cssText = "width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:1px solid rgba(var(--secondary-rgb),.25);border-radius:10px;background:linear-gradient(105deg,var(--purple),var(--pink));color:var(--text);font-weight:800;cursor:pointer;";
         return el;
       };
 
@@ -5637,7 +5637,7 @@
         studentIdInput.name = "student_id";
         studentIdInput.autocomplete = "off";
         studentIdInput.spellcheck = false;
-        studentIdInput.style.cssText = "width:100%;min-height:46px;margin-top:12px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;font:inherit;";
+        studentIdInput.style.cssText = "width:100%;min-height:46px;margin-top:12px;padding:0 12px;border:1px solid rgba(var(--secondary-rgb),.25);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit;";
         studentIdInput.setAttribute("aria-label", "Student ID");
         const verify = button("Continue");
         verify.addEventListener("click", async () => {
@@ -5659,7 +5659,7 @@
         description.textContent = "Choose your school to continue.";
         const select = document.createElement("select");
         select.setAttribute("aria-label", "Choose your school");
-        select.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(190,160,255,.25);border-radius:10px;background:#151222;color:#fff;";
+        select.style.cssText = "width:100%;min-height:46px;padding:0 12px;border:1px solid rgba(var(--secondary-rgb),.25);border-radius:10px;background:var(--surface-2);color:var(--text);";
         const placeholder = document.createElement("option");
         placeholder.value = "";
         placeholder.textContent = "Select your school…";
@@ -5716,7 +5716,7 @@
           label.style.cssText = "display:grid;gap:5px;font-size:12px;color:#c9c1d8;";
           const select = document.createElement("select");
           select.setAttribute("aria-label", "Block " + block + " class");
-          select.style.cssText = "width:100%;min-width:0;min-height:42px;padding:0 8px;border:1px solid rgba(190,160,255,.25);border-radius:8px;background:#151222;color:#fff;";
+          select.style.cssText = "width:100%;min-width:0;min-height:42px;padding:0 8px;border:1px solid rgba(var(--secondary-rgb),.25);border-radius:8px;background:var(--surface-2);color:var(--text);";
           const placeholder = document.createElement("option");
           placeholder.value = "";
           placeholder.textContent = "Choose class…";
@@ -6001,7 +6001,7 @@
       heart: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 42C6 28 4 16 11 10c5-4 11-2 13 4 2-6 8-8 13-4 7 6 5 18-13 32z" fill="#ff2d6f" stroke="#b00040" stroke-width="2"/><path d="M13 14q3-3 6-1" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/></svg>',
       fire: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 4c2 9 12 13 12 26a12 12 0 01-24 0c0-6 3-9 6-12 0 4 2 6 4 6-1-8 0-14 2-20z" fill="#ff6a1a" stroke="#c23b00" stroke-width="2"/><path d="M24 24c4 4 6 7 6 10a6 6 0 01-12 0c0-3 3-6 6-10z" fill="#ffd23f"/></svg>',
       skull: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 4C13 4 8 12 8 21c0 6 3 9 6 11v7h20v-7c3-2 6-5 6-11 0-9-5-17-16-17z" fill="#f2f2f7" stroke="#8a8a99" stroke-width="2"/><circle cx="17" cy="23" r="5"/><circle cx="31" cy="23" r="5"/><path d="M24 29l-3 6h6zM19 39v-5M24 39v-4M29 39v-5" stroke="#555" stroke-width="2"/></svg>',
-      gg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="2" y="8" width="44" height="32" rx="10" fill="#7c3aed" stroke="#c084fc" stroke-width="2"/><text x="24" y="31" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" font-family="sans-serif">GG</text></svg>',
+      gg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="2" y="8" width="44" height="32" rx="10" fill="var(--purple)" stroke="var(--pink)" stroke-width="2"/><text x="24" y="31" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" font-family="sans-serif">GG</text></svg>',
       sug: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="4" y="12" width="40" height="24" rx="12" fill="#ff7ad9" stroke="#c0398f" stroke-width="2"/><path d="M14 14l8 20M24 12l8 24M34 14l6 18" stroke="#fff" stroke-width="3" opacity=".7"/></svg>',
       star: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 3l6 14 15 1-11 10 4 15-14-8-14 8 4-15L3 18l15-1z" fill="#ffd23f" stroke="#c98a00" stroke-width="2" stroke-linejoin="round"/></svg>',
       blush: faceSvg("happy", "smile", '<circle cx="13" cy="29" r="3" fill="#ff7777"/><circle cx="35" cy="29" r="3" fill="#ff7777"/>'),
@@ -6009,7 +6009,7 @@
       sweat: faceSvg("big", "frown", '<path d="M37 8q-8 9-5 13 3 3 6 0 4-4-1-13z" fill="#42baff"/>'),
       sick: faceSvg("closed", "frown", '<path d="M15 28q-4 3 0 6M33 28q4 3 0 6" fill="none" stroke="#54b86a" stroke-width="3"/>', "#9be29b"),
       nerd: faceSvg("open", "smile", '<circle cx="18" cy="22" r="7" fill="none" stroke="#26364a" stroke-width="2.5"/><circle cx="30" cy="22" r="7" fill="none" stroke="#26364a" stroke-width="2.5"/><path d="M25 22h-2" stroke="#26364a" stroke-width="2.5"/>'),
-      party: faceSvg("happy", "grin", '<path d="M13 13L9 3l18 7z" fill="#ff4d9d" stroke="#fff" stroke-width="1.5"/><circle cx="10" cy="19" r="2" fill="#ff4d9d"/><circle cx="38" cy="17" r="2" fill="#4dd8ff"/><path d="M37 30l3 2-3 2-2-2z" fill="#a855f7"/>'),
+      party: faceSvg("happy", "grin", '<path d="M13 13L9 3l18 7z" fill="#ff4d9d" stroke="#fff" stroke-width="1.5"/><circle cx="10" cy="19" r="2" fill="#ff4d9d"/><circle cx="38" cy="17" r="2" fill="#4dd8ff"/><path d="M37 30l3 2-3 2-2-2z" fill="var(--purple)"/>'),
       hug: faceSvg("closed", "smile", '<path d="M7 25q-2 12 9 15M41 25q2 12-9 15" fill="none" stroke="#ff8ab5" stroke-width="3" stroke-linecap="round"/>'),
       angel: faceSvg("closed", "smile", '<ellipse cx="24" cy="5" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M8 17q-7-8-5 1 3 6 8 6M40 17q7-8 5 1-3 6-8 6" fill="#fff" stroke="#b8a4ff" stroke-width="1.5"/>'),
       devil: faceSvg("angry", "smirk", '<path d="M10 15L7 3q8 3 13 10M38 15l3-12q-8 3-13 10" fill="#ee4c5c" stroke="#9e1931" stroke-width="2"/>', "#ff9c6e"),
@@ -10717,7 +10717,7 @@
     }
     function casinoConfetti(count) {
       if (shouldReduceMotion()) return;
-      const colors = ["#facc15", "#a855f7", "#4ade80", "#38bdf8", "#f472b6"];
+      const colors = ["#facc15", getComputedStyle(document.documentElement).getPropertyValue("--purple").trim(), "#4ade80", "#38bdf8", "#f472b6"];
       for (let i = 0; i < count; i++) {
         const bit = document.createElement("span");
         bit.className = "confetti";
@@ -11141,6 +11141,12 @@
       };
       root.setProperty("--accent-rgb", colorToRgb(t.purple));
       root.setProperty("--secondary-rgb", colorToRgb(t.pink));
+      const wheel = document.querySelector("#wheel");
+      if (wheel) {
+        const segments = [10, 25, 50, 10, 75, 25, 100, 250];
+        const colors = [t.purple, t.pink, t.cyan, t.surface2];
+        wheel.style.background = `conic-gradient(${segments.map((_, index) => `${colors[index % colors.length]} ${index * 45}deg ${(index + 1) * 45}deg`).join(", ")})`;
+      }
       document.body.style.background = t.background;
       for (const card of themeGrid.children) {
         card.setAttribute("aria-pressed", String(card.dataset.theme === selectedId));
