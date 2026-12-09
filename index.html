@@ -46,6 +46,9 @@
       --line: rgba(190, 160, 255, .13);
       --text: #f7f3ff;
       --muted: #9c96ad;
+      --topbar-bg: rgba(9, 7, 17, .88);
+      --window-bg: #100e1b;
+      --window-border: rgba(190, 160, 255, .3);
       --purple: #a855f7;
       --pink: #e879f9;
       --cyan: #66e9ff;
@@ -75,8 +78,8 @@
       position: sticky;
       z-index: 5;
       top: 0;
-      border-bottom: 1px solid rgba(190, 160, 255, .1);
-      background: rgba(9, 7, 17, .82);
+      border-bottom: 1px solid var(--line);
+      background: var(--topbar-bg);
       backdrop-filter: blur(18px);
     }
     .nav { min-height: 74px; display: flex; align-items: center; gap: 34px; }
@@ -668,9 +671,10 @@
     .clock-btns { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
     .clock-btns input { width: 80px; }
     .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
-    .theme-card { padding: 14px; border: 2px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.03); cursor: pointer; text-align: center; }
-    .theme-card[aria-pressed="true"] { border-color: #fff; }
-    .theme-swatch { height: 46px; margin-bottom: 8px; border-radius: 10px; }
+    .theme-card { display: grid; gap: 5px; padding: 14px; border: 2px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.03); cursor: pointer; text-align: center; }
+    .theme-card[aria-pressed="true"] { border-color: var(--cyan); box-shadow: 0 0 18px rgba(255,255,255,.08); }
+    .theme-swatch { height: 46px; margin-bottom: 5px; border-radius: 10px; }
+    .theme-description { color: var(--muted); font-size: 11px; font-weight: 500; }
     .message-form textarea { min-height: 44px; max-height: 120px; resize: none; }
     .message-status, .admin-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
     .toast-stack { position: fixed; z-index: 100; top: 84px; right: 16px; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
@@ -864,14 +868,14 @@
     .toast-stack { position: fixed; z-index: 1000; top: 64px; }
     .toast-stack { right: 16px; }
 
-    .app-window { position: absolute; z-index: 10; min-width: 300px; min-height: 260px; display: flex; flex-direction: column; border: 1px solid rgba(190,160,255,.3); border-radius: 16px; overflow: hidden; background: #0f0b1a; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 40px rgba(168,85,247,.2); animation: win-in .22s ease-out; }
+    .app-window { position: absolute; z-index: 10; min-width: 300px; min-height: 260px; display: flex; flex-direction: column; border: 1px solid var(--window-border); border-radius: 16px; overflow: hidden; background: var(--window-bg); box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 40px rgba(168,85,247,.2); animation: win-in .22s ease-out; }
     .app-window.active { border-color: rgba(192,132,252,.6); box-shadow: 0 30px 90px rgba(0,0,0,.65), 0 0 50px rgba(168,85,247,.35); }
     .survival-app-body { display: flex; flex: 1 1 auto; min-height: 0; padding: 0; overflow: hidden; background: #f7f9f6; }
     .survival-app-frame { display: block; width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; border: 0; background: #f7f9f6; }
     @keyframes win-in { from { opacity: 0; transform: scale(.94); } }
     .win-titlebar { flex: none; height: 44px; padding: 0 10px 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.04); cursor: grab; user-select: none; touch-action: none; }
     .app-window.dragging .win-titlebar { cursor: grabbing; }
-    .win-title { font-size: 14px; font-weight: 800; color: #e9c9ff; }
+    .win-title { font-size: 14px; font-weight: 800; color: var(--pink); }
     .win-controls { display: flex; gap: 8px; }
     .win-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.05); cursor: pointer; font-size: 14px; line-height: 1; }
     .win-btn:hover { border-color: rgba(192,132,252,.6); background: rgba(168,85,247,.2); }
@@ -10992,33 +10996,155 @@
     tmMin.addEventListener("change", () => { if (!tmTimer) { tmLeft = Math.max(1, Number(tmMin.value) || 1) * 60000; tmShow(); } });
 
     const THEMES = {
-      purple: { name: "Neon Purple", purple: "#a855f7", pink: "#e879f9", cyan: "#66e9ff", bg: "#090711", glow: "116, 50, 196" },
-      ocean: { name: "Ocean", purple: "#3b82f6", pink: "#22d3ee", cyan: "#a5f3fc", bg: "#050b17", glow: "30, 90, 200" },
-      sunset: { name: "Sunset", purple: "#f97316", pink: "#f43f5e", cyan: "#fde68a", bg: "#140806", glow: "200, 70, 30" },
-      forest: { name: "Forest", purple: "#22c55e", pink: "#a3e635", cyan: "#99f6e4", bg: "#05110a", glow: "30, 150, 70" },
-      bubblegum: { name: "Bubblegum", purple: "#ec4899", pink: "#f9a8d4", cyan: "#fbcfe8", bg: "#150711", glow: "200, 50, 130" },
-      midnight: { name: "Midnight", purple: "#94a3b8", pink: "#cbd5e1", cyan: "#e2e8f0", bg: "#04050a", glow: "70, 80, 110" }
+      purple: {
+        name: "Original Purple",
+        description: "The classic HBU look",
+        purple: "#a855f7", pink: "#e879f9", cyan: "#66e9ff",
+        bg: "#090711", surface: "#100e1b", surface2: "#151222",
+        line: "rgba(190,160,255,.18)", windowBorder: "rgba(190,160,255,.3)",
+        topbar: "rgba(9,7,17,.88)", text: "#f7f3ff", muted: "#9c96ad",
+        glow: "116,50,196",
+        background: "radial-gradient(ellipse at 82% 0%, rgba(116,50,196,.22), transparent 34rem), radial-gradient(ellipse at 4% 33%, rgba(71,37,132,.14), transparent 30rem), #090711",
+        swatch: "linear-gradient(135deg,#090711,#a855f7 58%,#e879f9)"
+      },
+      ocean: {
+        name: "Ocean", description: "Cool blue waves",
+        purple: "#3b82f6", pink: "#22d3ee", cyan: "#a5f3fc",
+        bg: "#050b17", surface: "#0a1425", surface2: "#102238",
+        line: "rgba(96,165,250,.2)", windowBorder: "rgba(96,165,250,.34)",
+        topbar: "rgba(5,11,23,.9)", text: "#eff8ff", muted: "#91a9c4",
+        glow: "30,90,200",
+        background: "radial-gradient(ellipse at 80% 0%,rgba(14,116,224,.28),transparent 34rem),radial-gradient(ellipse at 12% 60%,rgba(6,182,212,.14),transparent 32rem),linear-gradient(145deg,#050b17,#071a2d)",
+        swatch: "linear-gradient(135deg,#050b17,#3b82f6 55%,#22d3ee)"
+      },
+      sunset: {
+        name: "Sunset", description: "Warm orange and pink",
+        purple: "#f97316", pink: "#f43f5e", cyan: "#fde68a",
+        bg: "#140806", surface: "#21100e", surface2: "#301715",
+        line: "rgba(251,146,60,.2)", windowBorder: "rgba(251,146,60,.34)",
+        topbar: "rgba(20,8,6,.9)", text: "#fff5ed", muted: "#c5a093",
+        glow: "200,70,30",
+        background: "radial-gradient(ellipse at 82% 0%,rgba(249,115,22,.28),transparent 34rem),radial-gradient(ellipse at 12% 70%,rgba(244,63,94,.16),transparent 30rem),linear-gradient(145deg,#140806,#2a0d12)",
+        swatch: "linear-gradient(135deg,#140806,#f97316 52%,#f43f5e)"
+      },
+      forest: {
+        name: "Forest", description: "Deep green glow",
+        purple: "#22c55e", pink: "#a3e635", cyan: "#99f6e4",
+        bg: "#05110a", surface: "#0a1c11", surface2: "#10281a",
+        line: "rgba(74,222,128,.2)", windowBorder: "rgba(74,222,128,.34)",
+        topbar: "rgba(5,17,10,.9)", text: "#effff2", muted: "#98b9a0",
+        glow: "30,150,70",
+        background: "radial-gradient(ellipse at 82% 0%,rgba(34,197,94,.24),transparent 34rem),radial-gradient(ellipse at 10% 65%,rgba(163,230,53,.11),transparent 30rem),linear-gradient(145deg,#05110a,#092014)",
+        swatch: "linear-gradient(135deg,#05110a,#22c55e 55%,#a3e635)"
+      },
+      bubblegum: {
+        name: "Bubblegum", description: "Bright pink and candy",
+        purple: "#ec4899", pink: "#f9a8d4", cyan: "#fbcfe8",
+        bg: "#150711", surface: "#24101d", surface2: "#351528",
+        line: "rgba(249,168,212,.22)", windowBorder: "rgba(249,168,212,.35)",
+        topbar: "rgba(21,7,17,.9)", text: "#fff3fa", muted: "#c9a0b7",
+        glow: "200,50,130",
+        background: "radial-gradient(ellipse at 82% 0%,rgba(236,72,153,.26),transparent 34rem),radial-gradient(ellipse at 8% 60%,rgba(249,168,212,.13),transparent 30rem),linear-gradient(145deg,#150711,#260d20)",
+        swatch: "linear-gradient(135deg,#150711,#ec4899 55%,#f9a8d4)"
+      },
+      midnight: {
+        name: "Midnight", description: "Quiet silver night",
+        purple: "#94a3b8", pink: "#cbd5e1", cyan: "#e2e8f0",
+        bg: "#04050a", surface: "#0c101a", surface2: "#151b28",
+        line: "rgba(203,213,225,.18)", windowBorder: "rgba(203,213,225,.3)",
+        topbar: "rgba(4,5,10,.92)", text: "#f1f5f9", muted: "#9aa7b8",
+        glow: "70,80,110",
+        background: "radial-gradient(ellipse at 82% 0%,rgba(148,163,184,.2),transparent 34rem),radial-gradient(ellipse at 12% 65%,rgba(71,85,105,.16),transparent 30rem),linear-gradient(145deg,#04050a,#101827)",
+        swatch: "linear-gradient(135deg,#04050a,#94a3b8 55%,#e2e8f0)"
+      },
+      matrix: {
+        name: "Matrix", description: "Digital green rain",
+        purple: "#22c55e", pink: "#4ade80", cyan: "#86efac",
+        bg: "#020806", surface: "#04140d", surface2: "#082116",
+        line: "rgba(74,222,128,.22)", windowBorder: "rgba(34,197,94,.42)",
+        topbar: "rgba(2,8,6,.94)", text: "#eafff1", muted: "#86a995",
+        glow: "20,180,90",
+        background: "radial-gradient(ellipse at 50% 0%,rgba(22,163,74,.2),transparent 35rem),repeating-linear-gradient(90deg,rgba(34,197,94,.035) 0 1px,transparent 1px 34px),repeating-linear-gradient(180deg,transparent 0 24px,rgba(34,197,94,.045) 25px 26px),#020806",
+        swatch: "repeating-linear-gradient(90deg,rgba(74,222,128,.18) 0 1px,transparent 1px 12px),linear-gradient(135deg,#020806,#064e3b 58%,#22c55e)"
+      },
+      underwater: {
+        name: "Underwater", description: "Deep sea blue and teal",
+        purple: "#0891b2", pink: "#14b8a6", cyan: "#a5f3fc",
+        bg: "#031521", surface: "#06283a", surface2: "#0a3549",
+        line: "rgba(103,232,249,.22)", windowBorder: "rgba(34,211,238,.36)",
+        topbar: "rgba(3,21,33,.94)", text: "#e6fbff", muted: "#8dbecb",
+        glow: "8,145,178",
+        background: "radial-gradient(ellipse at 50% -8%,rgba(34,211,238,.28),transparent 30rem),radial-gradient(circle at 18% 28%,rgba(14,165,233,.18) 0 2px,transparent 3px),radial-gradient(circle at 76% 42%,rgba(45,212,191,.14) 0 3px,transparent 4px),radial-gradient(ellipse at 15% 85%,rgba(8,145,178,.2),transparent 34rem),linear-gradient(180deg,#031521,#05283a)",
+        swatch: "radial-gradient(circle at 25% 25%,rgba(165,243,252,.65) 0 2px,transparent 3px),radial-gradient(circle at 72% 68%,rgba(165,243,252,.4) 0 3px,transparent 4px),linear-gradient(135deg,#031521,#0891b2 55%,#14b8a6)"
+      },
+      cyberpunk: {
+        name: "Cyberpunk", description: "Neon city at night",
+        purple: "#a855f7", pink: "#f472b6", cyan: "#22d3ee",
+        bg: "#090516", surface: "#160b27", surface2: "#211036",
+        line: "rgba(232,121,249,.22)", windowBorder: "rgba(232,121,249,.4)",
+        topbar: "rgba(9,5,22,.94)", text: "#fff1ff", muted: "#b39abf",
+        glow: "192,38,211",
+        background: "radial-gradient(ellipse at 82% 0%,rgba(217,70,239,.24),transparent 32rem),radial-gradient(ellipse at 8% 70%,rgba(6,182,212,.16),transparent 30rem),linear-gradient(145deg,#090516,#160a2b 55%,#071b27)",
+        swatch: "linear-gradient(120deg,#090516,#a855f7 48%,#22d3ee 76%,#f472b6)"
+      },
+      arctic: {
+        name: "Arctic", description: "Icy blue and silver",
+        purple: "#38bdf8", pink: "#818cf8", cyan: "#cffafe",
+        bg: "#061524", surface: "#0b2235", surface2: "#12334b",
+        line: "rgba(125,211,252,.22)", windowBorder: "rgba(125,211,252,.38)",
+        topbar: "rgba(6,21,36,.94)", text: "#effaff", muted: "#9bbdce",
+        glow: "56,189,248",
+        background: "radial-gradient(ellipse at 78% 0%,rgba(125,211,252,.24),transparent 34rem),radial-gradient(ellipse at 8% 60%,rgba(129,140,248,.16),transparent 30rem),linear-gradient(145deg,#061524,#102b45)",
+        swatch: "linear-gradient(135deg,#061524,#38bdf8 52%,#cffafe)"
+      },
+      sakura: {
+        name: "Sakura", description: "Soft cherry blossom pink",
+        purple: "#db2777", pink: "#fb7185", cyan: "#fbcfe8",
+        bg: "#190a16", surface: "#25101f", surface2: "#361527",
+        line: "rgba(251,182,206,.22)", windowBorder: "rgba(251,113,133,.36)",
+        topbar: "rgba(25,10,22,.94)", text: "#fff1f6", muted: "#c7a0b0",
+        glow: "219,39,119",
+        background: "radial-gradient(ellipse at 80% 0%,rgba(251,113,133,.2),transparent 34rem),radial-gradient(ellipse at 12% 58%,rgba(236,72,153,.16),transparent 30rem),linear-gradient(145deg,#190a16,#2c1025)",
+        swatch: "linear-gradient(135deg,#190a16,#db2777 52%,#fbcfe8)"
+      }
     };
     const themeGrid = document.querySelector("#theme-grid");
     function applyTheme(id) {
-      const t = THEMES[id] || THEMES.purple;
+      const selectedId = THEMES[id] ? id : "purple";
+      const t = THEMES[selectedId];
       const root = document.documentElement.style;
       root.setProperty("--purple", t.purple);
       root.setProperty("--pink", t.pink);
       root.setProperty("--cyan", t.cyan);
       root.setProperty("--bg", t.bg);
-      document.body.style.background = `radial-gradient(ellipse at 82% 0%, rgba(${t.glow}, .22), transparent 34rem), radial-gradient(ellipse at 4% 33%, rgba(${t.glow}, .12), transparent 30rem), ${t.bg}`;
-      for (const card of themeGrid.children) card.setAttribute("aria-pressed", String(card.dataset.theme === id));
+      root.setProperty("--surface", t.surface);
+      root.setProperty("--surface-2", t.surface2);
+      root.setProperty("--line", t.line);
+      root.setProperty("--text", t.text);
+      root.setProperty("--muted", t.muted);
+      root.setProperty("--topbar-bg", t.topbar);
+      root.setProperty("--window-bg", t.surface);
+      root.setProperty("--window-border", t.windowBorder);
+      document.body.style.background = t.background;
+      for (const card of themeGrid.children) {
+        card.setAttribute("aria-pressed", String(card.dataset.theme === selectedId));
+      }
     }
     for (const [id, t] of Object.entries(THEMES)) {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "theme-card";
       card.dataset.theme = id;
+      card.setAttribute("aria-label", `${t.name}: ${t.description}`);
       const sw = document.createElement("div");
       sw.className = "theme-swatch";
-      sw.style.background = `linear-gradient(135deg, ${t.bg}, ${t.purple} 55%, ${t.pink})`;
-      card.append(sw, t.name);
+      sw.style.background = t.swatch;
+      const title = document.createElement("strong");
+      title.textContent = t.name;
+      const description = document.createElement("small");
+      description.className = "theme-description";
+      description.textContent = t.description;
+      card.append(sw, title, description);
       card.addEventListener("click", () => { localStorage.setItem("hbu-theme", id); applyTheme(id); window.hbuDesktopTools?.themeChanged(); });
       themeGrid.append(card);
     }
