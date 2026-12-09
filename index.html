@@ -808,6 +808,49 @@
     .app-pin-panel { max-width: 700px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
     .app-pin-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
     .app-pin-list button[aria-pressed="true"] { border-color: var(--purple, var(--pink)); background: rgba(var(--accent-rgb),.25); }
+    .desktop-search { display: flex; align-items: center; gap: 7px; }
+    .desktop-search input { width: min(260px, 52vw); min-width: 130px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); background: var(--surface-2); }
+    .desktop-customize { width: min(100%, 1040px); border: 1px solid var(--line); border-radius: 12px; background: rgba(15,10,30,.72); text-align: left; }
+    .desktop-customize > summary { padding: 9px 13px; color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer; }
+    .desktop-customize-body { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; padding: 10px 12px 13px; border-top: 1px solid var(--line); }
+    .desktop-customize-body label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
+    .desktop-customize-body select, .desktop-customize-body input:not([type="checkbox"]) { max-width: 170px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface-2); }
+    .desktop-customize-body .icon-button { padding: 7px 10px; font-size: 11px; }
+    .desktop-page-controls, .desktop-preset-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+    .app-grid[data-icon-size="small"] .app-glyph { width: 48px; height: 48px; font-size: 24px; border-radius: 14px; }
+    .app-grid[data-icon-size="medium"] .app-glyph { width: clamp(50px, 5vw, 72px); height: clamp(50px, 5vw, 72px); }
+    .app-grid[data-icon-size="large"] .app-glyph { width: 88px; height: 88px; font-size: 42px; border-radius: 24px; }
+    .app-grid.labels-hidden .app-label { display: none !important; }
+    .app-grid .app-icon.hidden-shortcut { opacity: .42; filter: grayscale(.8); }
+    .app-grid .desktop-folder .app-glyph { background: linear-gradient(145deg,#64748b,#334155); --glow: rgba(148,163,184,.35); }
+    .app-icon.dragging { opacity: .35; }
+    .app-icon.drop-target .app-glyph { outline: 3px solid var(--cyan); outline-offset: 4px; }
+    .app-context-menu { position: fixed; z-index: 200; min-width: 190px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); box-shadow: 0 16px 48px rgba(0,0,0,.48); text-align: left; }
+    .app-context-menu button { display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 7px; color: var(--text); background: transparent; text-align: left; cursor: pointer; font-size: 12px; }
+    .app-context-menu button:hover { background: rgba(var(--accent-rgb),.2); }
+    .desktop-folder-dialog { width: min(520px, calc(100vw - 28px)); max-height: min(70vh, 620px); padding: 18px; border: 1px solid var(--window-border); border-radius: 18px; color: var(--text); background: var(--surface); box-shadow: 0 22px 80px rgba(0,0,0,.6); }
+    .desktop-folder-dialog::backdrop { background: rgba(0,0,0,.65); backdrop-filter: blur(5px); }
+    .desktop-folder-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .desktop-folder-heading h2 { margin: 0; font-size: 18px; }
+    .desktop-folder-items { display: grid; grid-template-columns: repeat(auto-fill,minmax(110px,1fr)); gap: 9px; }
+    .desktop-folder-item { display: grid; gap: 7px; justify-items: center; padding: 11px 7px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.035); }
+    .desktop-folder-item .app-glyph { width: 45px; height: 45px; border-radius: 13px; font-size: 22px; }
+    .desktop-folder-item button { max-width: 100%; }
+    .desktop-widget-panel { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+    .desktop-widgets { position: absolute; z-index: 2; inset: 0; display: block; width: auto; pointer-events: none; text-align: left; }
+    .desktop-widgets > .desktop-widget { position: absolute; display: flex; flex-direction: column; min-width: 150px; min-height: 76px; max-width: min(420px, calc(100vw - 24px)); max-height: 60vh; padding: 0; overflow: auto; resize: both; border: 1px solid var(--window-border); border-radius: 13px; background: rgba(15,10,30,.94); box-shadow: 0 12px 34px rgba(0,0,0,.38); pointer-events: auto; }
+    .desktop-widget-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 9px; color: var(--text); border-bottom: 1px solid var(--line); cursor: move; touch-action: none; user-select: none; font-size: 11px; font-weight: 800; }
+    .desktop-widget-header button { border: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 14px; }
+    .desktop-widget-content { display: grid; gap: 5px; padding: 9px 11px; color: var(--text); font-size: 12px; }
+    .desktop-widget-clock { font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .desktop-widget-content .button { justify-self: start; padding: 5px 9px; font-size: 11px; }
+    @media (max-width: 650px) {
+      .desktop-search { width: 100%; justify-content: center; }
+      .desktop-search input { flex: 1; width: auto; }
+      .desktop-customize-body { gap: 7px; }
+      .desktop-customize-body select { flex: 1 1 110px; }
+      .desktop-widget { max-width: calc(100vw - 24px); }
+    }
     .app-filtered { display: none !important; }
     .app-grid { --cell: 86px; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-auto-rows: var(--cell) 30px; width: min(100%, 1500px); align-items: center; justify-items: center; transform: translateX(2.5%); }
     .app-grid > .app-icon { grid-column: var(--c, auto); grid-row: var(--r, auto); width: 100%; }
@@ -1418,6 +1461,39 @@
       <div class="app-pin-panel" id="app-pin-panel" hidden>
         <p>Choose apps to pin to the front of the home screen.</p>
         <div class="app-pin-list" id="app-pin-list"></div>
+      </div>
+      <div class="desktop-search">
+        <label for="app-search">Find apps</label>
+        <input id="app-search" type="search" placeholder="Search installed apps…" autocomplete="off" aria-label="Search apps">
+      </div>
+      <details class="desktop-customize">
+        <summary>Customize desktop</summary>
+        <div class="desktop-customize-body">
+          <label for="desktop-icon-size">Icon size</label>
+          <select id="desktop-icon-size"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select>
+          <label><input id="desktop-show-labels" type="checkbox" checked> Show labels</label>
+          <label><input id="desktop-show-hidden" type="checkbox"> Show hidden apps</label>
+          <div class="desktop-page-controls">
+            <button class="icon-button" id="desktop-page-prev" type="button" aria-label="Previous desktop page">◀</button>
+            <select id="desktop-page-select" aria-label="Desktop page"></select>
+            <button class="icon-button" id="desktop-page-next" type="button" aria-label="Next desktop page">▶</button>
+            <button class="icon-button" id="desktop-page-add" type="button">+ Page</button>
+          </div>
+          <div class="desktop-preset-controls">
+            <select id="desktop-preset-select" aria-label="Saved layouts"><option value="">Choose layout…</option></select>
+            <button class="icon-button" id="desktop-preset-save" type="button">Save layout</button>
+            <button class="icon-button" id="desktop-preset-load" type="button">Load</button>
+            <button class="icon-button" id="desktop-preset-delete" type="button">Delete</button>
+            <button class="icon-button" id="desktop-layout-reset" type="button">Reset layout</button>
+          </div>
+          <button class="icon-button" id="desktop-widgets-toggle" type="button" aria-expanded="false">Widgets</button>
+        </div>
+      </details>
+      <div class="desktop-widget-panel" id="desktop-widget-panel" hidden>
+        <span>Desktop widgets:</span>
+        <button class="icon-button" type="button" data-widget-toggle="clock">Clock</button>
+        <button class="icon-button" type="button" data-widget-toggle="agenda">Calendar</button>
+        <button class="icon-button" type="button" data-widget-toggle="weather">Weather</button>
       </div>
       <p class="app-note" id="app-organizer-status" role="status" hidden></p>
       <div class="desktop-widgets" aria-label="Desktop widgets">
@@ -8977,58 +9053,595 @@
       social: ["chat", "invites", "notifications", "voice", "profiles", "friends", "social"],
       tools: ["settings", "notes", "calendar", "music-player", "weather", "files", "desktop", "calculator", "clock", "themes", "browser", "proxy", "paint", "creator", "store", "links", "logs", "owner"]
     };
+    const desktopLayoutKey = "hbu-desktop-layout-v1";
+    const desktopPresetKey = "hbu-desktop-layout-presets-v1";
+    const desktopDefaultState = () => ({
+      order: [], iconSize: "medium", showLabels: true, currentPage: "main",
+      pages: [{ id: "main", name: "Main" }], appPages: {}, hidden: [], labels: [],
+      folders: [], widgets: []
+    });
+    function normalizeDesktopState(raw) {
+      const fallback = desktopDefaultState();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
+      const pages = Array.isArray(raw.pages) ? raw.pages.filter(page => page && typeof page.id === "string" && typeof page.name === "string").slice(0, 12) : fallback.pages;
+      if (!pages.length) pages.push(fallback.pages[0]);
+      const pageIds = new Set(pages.map(page => page.id));
+      const currentPage = pageIds.has(raw.currentPage) ? raw.currentPage : pages[0].id;
+      const objectMap = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+      return {
+        order: Array.isArray(raw.order) ? raw.order.filter(value => typeof value === "string").slice(0, 600) : [],
+        iconSize: ["small", "medium", "large"].includes(raw.iconSize) ? raw.iconSize : "medium",
+        showLabels: raw.showLabels !== false,
+        currentPage,
+        pages,
+        appPages: Object.fromEntries(Object.entries(objectMap(raw.appPages)).filter(entry => typeof entry[0] === "string" && pageIds.has(entry[1]))),
+        hidden: Array.isArray(raw.hidden) ? raw.hidden.filter(value => typeof value === "string") : [],
+        labels: Object.fromEntries(Object.entries(objectMap(raw.labels)).filter(entry => typeof entry[0] === "string" && typeof entry[1] === "string").slice(0, 300)),
+        folders: Array.isArray(raw.folders) ? raw.folders.filter(folder => folder && typeof folder.id === "string" && typeof folder.name === "string" && Array.isArray(folder.apps)).map(folder => ({ id: folder.id, name: folder.name.slice(0, 30), apps: folder.apps.filter(id => typeof id === "string").slice(0, 100), page: pageIds.has(folder.page) ? folder.page : pages[0].id })).slice(0, 50) : [],
+        widgets: Array.isArray(raw.widgets) ? raw.widgets.filter(value => ["clock", "agenda", "weather"].includes(value)) : [],
+        widgetPositions: objectMap(raw.widgetPositions)
+      };
+    }
+    let desktopState = normalizeDesktopState(readLocal(desktopLayoutKey, null));
+    let desktopPresets = readLocal(desktopPresetKey, []);
+    if (!Array.isArray(desktopPresets)) desktopPresets = [];
+    const appGrid = document.querySelector(".app-grid");
+    const appCategory = document.querySelector("#app-category");
+    const appPinToggle = document.querySelector("#app-pin-toggle");
+    const appPinPanel = document.querySelector("#app-pin-panel");
+    const appPinList = document.querySelector("#app-pin-list");
+    const appOrganizerStatus = document.querySelector("#app-organizer-status");
+    const appSearch = document.querySelector("#app-search");
+    const iconSizeSelect = document.querySelector("#desktop-icon-size");
+    const showLabelsCheck = document.querySelector("#desktop-show-labels");
+    const showHiddenCheck = document.querySelector("#desktop-show-hidden");
+    const pageSelect = document.querySelector("#desktop-page-select");
+    const presetSelect = document.querySelector("#desktop-preset-select");
+    const widgetPanel = document.querySelector("#desktop-widget-panel");
+    const widgetsRoot = document.querySelector(".desktop-widgets");
+    let folderDialog = null;
+    let activeContextIcon = null;
+    let desktopDragging = "";
+    function saveDesktopState() {
+      const saved = writeLocal(desktopLayoutKey, desktopState);
+      if (!saved) {
+        appOrganizerStatus.hidden = false;
+        appOrganizerStatus.textContent = "Your browser could not save this desktop layout. It will last only for this session.";
+      } else if (appOrganizerStatus.textContent.includes("desktop layout")) {
+        appOrganizerStatus.hidden = true;
+        appOrganizerStatus.textContent = "";
+      }
+      return saved;
+    }
+    function currentPageName() {
+      const page = desktopState.pages.find(item => item.id === desktopState.currentPage);
+      return page ? page.name : "Main";
+    }
+    function populatePageSelect() {
+      pageSelect.replaceChildren();
+      for (const page of desktopState.pages) {
+        const option = document.createElement("option");
+        option.value = page.id;
+        option.textContent = page.name;
+        pageSelect.append(option);
+      }
+      pageSelect.value = desktopState.currentPage;
+    }
+    function populatePresetSelect() {
+      const selected = presetSelect.value;
+      presetSelect.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Choose layout…";
+      presetSelect.append(placeholder);
+      for (const preset of desktopPresets) {
+        const option = document.createElement("option");
+        option.value = preset.id;
+        option.textContent = preset.name;
+        presetSelect.append(option);
+      }
+      if (desktopPresets.some(preset => preset.id === selected)) presetSelect.value = selected;
+    }
+    function folderForApp(appId) {
+      return desktopState.folders.find(folder => folder.apps.includes(appId));
+    }
+    function createFolderButton(folder) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "app-icon desktop-folder";
+      button.dataset.folderId = folder.id;
+      button.draggable = true;
+      const glyph = document.createElement("span");
+      glyph.className = "app-glyph";
+      glyph.textContent = "📁";
+      glyph.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.className = "app-label";
+      label.textContent = folder.name;
+      button.append(glyph, label);
+      button.addEventListener("click", () => openDesktopFolder(folder.id));
+      appGrid.append(button);
+      return button;
+    }
+    function renderFolderButtons() {
+      appGrid.querySelectorAll(":scope > .desktop-folder").forEach(button => button.remove());
+      for (const folder of desktopState.folders) createFolderButton(folder);
+    }
+    function openDesktopFolder(folderId) {
+      const folder = desktopState.folders.find(item => item.id === folderId);
+      if (!folder) return;
+      if (!folderDialog) {
+        folderDialog = document.createElement("dialog");
+        folderDialog.className = "desktop-folder-dialog";
+        document.body.append(folderDialog);
+        folderDialog.addEventListener("click", event => {
+          if (event.target === folderDialog) folderDialog.close();
+        });
+      }
+      folderDialog.replaceChildren();
+      const heading = document.createElement("div");
+      heading.className = "desktop-folder-heading";
+      const title = document.createElement("h2");
+      title.textContent = "📁 " + folder.name;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "icon-button";
+      close.textContent = "Close";
+      close.addEventListener("click", () => folderDialog.close());
+      heading.append(title, close);
+      const items = document.createElement("div");
+      items.className = "desktop-folder-items";
+      for (const appId of folder.apps) {
+        const originalIcon = appGrid.querySelector('.app-icon[data-app="' + CSS.escape(appId) + '"]');
+        if (!originalIcon) continue;
+        const card = document.createElement("div");
+        card.className = "desktop-folder-item";
+        const glyph = originalIcon.querySelector(".app-glyph");
+        if (glyph) card.append(glyph.cloneNode(true));
+        const name = document.createElement("b");
+        const label = originalIcon.querySelector(".app-label");
+        name.textContent = label ? label.textContent : appId;
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "icon-button";
+        open.textContent = "Open";
+        open.addEventListener("click", () => { folderDialog.close(); openApp(appId); });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "icon-button";
+        remove.textContent = "Remove from folder";
+        remove.addEventListener("click", () => {
+          folder.apps = folder.apps.filter(id => id !== appId);
+          desktopState.appPages[appId] = folder.page || desktopState.currentPage;
+          if (!folder.apps.length) desktopState.folders = desktopState.folders.filter(item => item.id !== folder.id);
+          saveDesktopState();
+          renderFolderButtons();
+          layoutAppGrid();
+          openDesktopFolder(folder.id);
+        });
+        card.append(name, open, remove);
+        items.append(card);
+      }
+      folderDialog.append(heading, items);
+      if (!folder.apps.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "This folder is empty.";
+        folderDialog.append(empty);
+      }
+      if (typeof folderDialog.showModal === "function") folderDialog.showModal();
+      else folderDialog.setAttribute("open", "");
+    }
+    function closeAppContextMenu() {
+      const menu = document.querySelector("#app-context-menu");
+      if (menu) menu.remove();
+      activeContextIcon = null;
+    }
+    function addContextAction(menu, label, action) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        closeAppContextMenu();
+        action();
+      });
+      menu.append(button);
+    }
+    function showAppContextMenu(event, icon) {
+      event.preventDefault();
+      closeAppContextMenu();
+      activeContextIcon = icon;
+      const menu = document.createElement("div");
+      menu.id = "app-context-menu";
+      menu.className = "app-context-menu";
+      menu.setAttribute("role", "menu");
+      const folderId = icon.dataset.folderId;
+      if (folderId) {
+        const folder = desktopState.folders.find(item => item.id === folderId);
+        if (!folder) return;
+        addContextAction(menu, "Rename folder", () => {
+          const name = window.prompt("Folder name:", folder.name);
+          if (name && name.trim()) { folder.name = name.trim().slice(0, 30); saveDesktopState(); renderFolderButtons(); layoutAppGrid(); }
+        });
+        addContextAction(menu, "Delete folder (keep apps)", () => {
+          for (const id of folder.apps) desktopState.appPages[id] = folder.page || desktopState.currentPage;
+          desktopState.folders = desktopState.folders.filter(item => item.id !== folderId);
+          saveDesktopState(); renderFolderButtons(); layoutAppGrid();
+        });
+      } else {
+        const appId = icon.dataset.app;
+        const labelNode = icon.querySelector(".app-label");
+        const label = labelNode ? labelNode.textContent : appId;
+        addContextAction(menu, appPins.includes(appId) ? "Unpin app" : "Pin app", () => {
+          appPins = appPins.includes(appId) ? appPins.filter(id => id !== appId) : appPins.concat(appId);
+          writeLocal(appPinKey, appPins); layoutAppGrid();
+        });
+        addContextAction(menu, "Move to " + currentPageName(), () => {
+          desktopState.appPages[appId] = desktopState.currentPage;
+          saveDesktopState(); layoutAppGrid();
+        });
+        addContextAction(menu, "Rename shortcut", () => {
+          const name = window.prompt("Shortcut name:", label);
+          if (name && name.trim()) { desktopState.labels[appId] = name.trim().slice(0, 32); saveDesktopState(); layoutAppGrid(); }
+        });
+        addContextAction(menu, desktopState.hidden.includes(appId) ? "Show app" : "Hide app", () => {
+          desktopState.hidden = desktopState.hidden.includes(appId) ? desktopState.hidden.filter(id => id !== appId) : desktopState.hidden.concat(appId);
+          saveDesktopState(); layoutAppGrid();
+        });
+        addContextAction(menu, "Create folder with this app", () => {
+          const name = window.prompt("New folder name:", "My apps");
+          if (!name || !name.trim()) return;
+          desktopState.folders.push({ id: "folder-" + Date.now().toString(36), name: name.trim().slice(0, 30), apps: [appId], page: desktopState.currentPage });
+          saveDesktopState(); renderFolderButtons(); layoutAppGrid();
+        });
+        if (desktopState.folders.length) {
+          addContextAction(menu, "Move into folder…", () => {
+            const names = desktopState.folders.map(folder => folder.name);
+            const name = window.prompt("Type a folder name:\n" + names.join("\n"), names[0]);
+            const folder = desktopState.folders.find(item => item.name.toLowerCase() === String(name || "").trim().toLowerCase());
+            if (!folder) return;
+            for (const old of desktopState.folders) old.apps = old.apps.filter(id => id !== appId);
+            folder.apps.push(appId);
+            desktopState.appPages[appId] = folder.page;
+            saveDesktopState(); layoutAppGrid();
+          });
+        }
+      }
+      document.body.append(menu);
+      const width = menu.offsetWidth, height = menu.offsetHeight;
+      menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)) + "px";
+      menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)) + "px";
+    }
+    function renderWidget(type) {
+      const node = document.querySelector("#widget-" + type);
+      if (!node) return;
+      node.replaceChildren();
+      node.className = "desktop-widget";
+      node.dataset.widget = type;
+      const heading = document.createElement("div");
+      heading.className = "desktop-widget-header";
+      const name = document.createElement("span");
+      name.textContent = type === "clock" ? "Clock" : type === "agenda" ? "Calendar" : "Weather";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Remove " + name.textContent + " widget");
+      remove.textContent = "×";
+      remove.addEventListener("click", () => {
+        desktopState.widgets = desktopState.widgets.filter(item => item !== type);
+        node.hidden = true;
+        saveDesktopState();
+        updateWidgetButtons();
+      });
+      heading.append(name, remove);
+      const body = document.createElement("div");
+      body.className = "desktop-widget-content";
+      if (type === "clock") {
+        const time = document.createElement("strong");
+        time.className = "desktop-widget-clock";
+        const date = document.createElement("span");
+        const update = () => {
+          const now = new Date();
+          time.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+          date.textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+        };
+        update();
+        window.clearInterval(node._hbuClockTimer);
+        node._hbuClockTimer = window.setInterval(update, 1000);
+        body.append(time, date);
+      } else {
+        const message = document.createElement("span");
+        message.textContent = type === "agenda" ? "Keep track of your upcoming school events." : "Open Weather to check current conditions.";
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "button button-primary";
+        open.textContent = type === "agenda" ? "Open Calendar" : "Open Weather";
+        open.addEventListener("click", () => openApp(type === "agenda" ? "calendar" : "weather"));
+        body.append(message, open);
+      }
+      node.append(heading, body);
+      const position = desktopState.widgetPositions[type] || {};
+      node.style.left = Math.max(0, Number(position.x) || 20) + "px";
+      node.style.top = Math.max(0, Number(position.y) || (type === "clock" ? 80 : type === "agenda" ? 205 : 330)) + "px";
+      node.style.width = Math.max(150, Number(position.w) || 210) + "px";
+      node.style.height = Math.max(76, Number(position.h) || (type === "clock" ? 104 : 120)) + "px";
+      node.hidden = false;
+      heading.addEventListener("pointerdown", event => {
+        if (event.target.closest("button")) return;
+        const rect = node.getBoundingClientRect();
+        const homeRect = document.querySelector(".home-screen").getBoundingClientRect();
+        const startX = event.clientX, startY = event.clientY;
+        const left = parseFloat(node.style.left) || 0, top = parseFloat(node.style.top) || 0;
+        const move = moveEvent => {
+          node.style.left = Math.max(0, left + moveEvent.clientX - startX) + "px";
+          node.style.top = Math.max(0, top + moveEvent.clientY - startY) + "px";
+        };
+        const finish = () => {
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", finish);
+          const width = node.getBoundingClientRect().width, height = node.getBoundingClientRect().height;
+          desktopState.widgetPositions[type] = { x: parseFloat(node.style.left) || 0, y: parseFloat(node.style.top) || 0, w: width, h: height };
+          saveDesktopState();
+        };
+        event.preventDefault();
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", finish, { once: true });
+      });
+      if (typeof ResizeObserver === "function") {
+        if (node._hbuResizeObserver) node._hbuResizeObserver.disconnect();
+        node._hbuResizeObserver = new ResizeObserver(() => {
+          if (node.hidden) return;
+          const width = node.getBoundingClientRect().width, height = node.getBoundingClientRect().height;
+          desktopState.widgetPositions[type] = { x: parseFloat(node.style.left) || 0, y: parseFloat(node.style.top) || 0, w: width, h: height };
+          saveDesktopState();
+        });
+        node._hbuResizeObserver.observe(node);
+      }
+    }
+    function updateWidgetButtons() {
+      document.querySelectorAll("[data-widget-toggle]").forEach(button => {
+        const active = desktopState.widgets.includes(button.dataset.widgetToggle);
+        button.setAttribute("aria-pressed", String(active));
+        button.textContent = (active ? "✓ " : "+ ") + (button.dataset.widgetToggle === "agenda" ? "Calendar" : button.dataset.widgetToggle[0].toUpperCase() + button.dataset.widgetToggle.slice(1));
+      });
+    }
+    function toggleWidget(type) {
+      if (desktopState.widgets.includes(type)) desktopState.widgets = desktopState.widgets.filter(item => item !== type);
+      else desktopState.widgets.push(type);
+      if (desktopState.widgets.includes(type)) renderWidget(type);
+      else document.querySelector("#widget-" + type).hidden = true;
+      saveDesktopState();
+      updateWidgetButtons();
+    }
     function layoutAppGrid() {
-      const icons = [...appGrid.querySelectorAll(":scope > .app-icon")];
-      const available = icons.filter(icon => !icon.hidden);
+      const allIcons = [...appGrid.querySelectorAll(':scope > .app-icon:not(.desktop-folder)')];
+      const pageId = desktopState.currentPage;
+      const search = appSearch.value.trim().toLowerCase();
+      const folderApps = new Set(desktopState.folders.flatMap(folder => folder.apps));
+      const available = allIcons.filter(icon => !icon.hidden);
+      for (const icon of allIcons) {
+        const id = icon.dataset.app;
+        const labelNode = icon.querySelector(".app-label");
+        if (labelNode) labelNode.textContent = desktopState.labels[id] || labelNode.dataset.originalLabel || (labelNode.dataset.originalLabel = labelNode.textContent);
+        icon.classList.toggle("hidden-shortcut", desktopState.hidden.includes(id));
+      }
       appPinList.replaceChildren();
       for (const icon of available) {
         const id = icon.dataset.app;
-        const label = icon.querySelector(".app-label").textContent;
+        const labelNode = icon.querySelector(".app-label");
+        const label = labelNode ? labelNode.textContent : id;
         const pin = document.createElement("button");
         pin.type = "button";
         pin.className = "icon-button";
         pin.textContent = label;
         pin.setAttribute("aria-pressed", String(appPins.includes(id)));
-        pin.setAttribute("aria-label", `${appPins.includes(id) ? "Unpin" : "Pin"} ${label}`);
+        pin.setAttribute("aria-label", (appPins.includes(id) ? "Unpin " : "Pin ") + label);
         pin.addEventListener("click", () => {
-          appPins = appPins.includes(id) ? appPins.filter(item => item !== id) : [...appPins, id];
+          appPins = appPins.includes(id) ? appPins.filter(item => item !== id) : appPins.concat(id);
           const saved = writeLocal(appPinKey, appPins);
           appOrganizerStatus.hidden = saved;
           appOrganizerStatus.textContent = saved ? "" : "Pins could not be saved in this browser; they will last only for this session.";
           layoutAppGrid();
-          appPinList.querySelectorAll("button").forEach(button => {
-            if (button.textContent === label) button.focus();
-          });
         });
         appPinList.append(pin);
       }
       const visible = available.filter(icon => {
         const id = icon.dataset.app;
         const category = appCategory.value;
-        return category === "all" || (category === "pinned" ? appPins.includes(id)
+        const label = (desktopState.labels[id] || icon.querySelector(".app-label")?.textContent || id).toLowerCase();
+        const onPage = (desktopState.appPages[id] || desktopState.pages[0].id) === pageId;
+        const hiddenOkay = showHiddenCheck.checked || !desktopState.hidden.includes(id);
+        const searchOkay = !search || label.includes(search) || id.toLowerCase().includes(search);
+        const categoryOkay = category === "all" || (category === "pinned" ? appPins.includes(id)
           : category === "custom" ? id.startsWith("ua-")
           : (appCategories[category] || []).includes(id));
+        return onPage && hiddenOkay && !folderApps.has(id) && searchOkay && categoryOkay;
       });
-      for (const icon of icons) icon.classList.toggle("app-filtered", !visible.includes(icon));
-      visible.sort((a, b) => Number(appPins.includes(b.dataset.app)) - Number(appPins.includes(a.dataset.app)));
-      visible.forEach((icon, i) => {
-        icon.style.setProperty("--c", String((i % 10) * 2 + 1));
-        icon.style.setProperty("--r", String(Math.floor(i / 10) * 2 + 1));
-        icon.style.order = String(i);
+      const folderButtons = [...appGrid.querySelectorAll(':scope > .desktop-folder')];
+      const visibleFolders = folderButtons.filter(button => {
+        const folder = desktopState.folders.find(item => item.id === button.dataset.folderId);
+        return folder && folder.page === pageId && folder.apps.some(id => available.some(icon => icon.dataset.app === id)) && (!search || folder.name.toLowerCase().includes(search) || folder.apps.some(id => (desktopState.labels[id] || id).toLowerCase().includes(search))) && (appCategory.value === "all" || appCategory.value === "custom" || appCategory.value === "pinned" && folder.apps.some(id => appPins.includes(id)));
       });
+      const visibleEntries = visible.concat(visibleFolders);
+      for (const icon of allIcons.concat(folderButtons)) {
+        icon.classList.toggle("app-filtered", !visibleEntries.includes(icon));
+        icon.draggable = visibleEntries.includes(icon);
+      }
+      visibleEntries.sort((a, b) => {
+        const aId = a.dataset.folderId ? "folder:" + a.dataset.folderId : a.dataset.app;
+        const bId = b.dataset.folderId ? "folder:" + b.dataset.folderId : b.dataset.app;
+        const aPinned = a.dataset.app && appPins.includes(a.dataset.app) ? 1 : 0;
+        const bPinned = b.dataset.app && appPins.includes(b.dataset.app) ? 1 : 0;
+        if (aPinned !== bPinned) return bPinned - aPinned;
+        const aOrder = desktopState.order.indexOf(aId);
+        const bOrder = desktopState.order.indexOf(bId);
+        return (aOrder < 0 ? 99999 : aOrder) - (bOrder < 0 ? 99999 : bOrder);
+      });
+      visibleEntries.forEach((icon, index) => {
+        icon.style.setProperty("--c", String((index % 10) * 2 + 1));
+        icon.style.setProperty("--r", String(Math.floor(index / 10) * 2 + 1));
+        icon.style.order = String(index);
+      });
+      appGrid.dataset.iconSize = desktopState.iconSize;
+      appGrid.classList.toggle("labels-hidden", !desktopState.showLabels);
+      iconSizeSelect.value = desktopState.iconSize;
+      showLabelsCheck.checked = desktopState.showLabels;
+      populatePageSelect();
       if (appOrganizerStatus.hidden || !appOrganizerStatus.textContent.startsWith("Pins could not")) {
-        appOrganizerStatus.hidden = visible.length > 0;
-        appOrganizerStatus.textContent = visible.length ? "" : appCategory.value === "pinned"
-          ? "No pinned apps yet. Select Manage pins to add some." : "No apps in this category.";
+        appOrganizerStatus.hidden = visibleEntries.length > 0;
+        appOrganizerStatus.textContent = visibleEntries.length ? "" : search ? "No apps match your search on this desktop page." : appCategory.value === "pinned" ? "No pinned apps on this page." : "No apps on this desktop page.";
       }
     }
+    function savePreset() {
+      const name = window.prompt("Name this desktop layout:");
+      if (!name || !name.trim()) return;
+      const id = "layout-" + Date.now().toString(36);
+      const snapshot = JSON.parse(JSON.stringify(desktopState));
+      desktopPresets.push({ id, name: name.trim().slice(0, 30), state: snapshot, pins: appPins.slice() });
+      desktopPresets = desktopPresets.slice(-20);
+      writeLocal(desktopPresetKey, desktopPresets);
+      populatePresetSelect();
+      presetSelect.value = id;
+      showToast("Desktop layout saved on this device.");
+    }
+    function loadPreset() {
+      const preset = desktopPresets.find(item => item.id === presetSelect.value);
+      if (!preset) return;
+      desktopState = normalizeDesktopState(preset.state);
+      if (Array.isArray(preset.pins)) { appPins = preset.pins.filter(id => typeof id === "string"); writeLocal(appPinKey, appPins); }
+      saveDesktopState();
+      renderFolderButtons();
+      layoutAppGrid();
+      desktopState.widgets.forEach(renderWidget);
+      updateWidgetButtons();
+      showToast("Desktop layout loaded.");
+    }
+    function resetDesktopLayout() {
+      if (!window.confirm("Reset this device's HBU desktop layout?")) return;
+      desktopState = desktopDefaultState();
+      appPins = [];
+      writeLocal(appPinKey, appPins);
+      saveDesktopState();
+      renderFolderButtons();
+      layoutAppGrid();
+      ["clock", "agenda", "weather"].forEach(type => { document.querySelector("#widget-" + type).hidden = true; });
+      updateWidgetButtons();
+      showToast("Desktop layout reset.");
+    }
+    function createDesktopPage() {
+      if (desktopState.pages.length >= 12) { showToast("You can create up to 12 desktop pages."); return; }
+      const name = window.prompt("Name this desktop page:", "New page");
+      if (!name || !name.trim()) return;
+      const id = "page-" + Date.now().toString(36);
+      desktopState.pages.push({ id, name: name.trim().slice(0, 24) });
+      desktopState.currentPage = id;
+      saveDesktopState();
+      layoutAppGrid();
+    }
+    function changePage(direction) {
+      const index = desktopState.pages.findIndex(page => page.id === desktopState.currentPage);
+      const next = (index + direction + desktopState.pages.length) % desktopState.pages.length;
+      desktopState.currentPage = desktopState.pages[next].id;
+      saveDesktopState();
+      layoutAppGrid();
+    }
     appCategory.addEventListener("change", layoutAppGrid);
+    appSearch.addEventListener("input", layoutAppGrid);
+    iconSizeSelect.addEventListener("change", () => { desktopState.iconSize = iconSizeSelect.value; saveDesktopState(); layoutAppGrid(); });
+    showLabelsCheck.addEventListener("change", () => { desktopState.showLabels = showLabelsCheck.checked; saveDesktopState(); layoutAppGrid(); });
+    showHiddenCheck.addEventListener("change", layoutAppGrid);
+    pageSelect.addEventListener("change", () => { desktopState.currentPage = pageSelect.value; saveDesktopState(); layoutAppGrid(); });
+    document.querySelector("#desktop-page-prev").addEventListener("click", () => changePage(-1));
+    document.querySelector("#desktop-page-next").addEventListener("click", () => changePage(1));
+    document.querySelector("#desktop-page-add").addEventListener("click", createDesktopPage);
+    document.querySelector("#desktop-preset-save").addEventListener("click", savePreset);
+    document.querySelector("#desktop-preset-load").addEventListener("click", loadPreset);
+    document.querySelector("#desktop-preset-delete").addEventListener("click", () => {
+      desktopPresets = desktopPresets.filter(item => item.id !== presetSelect.value);
+      writeLocal(desktopPresetKey, desktopPresets);
+      populatePresetSelect();
+    });
+    document.querySelector("#desktop-layout-reset").addEventListener("click", resetDesktopLayout);
+    document.querySelector("#desktop-widgets-toggle").addEventListener("click", event => {
+      widgetPanel.hidden = !widgetPanel.hidden;
+      event.currentTarget.setAttribute("aria-expanded", String(!widgetPanel.hidden));
+    });
+    document.querySelectorAll("[data-widget-toggle]").forEach(button => button.addEventListener("click", () => toggleWidget(button.dataset.widgetToggle)));
     appPinToggle.addEventListener("click", () => {
       appPinPanel.hidden = !appPinPanel.hidden;
       appPinToggle.setAttribute("aria-expanded", String(!appPinPanel.hidden));
     });
-    new MutationObserver(layoutAppGrid).observe(appGrid, { childList: true, attributes: true, attributeFilter: ["hidden"], subtree: true });
+    appGrid.addEventListener("contextmenu", event => {
+      const icon = event.target.closest(".app-icon");
+      if (icon && appGrid.contains(icon)) showAppContextMenu(event, icon);
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!event.target.closest("#app-context-menu")) closeAppContextMenu();
+    });
+    document.addEventListener("keydown", event => {
+      const target = event.target;
+      const typing = target && (target.matches("input, textarea, select") || target.isContentEditable);
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !typing) {
+        event.preventDefault();
+        appSearch.focus();
+        appSearch.select();
+      }
+      if (event.key === "Escape") closeAppContextMenu();
+    });
+    appGrid.addEventListener("dragstart", event => {
+      const icon = event.target.closest(".app-icon");
+      if (!icon || icon.classList.contains("app-filtered")) return;
+      desktopDragging = icon.dataset.folderId ? "folder:" + icon.dataset.folderId : icon.dataset.app;
+      icon.classList.add("dragging");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", desktopDragging);
+      }
+    });
+    appGrid.addEventListener("dragover", event => {
+      if (desktopDragging) event.preventDefault();
+    });
+    appGrid.addEventListener("dragenter", event => {
+      const target = event.target.closest(".app-icon");
+      if (target && target.draggable) target.classList.add("drop-target");
+    });
+    appGrid.addEventListener("dragleave", event => {
+      const target = event.target.closest(".app-icon");
+      if (target) target.classList.remove("drop-target");
+    });
+    appGrid.addEventListener("drop", event => {
+      event.preventDefault();
+      const target = event.target.closest(".app-icon");
+      if (!desktopDragging || !target) return;
+      const targetKey = target.dataset.folderId ? "folder:" + target.dataset.folderId : target.dataset.app;
+      if (target.dataset.folderId && !desktopDragging.startsWith("folder:")) {
+        const folder = desktopState.folders.find(item => item.id === target.dataset.folderId);
+        const appId = desktopDragging;
+        if (folder && !folder.apps.includes(appId)) {
+          desktopState.folders.forEach(item => { item.apps = item.apps.filter(id => id !== appId); });
+          folder.apps.push(appId);
+          desktopState.appPages[appId] = folder.page;
+        }
+      } else if (targetKey !== desktopDragging) {
+        const order = desktopState.order.slice();
+        const from = order.indexOf(desktopDragging), to = order.indexOf(targetKey);
+        if (from >= 0) order.splice(from, 1);
+        if (to >= 0) order.splice(order.indexOf(targetKey), 0, desktopDragging);
+        else order.push(desktopDragging);
+        desktopState.order = order;
+      }
+      saveDesktopState();
+      layoutAppGrid();
+    });
+    appGrid.addEventListener("dragend", () => {
+      desktopDragging = "";
+      appGrid.querySelectorAll(".dragging,.drop-target").forEach(node => node.classList.remove("dragging", "drop-target"));
+    });
+    renderFolderButtons();
+    populatePresetSelect();
+    populatePageSelect();
     layoutAppGrid();
+    desktopState.widgets.forEach(renderWidget);
+    updateWidgetButtons();
+    new MutationObserver(() => layoutAppGrid()).observe(appGrid, { childList: true, attributes: true, attributeFilter: ["hidden"], subtree: true });
     const safeIcon = value => typeof value === "string" && /^data:image\/(png|webp|jpeg);base64,/.test(value) ? value : "";
 
     function buildAppDoc(code, withErrors) {
