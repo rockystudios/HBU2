@@ -9085,12 +9085,6 @@
     let desktopState = normalizeDesktopState(readLocal(desktopLayoutKey, null));
     let desktopPresets = readLocal(desktopPresetKey, []);
     if (!Array.isArray(desktopPresets)) desktopPresets = [];
-    const appGrid = document.querySelector(".app-grid");
-    const appCategory = document.querySelector("#app-category");
-    const appPinToggle = document.querySelector("#app-pin-toggle");
-    const appPinPanel = document.querySelector("#app-pin-panel");
-    const appPinList = document.querySelector("#app-pin-list");
-    const appOrganizerStatus = document.querySelector("#app-organizer-status");
     const appSearch = document.querySelector("#app-search");
     const iconSizeSelect = document.querySelector("#desktop-icon-size");
     const showLabelsCheck = document.querySelector("#desktop-show-labels");
