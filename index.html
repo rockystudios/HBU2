@@ -927,7 +927,23 @@
     .active-users-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:12px; white-space:nowrap; } .chat-bar > .active-users-pill { flex: 0 0 auto; margin-right: auto; }
     .active-users-pill::before { content:""; width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 8px #4ade80; }
     .active-users-pill:not([data-presence="available"])::before { background:#a1a1aa; box-shadow:none; }
-    .chat-text-color { width:34px; height:34px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); cursor:pointer; }
+    .chat input.chat-text-color {
+      flex: 0 0 34px;
+      width: 34px;
+      min-width: 34px;
+      max-width: 34px;
+      height: 34px;
+      min-height: 34px;
+      box-sizing: border-box;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--surface-2);
+      cursor: pointer;
+    }
+    .chat input.chat-text-color::-webkit-color-swatch-wrapper { padding: 0; }
+    .chat input.chat-text-color::-webkit-color-swatch { border: 0; border-radius: 50%; }
+    .chat input.chat-text-color::-moz-color-swatch { border: 0; border-radius: 50%; }
     .soc-comments { display:grid; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
     .soc-comment-list { display:grid; gap:7px; }
     .soc-comment { padding:8px 10px; border-radius:9px; background:var(--surface-2); font-size:13px; overflow-wrap:anywhere; }
