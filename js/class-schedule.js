@@ -1,8 +1,8 @@
 (function () {
   "use strict";
-  const COURSES = ["DL", "English", "DIT", "History", "Science", "Math", "PE", "Band", "Art", "Creative Writing"];
+  const COURSES = ["DL", "English", "DIT", "History", "Science", "Math", "PE", "Band", "Art", "Creative Writing", "Spanish", "Chorus"];
   const BLOCKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
-  const ELECTIVES = ["Band", "Art", "Creative Writing"];
+  const ELECTIVES = ["Band", "Art", "Creative Writing", "Spanish", "Chorus"];
   const BLOCKED_COURSES = new Set(["DL", "DIT", "History", "Math", "Art"]);
   const WEEK = {
     1: [["A","09:00","09:48"],["B","09:53","10:41"],["C","10:46","11:34"],["L","11:34","12:14"],["D","12:14","13:02"],["F","13:07","13:55"],["I-short","13:55","14:09"],["G","14:09","14:57"],["H","15:02","15:50"]],
@@ -19,7 +19,7 @@
     if (new Set(selectedCourses).size !== selectedCourses.length) return { valid: false, error: "Each class can only be selected once across Blocks A–H." };
     const selectedElectives = selectedCourses.filter(course => ELECTIVES.includes(course));
     const required = selectedCourses.includes("DL") ? 1 : 2;
-    if (selectedElectives.length !== required) return { valid: false, error: selectedCourses.includes("DL") ? "Because you take DL, choose exactly 1 elective (Band, Art, or Creative Writing) in a block." : "Choose exactly 2 electives (Band, Art, or Creative Writing) in your blocks." };
+    if (selectedElectives.length !== required) return { valid: false, error: selectedCourses.includes("DL") ? "Because you take DL, choose exactly 1 elective (Band, Art, Creative Writing, Spanish, or Chorus) in a block." : "Choose exactly 2 electives (Band, Art, Creative Writing, Spanish, or Chorus) in your blocks." };
     return { valid: true };
   }
   function getCurrentPeriod(date, timeZone, schedule) {

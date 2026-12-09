@@ -4240,4 +4240,95 @@ revoke all on function public.hbu_owner_give_invites(text, text, text, integer) 
 grant execute on function public.hbu_owner_give_invites(text, text, text, integer) to anon, authenticated;
 notify pgrst, 'reload schema';
 
+-- ========== game-trials.sql ==========
+-- Five-minute, one-time previews for published App Store games.
+create table if not exists public.app_game_trials (
+  username text not null,
+  app_id bigint not null references public.user_apps(id) on delete cascade,
+  started_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  primary key (username, app_id)
+);
+
+alter table public.app_game_trials enable row level security;
+revoke all on table public.app_game_trials from public, anon, authenticated;
+
+create or replace function public.hbu_app_trial(p_username text, p_password text, p_id bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  who text;
+  a public.user_apps%rowtype;
+  t public.app_game_trials%rowtype;
+  started timestamptz := now();
+begin
+  who := public.hbu_login(p_username, p_password);
+
+  select * into a
+    from public.user_apps
+   where id = p_id
+   for share;
+
+  if a.id is null
+     or a.live is null
+     or not (a.is_public or lower(a.owner) = lower(who)) then
+    raise exception 'That game is not available.';
+  end if;
+
+  if a.is_game is false then
+    raise exception 'Only published games can be previewed.';
+  end if;
+
+  -- Owners and anyone who already has full access do not need a limited trial.
+  if lower(a.owner) = lower(who) or public.hbu_app_unlocked(who, a.id) then
+    return jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'owner', a.owner,
+      'locked', false,
+      'trial', false,
+      'code', a.live
+    );
+  end if;
+
+  -- The unique account/game row means refreshes never restart the five-minute clock.
+  insert into public.app_game_trials (username, app_id, started_at, expires_at)
+  values (who, a.id, started, started + interval '5 minutes')
+  on conflict (username, app_id) do nothing;
+
+  select * into t
+    from public.app_game_trials
+   where username = who and app_id = a.id
+   for update;
+
+  if t.expires_at <= now() then
+    return jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'owner', a.owner,
+      'locked', true,
+      'trial', true,
+      'expired', true,
+      'expires_at', t.expires_at
+    );
+  end if;
+
+  return jsonb_build_object(
+    'id', a.id,
+    'name', a.name,
+    'owner', a.owner,
+    'locked', false,
+    'trial', true,
+    'expires_at', t.expires_at,
+    'code', a.live
+  );
+end;
+$$;
+
+revoke all on function public.hbu_app_trial(text, text, bigint) from public;
+grant execute on function public.hbu_app_trial(text, text, bigint) to anon, authenticated;
+
 commit;

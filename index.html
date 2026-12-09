@@ -197,6 +197,7 @@
     #hbu-class-schedule-gate .gate-card { width:min(100%,460px); padding:30px; }
     #hbu-class-schedule-gate h2 { margin:0 0 12px; font-size:clamp(26px,5vw,36px); }
     #hbu-class-schedule-gate p { margin:0; color:#c9c1d8; font-size:16px; }
+    #hbu-class-schedule-gate .gate-shortcut { margin-top:16px; font-size:13px; opacity:.85; }
     .settings-hero { padding: 22px; margin-bottom: 20px; border: 1px solid rgba(var(--secondary-rgb),.35); border-radius: 18px; background: linear-gradient(120deg, rgba(var(--accent-rgb),.18), rgba(56,189,248,.06)); }
     .settings-hero h2 { margin: 0 0 5px; font-size: 24px; }
     .settings-hero p, .settings-group-heading p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -1979,7 +1980,7 @@
       </div>
       <span class="win-resize" aria-hidden="true"></span>
     </section>
-    <div id="hbu-class-schedule-gate" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="hbu-class-gate-title"><div class="gate-card"><h2 id="hbu-class-gate-title">HBU is paused during this class</h2><p id="hbu-class-gate-description">Your schedule says you are in a class marked as blocked.</p></div></div>
+    <div id="hbu-class-schedule-gate" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="hbu-class-gate-title" aria-keyshortcuts="Control+Shift+U Meta+Shift+U"><div class="gate-card"><h2 id="hbu-class-gate-title">HBU is paused during this class</h2><p id="hbu-class-gate-description">Your schedule says you are in a class marked as blocked.</p><p class="gate-shortcut">Shortcut: Ctrl/⌘ + Shift + U toggles the pause until this class ends.</p></div></div>
     <section class="app-window" id="win-profiles" data-app="profiles" role="dialog" aria-label="Profiles" hidden>
       <div class="win-titlebar">
         <span class="win-title"><span aria-hidden="true">👤</span> Profiles</span>
@@ -2307,7 +2308,7 @@
     </section>
     <section class="app-window" id="win-owner-game-test" data-app="owner-game-test" role="dialog" aria-label="Game test" hidden>
       <div class="win-titlebar">
-        <span class="win-title" id="owner-game-test-title">Game test</span>
+        <span class="win-title" id="owner-game-test-title">Game preview</span>
         <span class="win-controls">
           <button class="win-btn win-full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
           <button class="win-btn win-close" type="button" aria-label="Close game test" title="Close">✕</button>
@@ -2910,142 +2911,23 @@
 
     const games = [
       {
-        id: "geo-dash-webport",
-        name: "Geo Dash Webport",
-        genre: "Rhythm",
-        emoji: "🟦",
-        image: "geo/icon.png",
-        url: "geo/index.html"
+            "id": "bitplanes2",
+            "name": "BitPlanes II",
+            "genre": "Survival",
+            "emoji": "✈️",
+            "image": "games/b/bitplanes2/cover.png",
+            "url": "games/b/bitplanes2/index.html"
       },
       {
-        id: "moto-x3m",
-        name: "Moto X3M",
-        genre: "Racing",
-        emoji: "🏍️",
-        image: "https://unblokedgames.github.io/projects/moto-x3m/moto-x3m.png",
-        url: "https://unblokedgames.github.io/projects/moto-x3m/index.html"
-      },
-      {
-        id: "death-run-3d",
-        name: "Death Run 3D",
-        genre: "Arcade",
-        emoji: "💀",
-        image: "assets/game-covers/death-run-3d.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/death-run-3d/index.html"
-      },
-      {
-        id: "chrome-dino",
-        name: "Chrome Dino",
-        genre: "Runner",
-        emoji: "🦖",
-        image: "assets/game-covers/chrome-dino.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/chrome-dino/index.html"
-      },
-      {
-        id: "subway-surfers",
-        name: "Subway Surfers",
-        genre: "Endless Runner",
-        emoji: "🚆",
-        image: "assets/game-covers/subway-surfers.svg",
-        url: "https://tunnle-rush-2025.github.io/subway-surfers.html"
-      },
-      {
-        id: "wbwwb",
-        name: "We Become What We Behold",
-        genre: "Simulation",
-        emoji: "📸",
-        image: "assets/game-covers/wbwwb.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/wbwwb/index.html"
-      },
-      {
-        id: "moto-x3m-2",
-        name: "Moto X3M 2",
-        genre: "Racing",
-        emoji: "🏍️",
-        image: "assets/game-covers/moto-x3m-2.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/moto-x3m-2/index.html"
-      },
-      {
-        id: "bitlife",
-        name: "BitLife",
-        genre: "Simulation",
-        emoji: "🌎",
-        image: "assets/game-covers/bitlife.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/bitlife/index.html"
-      },
-      {
-        id: "geodash",
-        name: "Geometry Dash",
-        genre: "Platformer",
-        emoji: "🔷",
-        image: "assets/game-covers/geodash.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/geodash/index.html"
-      },
-      {
-        id: "hextris",
-        name: "Hextris",
-        genre: "Puzzle",
-        emoji: "🔶",
-        image: "assets/game-covers/hextris.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/hextris/index.html"
-      },
-      {
-        id: "minesweeper",
-        name: "Minesweeper",
-        genre: "Puzzle",
-        emoji: "💣",
-        image: "assets/game-covers/minesweeper.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/minesweeper/index.html"
-      },
-      {
-        id: "stickman-hook",
-        name: "Stickman Hook",
-        genre: "Arcade",
-        emoji: "🪝",
-        image: "assets/game-covers/stickman-hook.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/stickman-hook/index.html"
-      },
-      {
-        id: "fnaf-1",
-        name: "Five Nights at Freddy's",
-        genre: "Horror",
-        emoji: "🐻",
-        image: "assets/game-covers/fnaf-1.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/fnaf-1/index.html"
-      },
-      {
-        id: "moto-x3m-pool-party",
-        name: "Moto X3M Pool Party",
-        genre: "Racing",
-        emoji: "🏍️",
-        image: "assets/game-covers/moto-x3m-pool-party.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/moto-x3m-pool-party/index.html"
-      },
-      {
-        id: "moto-x3m-spooky-land",
-        name: "Moto X3M Spooky Land",
-        genre: "Racing",
-        emoji: "🏍️",
-        image: "assets/game-covers/moto-x3m-spooky-land.svg",
-        url: "https://tunnle-rush-2025.github.io/projects/moto-x3m-spooky-land/index.html"
-      },
-      {
-        id: "web-game",
-        name: "Web Game",
-        genre: "Arcade",
-        emoji: "🌐",
-        image: "assets/game-covers/web-game.svg",
-        url: "https://skiingbeast2025.github.io/webdickers/"
-      },
-      {
-        id: "gartic-phone",
-        name: "Gartic Phone",
-        genre: "Party",
-        emoji: "📞",
-        image: "assets/game-covers/gartic-phone.svg",
-        url: "https://garticphone.com/"
-      },
-    ];
+            "id": "platformer",
+            "name": "Neon Pulse",
+            "genre": "Platformer",
+            "emoji": "🟦",
+            "image": "games/p/platformer/cover.png",
+            "url": "games/p/platformer/index.html"
+      }
+];
+    const approvedGameIds = new Set(["bitplanes2", "platformer"]);;
     const homeView = document.querySelector("#home-view");
     const playerView = document.querySelector("#player-view");
     const grid = document.querySelector("#game-grid");
@@ -3469,46 +3351,6 @@
       option.textContent = genre;
       genreFilter.append(option);
     }
-    // Finds game folders added after games.json was last generated, using the public repo tree (cached 10 min).
-    async function discoverNewGames(listed) {
-      const cacheKey = "hbu-games-tree-v1";
-      try {
-        let paths;
-        try {
-          const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
-          if (cached && Date.now() - cached.at < 600000) paths = cached.paths;
-        } catch { /* ignore */ }
-        if (!paths) {
-          const response = await fetch("https://api.github.com/repos/rockystudios/HBU2/git/trees/main?recursive=1");
-          if (!response.ok) return [];
-          paths = (await response.json()).tree.map(item => item.path).filter(path => /^games\/(?:[a-z0-9]|0-9)\//i.test(path));
-          try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), paths })); } catch { /* ignore */ }
-        }
-        const urls = new Set(listed.map(entry => entry.url));
-        const found = [];
-        for (const path of paths) {
-          const match = path.match(/^(games\/(?:[a-z0-9]|0-9)\/([^/]+))\/index\.html$/i);
-          if (!match || urls.has(path)) continue;
-          const [, base, slug] = match;
-          const imagePattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:cover|thumbnail|icon|logo|preview)\\.(?:png|jpe?g|webp|gif)$`, "i");
-          const images = paths.filter(item => imagePattern.test(item));
-          const image = images.find(item => /\/cover\./i.test(item)) || images[0];
-          const id = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-          const game = {
-            id,
-            name: slug.replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
-            genre: "Other",
-            emoji: "🎮",
-            url: path
-          };
-          if (image) game.image = image;
-          found.push(game);
-        }
-        return found;
-      } catch {
-        return [];
-      }
-    }
     async function loadGameManifest() {
       try {
         const response = await fetch("games/games.json", { cache: "no-cache" });
@@ -3516,16 +3358,11 @@
         const manifest = await response.json();
         const known = new Set(games.map(game => game.id));
         for (const entry of manifest.games || []) {
-          if (!entry || !entry.id || !entry.url || known.has(entry.id)) continue;
+          if (!entry || !entry.id || !entry.url || !approvedGameIds.has(entry.id) || known.has(entry.id)) continue;
           known.add(entry.id);
           const game = { id: entry.id, name: entry.name, genre: entry.genre || "Other", emoji: entry.emoji || "🎮", url: entry.url };
           if (entry.image) game.image = entry.image;
           games.push(game);
-        }
-        for (const entry of await discoverNewGames(manifest.games || [])) {
-          if (known.has(entry.id)) continue;
-          known.add(entry.id);
-          games.push(entry);
         }
         const existing = new Set([...genreFilter.options].map(option => option.value));
         for (const genre of [...new Set(games.map(game => game.genre))].sort()) {
@@ -4978,16 +4815,35 @@
       } catch (error) { classScheduleStatus.textContent = "Could not save your schedule: " + error.message; }
       finally { classScheduleSave.disabled = false; }
     }
+    let classScheduleOverride = null;
     function refreshClassScheduleGate() {
       if (!classScheduleGate) return;
       const status = account && savedClassSchedule ? HBUClassSchedule.getStatus(savedClassSchedule, new Date(), "America/New_York") : { type: "free", label: "" };
-      const shouldBlock = status.type === "blocked";
+      const isBlockedClass = status.type === "blocked";
+      const periodKey = isBlockedClass ? status.block + ":" + status.label : null;
+      if (classScheduleOverride && classScheduleOverride !== periodKey) classScheduleOverride = null;
+      const shouldBlock = isBlockedClass && classScheduleOverride !== periodKey;
       classScheduleGate.setAttribute("aria-hidden", String(!shouldBlock));
       if (shouldBlock) classScheduleGateDescription.textContent = "Your " + status.label + " class (Block " + status.block + ") is scheduled right now. HBU will unlock when this class ends.";
     }
+    document.addEventListener("keydown", event => {
+      if (event.repeat || event.altKey || !(event.ctrlKey || event.metaKey) || !event.shiftKey || String(event.key).toLowerCase() !== "u") return;
+      if (!account || !savedClassSchedule) return;
+      const status = HBUClassSchedule.getStatus(savedClassSchedule, new Date(), "America/New_York");
+      if (status.type !== "blocked") return;
+      event.preventDefault();
+      const periodKey = status.block + ":" + status.label;
+      if (classScheduleOverride === periodKey) {
+        classScheduleOverride = null;
+        refreshClassScheduleGate();
+      } else {
+        classScheduleOverride = periodKey;
+        refreshClassScheduleGate();
+        showToast("The class pause is off until this class ends. Press Ctrl/⌘ + Shift + U to turn it back on.");
+      }
+    });
     classScheduleSave.addEventListener("click", saveClassSchedule);
     for (const input of document.querySelectorAll(".class-block-select")) input.addEventListener("change", () => { updateClassScheduleElectiveHint(); updateClassScheduleOptions(); });
-    // The lock screen intentionally contains no controls; no settings bypass handler is installed.
     window.setInterval(refreshClassScheduleGate, 15000);
     window.hbuScheduleRefresh = refreshClassScheduleGate;
     function renderSettings() {
@@ -8695,6 +8551,8 @@
       if (name.startsWith("ua-")) win.querySelector("iframe").srcdoc = "";
       if (name === "owner-game-test") {
         ownerGameTestRequest++;
+        window.clearInterval(ownerGameTestInterval);
+        ownerGameTestInterval = null;
         win.querySelector("iframe").srcdoc = "";
       }
       if (name === "arcade") {
@@ -9704,19 +9562,62 @@
     const storeNote = document.querySelector("#store-note");
     let storeTimer = 0;
     let ownerGameTestRequest = 0;
+    let ownerGameTestInterval = null;
+
+    function clearOwnerGameTestTimer() {
+      window.clearInterval(ownerGameTestInterval);
+      ownerGameTestInterval = null;
+    }
+
+    function startOwnerGameTestTimer(gameName, expiresAt, request) {
+      const title = document.querySelector("#owner-game-test-title");
+      const update = () => {
+        if (request !== ownerGameTestRequest) {
+          clearOwnerGameTestTimer();
+          return;
+        }
+        const remaining = Math.max(0, expiresAt - Date.now());
+        const totalSeconds = Math.ceil(remaining / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = String(totalSeconds % 60).padStart(2, "0");
+        title.textContent = `Testing: ${gameName} · ${minutes}:${seconds} left`;
+        if (remaining <= 0) {
+          clearOwnerGameTestTimer();
+          closeApp("owner-game-test");
+          storeNote.textContent = `Your 5-minute trial of "${gameName}" has ended. Buy the game to keep playing.`;
+        }
+      };
+      update();
+      if (request === ownerGameTestRequest) ownerGameTestInterval = window.setInterval(update, 250);
+    }
+
     async function testStoreGame(row) {
-      if (!isOwner() || (row.is_game !== true && row.is_game !== null)) return;
+      if (row.is_game !== true && row.is_game !== null) return;
+      if (!account) {
+        storeNote.textContent = "Log in from Messages to try games.";
+        return;
+      }
+      clearOwnerGameTestTimer();
       const current = account;
       const request = ++ownerGameTestRequest;
       const frame = document.querySelector("#owner-game-test-frame");
-      document.querySelector("#owner-game-test-title").textContent = `Testing: ${row.name}`;
-      frame.srcdoc = buildAppDoc({ html: "<p style=\"padding:20px\">Loading…</p>" }, false);
+      const title = document.querySelector("#owner-game-test-title");
+      title.textContent = `Loading game preview: ${row.name}…`;
+      frame.srcdoc = buildAppDoc({ html: "<p style=\"padding:20px\">Loading game preview…</p>" }, false);
       openApp("owner-game-test");
       try {
-        const app = await rpc("hbu_app_get", { ...walletAuth(), p_id: row.id, p_draft: false });
-        if (request !== ownerGameTestRequest || account !== current || !isOwner()) return;
-        if (app.locked || !app.code) throw new Error("Game is locked or unavailable. Make sure the latest supabase/all.sql has been run.");
+        const app = await rpc("hbu_app_trial", { ...walletAuth(), p_id: row.id });
+        if (request !== ownerGameTestRequest || account !== current) return;
+        if (app.expired) throw new Error("This account has already used its 5-minute trial for this game.");
+        if (app.locked || !app.code) throw new Error("This game is locked or unavailable. Please refresh the App Store and try again.");
         frame.srcdoc = buildAppDoc(app.code, false);
+        if (app.trial === true) {
+          const expiresAt = Date.parse(app.expires_at);
+          if (!Number.isFinite(expiresAt)) throw new Error("The game trial timer could not be verified. Please try again.");
+          startOwnerGameTestTimer(row.name, expiresAt, request);
+        } else {
+          title.textContent = `Preview: ${row.name} · Full access`;
+        }
       } catch (error) {
         if (request !== ownerGameTestRequest || account !== current) return;
         closeApp("owner-game-test");
@@ -9776,11 +9677,12 @@
           loadStore();
         });
         actions.append(main);
-        if (ownerFreeGame) {
+        if (row.is_game === true || row.is_game === null) {
           const test = document.createElement("button");
           test.className = "button";
           test.type = "button";
-          test.textContent = "Test";
+          test.textContent = "Test · 5 min";
+          test.title = "Try this game before buying";
           test.addEventListener("click", () => testStoreGame(row));
           actions.append(test);
         }
