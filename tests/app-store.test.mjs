@@ -7,10 +7,10 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sql = readFileSync(new URL("../supabase/app-store-ratings.sql", import.meta.url), "utf8");
 
 test("all inline JavaScript in index.html parses", () => {
-  const scriptPattern = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi;
+  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
   const blocks = [...html.matchAll(scriptPattern)].filter(([, attributes, body]) => {
-    if (!body.trim() || /\\bsrc\\s*=/.test(attributes)) return false;
-    const type = attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i)?.[1];
+    if (!body.trim() || /\bsrc\s*=/.test(attributes)) return false;
+    const type = attributes.match(/\btype\s*=\s*["']?([^\s"'>]+)/i)?.[1];
     return !type || type === "text/javascript" || type === "application/javascript";
   });
   assert.ok(blocks.length > 0, "expected inline scripts in index.html");
