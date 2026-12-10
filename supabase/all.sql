@@ -3837,23 +3837,688 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
-declare owner_name text;
+as $
 begin
   insert into public.messages ("user", receiver, message)
   values ('mod-bot', 'everyone', new.username || ' just joined!');
-  select username into owner_name from public.accounts where lower(username) = 'rocky';
-  if owner_name is not null then
-    insert into public.messages ("user", receiver, message)
-    values ('mod-bot', owner_name, new.username || ' just joined!');
-  end if;
   return new;
 end;
-$$;
+$;
 revoke all on function public.hbu_announce_signup() from public, anon, authenticated;
 drop trigger if exists hbu_announce_signup on public.accounts;
 create trigger hbu_announce_signup after insert on public.accounts
 for each row execute function public.hbu_announce_signup();
+
+-- Remove old automatic signup notices from Rocky's private mod-bot conversation.
+delete from public.messages
+ where lower("user") = 'mod-bot'
+   and lower(receiver) = 'rocky'
+   and message ~ '^[A-Za-z0-9_]{3,20} just joined!
+
+
+
+-- ========== direct-message-encryption.sql ==========
+-- HBU direct-message encryption
+-- Apply once to the active HBU Supabase project.
+create table if not exists public.hbu_dm_keys (
+  username text primary key references public.accounts(username) on update cascade on delete cascade,
+  public_jwk jsonb not null,
+  wrapped_private text not null,
+  salt text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.hbu_dm_keys enable row level security;
+revoke all on public.hbu_dm_keys from anon, authenticated;
+
+create or replace function public.hbu_dm_key_get(p_username text, p_password text)
+returns table(public_jwk jsonb, wrapped_private text, salt text)
+language plpgsql security definer set search_path = public, extensions as $$
+declare who text;
+begin
+  who := public.hbu_login(p_username, p_password);
+  return query select k.public_jwk, k.wrapped_private, k.salt
+    from public.hbu_dm_keys k where lower(k.username) = lower(who);
+end;
+$$;
+
+create or replace function public.hbu_dm_key_set(
+  p_username text, p_password text, p_public_jwk jsonb, p_wrapped_private text, p_salt text
+)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare who text; existing_key jsonb;
+begin
+  who := public.hbu_login(p_username, p_password);
+  if p_public_jwk is null or jsonb_typeof(p_public_jwk) <> 'object'
+     or p_public_jwk->>'kty' <> 'EC' or p_public_jwk->>'crv' <> 'P-256'
+     or p_public_jwk ? 'd' then raise exception 'Invalid public encryption key'; end if;
+  if length(coalesce(p_wrapped_private,'')) < 40 or length(p_wrapped_private) > 12000
+     or p_salt !~ '^[A-Za-z0-9_-]{20,80}$' then raise exception 'Invalid encrypted private key package'; end if;
+  select public_jwk into existing_key from public.hbu_dm_keys where lower(username) = lower(who) for update;
+  if existing_key is not null and existing_key <> p_public_jwk then
+    raise exception 'The public DM key cannot be replaced. Contact support if your key was lost.';
+  end if;
+  insert into public.hbu_dm_keys(username, public_jwk, wrapped_private, salt)
+  values (who, p_public_jwk, p_wrapped_private, p_salt)
+  on conflict (username) do update set wrapped_private = excluded.wrapped_private,
+    salt = excluded.salt, updated_at = now();
+end;
+$$;
+
+create or replace function public.hbu_dm_public_key(p_username text, p_password text, p_other text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare who text; result jsonb;
+begin
+  who := public.hbu_login(p_username, p_password);
+  select k.public_jwk into result from public.hbu_dm_keys k
+   where lower(k.username) = lower(trim(p_other));
+  if result is null then raise exception 'That person has not set up encrypted DMs yet'; end if;
+  return result;
+end;
+$$;
+
+grant execute on function public.hbu_dm_key_get(text,text),
+ public.hbu_dm_key_set(text,text,jsonb,text,text),
+ public.hbu_dm_public_key(text,text,text) to anon, authenticated;
+
+-- Block the old plaintext direct-message RPC path. Group headers remain supported.
+create or replace function public.hbu_send(p_username text, p_password text, p_receiver text, p_message text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare sender text; target text;
+begin
+  select username into sender from accounts
+   where lower(username) = lower(p_username) and password = crypt(p_password, password);
+  if sender is null then raise exception 'Wrong username or password'; end if;
+  if length(trim(coalesce(p_message, ''))) = 0 or length(p_message) > 2500 then
+    raise exception 'Message must be 1-2500 characters'; end if;
+  if lower(coalesce(p_receiver, 'everyone')) = 'everyone' then target := 'everyone';
+  else
+    select username into target from accounts where lower(username) = lower(p_receiver);
+    if target is null then raise exception 'That user does not exist'; end if;
+    if target = sender then raise exception 'You cannot DM yourself'; end if;
+    if left(p_message, 6) <> '[[g:' and left(p_message, 13) <> 'HBU_E2EE_V1:' then
+      raise exception 'Direct messages must use end-to-end encryption'; end if;
+  end if;
+  insert into messages ("user", message, receiver) values (sender, trim(p_message), target);
+end;
+$$;
+notify pgrst, 'reload schema';
+
+
+-- ========== invite-school-onboarding.sql ==========
+-- The new HBU invite and school-onboarding migration is also available as
+-- supabase/invite-school-onboarding.sql. It is safe to re-run.
+
+alter table public.accounts
+  add column if not exists invited_by text,
+  add column if not exists invite_review_required boolean not null default false,
+  add column if not exists invite_review_reason text,
+  add column if not exists invite_reviewed_at timestamptz,
+  add column if not exists school_onboarding_completed boolean not null default false,
+  add column if not exists student_id_format_checked_at timestamptz;
+create index if not exists accounts_invited_by_idx on public.accounts (lower(invited_by));
+create table if not exists public.hbu_invites (
+  id bigint generated always as identity primary key,
+  code text not null unique check (code ~ '^HBU-[A-F0-9]{10}$'),
+  inviter_username text not null,
+  redeemed_by text,
+  created_at timestamptz not null default now(),
+  redeemed_at timestamptz,
+  constraint hbu_invites_redemption_pair check ((redeemed_by is null) = (redeemed_at is null))
+);
+create index if not exists hbu_invites_inviter_unused_idx on public.hbu_invites (lower(inviter_username), created_at) where redeemed_at is null;
+create index if not exists hbu_invites_redeemed_by_idx on public.hbu_invites (lower(redeemed_by)) where redeemed_by is not null;
+alter table public.hbu_invites enable row level security;
+revoke all on public.hbu_invites from public, anon, authenticated;
+grant all on public.hbu_invites to service_role;
+grant usage, select on sequence public.hbu_invites_id_seq to service_role;
+do $seed_invites$
+declare account_row record; generated_code text; invite_number integer;
+begin
+  for account_row in select a.username from public.accounts a
+    where not exists (select 1 from public.hbu_invites i where lower(i.inviter_username)=lower(a.username))
+  loop
+    for invite_number in 1..3 loop
+      loop
+        generated_code := 'HBU-' || upper(encode(extensions.gen_random_bytes(5), 'hex'));
+        begin
+          insert into public.hbu_invites(code, inviter_username) values(generated_code, account_row.username);
+          exit;
+        exception when unique_violation then null;
+        end;
+      end loop;
+    end loop;
+  end loop;
+end;
+$seed_invites$;
+create or replace function public.hbu_signup_with_invite(p_username text,p_password text,p_invite_code text)
+returns text language plpgsql security definer set search_path=public,extensions as $$
+declare normalized_code text; inviter text; inviter_banned_until timestamptz; new_username text; generated_code text; invite_number integer;
+begin
+  if p_username !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'Username must be 3-20 letters, numbers or underscores'; end if;
+  if length(coalesce(p_password,'')) < 6 then raise exception 'Password must be at least 6 characters'; end if;
+  if lower(p_username)='everyone' then raise exception 'That username is reserved'; end if;
+  if exists(select 1 from public.accounts where lower(username)=lower(p_username)) then raise exception 'That username is taken'; end if;
+  normalized_code:=upper(trim(coalesce(p_invite_code,'')));
+  if normalized_code !~ '^HBU-[A-F0-9]{10}$' then raise exception 'That invitation code is invalid or has already been used'; end if;
+  select i.inviter_username into inviter from public.hbu_invites i where i.code=normalized_code and i.redeemed_at is null for update;
+  if not found or inviter is null then raise exception 'That invitation code is invalid or has already been used'; end if;
+  select a.banned_until into inviter_banned_until from public.accounts a where lower(a.username)=lower(inviter);
+  if inviter_banned_until is not null and inviter_banned_until > now() then raise exception 'That invitation code is invalid or has already been used'; end if;
+  insert into public.accounts(username,password,student_id,invited_by) values(p_username,extensions.crypt(p_password,extensions.gen_salt('bf')),null,inviter) returning username into new_username;
+  update public.hbu_invites set redeemed_by=new_username,redeemed_at=now() where code=normalized_code and redeemed_at is null;
+  if not found then raise exception 'That invitation code is invalid or has already been used'; end if;
+  for invite_number in 1..3 loop
+    loop
+      generated_code:='HBU-'||upper(encode(extensions.gen_random_bytes(5),'hex'));
+      begin
+        insert into public.hbu_invites(code,inviter_username) values(generated_code,new_username);
+        exit;
+      exception when unique_violation then null;
+      end;
+    end loop;
+  end loop;
+  return new_username;
+end;
+$$;
+revoke all on function public.hbu_signup_with_invite(text,text,text) from public,anon,authenticated;
+grant execute on function public.hbu_signup_with_invite(text,text,text) to service_role;
+revoke execute on function public.hbu_signup(text,text,text) from public,anon,authenticated;
+grant execute on function public.hbu_signup(text,text,text) to service_role;
+create or replace function public.hbu_validate_student_id(p_username text,p_password text,p_student_id text)
+returns boolean language plpgsql security definer set search_path=public,extensions as $$
+declare who text;
+begin
+  who:=public.hbu_login(p_username,p_password);
+  if coalesce(p_student_id,'') !~ '^10[0-9]{5}$' then return false; end if;
+  update public.accounts set student_id_format_checked_at=now() where lower(username)=lower(who);
+  return true;
+end;
+$$;
+revoke all on function public.hbu_validate_student_id(text,text,text) from public,anon,authenticated;
+grant execute on function public.hbu_validate_student_id(text,text,text) to service_role;
+create or replace function public.hbu_set_school_after_id_check(p_username text,p_password text,p_school text)
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare who text; existing_school text; checked_at timestamptz;
+begin
+  who:=public.hbu_login(p_username,p_password);
+  if coalesce(p_school,'') not in ('hb-woodlawn','swanson','kenmore','barrett') then raise exception 'Choose one of the available Arlington schools.'; end if;
+  select school,student_id_format_checked_at into existing_school,checked_at from public.accounts where lower(username)=lower(who) for update;
+  if checked_at is null or checked_at < now()-interval '30 minutes' then raise exception 'Complete the student ID check first.'; end if;
+  if existing_school is not null and existing_school<>p_school then raise exception 'Your school is already saved on this account. Contact an administrator if it needs to be changed.'; end if;
+  update public.accounts set school=p_school,school_onboarding_completed=true,student_id_format_checked_at=null where lower(username)=lower(who);
+  return jsonb_build_object('school',p_school,'school_onboarding_completed',true);
+end;
+$$;
+revoke all on function public.hbu_set_school_after_id_check(text,text,text) from public,anon,authenticated;
+grant execute on function public.hbu_set_school_after_id_check(text,text,text) to service_role;
+notify pgrst,'reload schema';
+
+-- ========== account-recreation.sql ==========
+-- The initial default marks only accounts present when this column is added.
+alter table public.accounts add column if not exists recreation_required boolean not null default true;
+alter table public.accounts alter column recreation_required set default false;
+update public.accounts set recreation_required = false
+ where lower(username) = 'rocky' and recreation_required;
+
+create or replace function public.hbu_login(p_username text, p_password text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare real_name text; needs_recreation boolean;
+begin
+  select username, recreation_required into real_name, needs_recreation
+    from public.accounts
+   where lower(username) = lower(p_username) and password = crypt(p_password, password);
+  if real_name is null then raise exception 'Wrong username or password'; end if;
+  if needs_recreation then
+    raise exception 'Re-create your account using the same username and password and an unused invitation code. Your data will be saved.';
+  end if;
+  return real_name;
+end;
+$$;
+
+create or replace function public.hbu_signup_with_invite(p_username text, p_password text, p_invite_code text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare
+  normalized_code text; inviter text; inviter_banned_until timestamptz;
+  existing_account public.accounts%rowtype; new_username text;
+  generated_code text; invite_number integer;
+begin
+  if p_username !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'Username must be 3-20 letters, numbers or underscores'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'Password must be at least 6 characters'; end if;
+  if lower(p_username) = 'everyone' then raise exception 'That username is reserved'; end if;
+
+  select * into existing_account from public.accounts
+   where lower(username) = lower(p_username) for update;
+  if found then
+    if not existing_account.recreation_required then raise exception 'That username is taken'; end if;
+    if existing_account.password <> crypt(p_password, existing_account.password) then
+      raise exception 'Wrong username or password';
+    end if;
+    new_username := existing_account.username;
+  end if;
+
+  normalized_code := upper(trim(coalesce(p_invite_code, '')));
+  if normalized_code !~ '^HBU-[A-F0-9]{10}$' then raise exception 'That invitation code is invalid or has already been used'; end if;
+  select i.inviter_username into inviter from public.hbu_invites i
+   where i.code = normalized_code and i.redeemed_at is null for update;
+  if not found or inviter is null then raise exception 'That invitation code is invalid or has already been used'; end if;
+  select a.banned_until into inviter_banned_until from public.accounts a where lower(a.username) = lower(inviter);
+  if inviter_banned_until is not null and inviter_banned_until > now() then raise exception 'That invitation code is invalid or has already been used'; end if;
+
+  if new_username is null then
+    insert into public.accounts(username, password, student_id, invited_by)
+      values (p_username, crypt(p_password, gen_salt('bf')), null, inviter)
+      returning username into new_username;
+  else
+    update public.accounts set recreation_required = false where username = new_username;
+  end if;
+  update public.hbu_invites set redeemed_by = new_username, redeemed_at = now()
+   where code = normalized_code and redeemed_at is null;
+  if not found then raise exception 'That invitation code is invalid or has already been used'; end if;
+
+  -- Existing accounts keep their existing invites; only new accounts get three.
+  if existing_account.username is null then
+    for invite_number in 1..3 loop
+      loop
+        generated_code := 'HBU-' || upper(encode(extensions.gen_random_bytes(5), 'hex'));
+        begin
+          insert into public.hbu_invites(code, inviter_username) values (generated_code, new_username);
+          exit;
+        exception when unique_violation then null;
+        end;
+      end loop;
+    end loop;
+  end if;
+  return new_username;
+end;
+$$;
+revoke all on function public.hbu_signup_with_invite(text, text, text) from public, anon, authenticated;
+grant execute on function public.hbu_signup_with_invite(text, text, text) to service_role;
+
+-- These older DM functions authenticated independently of hbu_login.
+create or replace function public.hbu_get_dms(p_username text, p_password text, p_other text)
+returns table ("user" text, message text, created_at timestamptz)
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text;
+begin
+  me := public.hbu_login(p_username, p_password);
+  return query
+    select t."user", t.message, t.created_at from (
+      select m."user", m.message, m.created_at from messages m
+       where (m."user" = me and lower(m.receiver) = lower(p_other))
+          or (lower(m."user") = lower(p_other) and m.receiver = me)
+       order by m.created_at desc limit 100
+    ) t order by t.created_at asc;
+end;
+$$;
+
+create or replace function public.hbu_dm_partners(p_username text, p_password text)
+returns table (partner text)
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text;
+begin
+  me := public.hbu_login(p_username, p_password);
+  return query
+    select distinct case when m."user" = me then m.receiver else m."user" end
+      from messages m
+     where m.receiver <> 'everyone' and (m."user" = me or m.receiver = me);
+end;
+$$;
+
+create or replace function public.hbu_inbox(p_username text, p_password text)
+returns table (partner text, last_at timestamptz, last_user text, last_message text)
+language plpgsql security definer set search_path = public, extensions as $$
+declare me text;
+begin
+  me := public.hbu_login(p_username, p_password);
+  return query
+    select distinct on (p) p, m.created_at, m."user", m.message
+      from (
+        select case when m2."user" = me then m2.receiver else m2."user" end as p, m2.id
+          from messages m2
+         where m2.receiver <> 'everyone' and (m2."user" = me or m2.receiver = me)
+      ) x
+      join messages m on m.id = x.id
+     order by p, m.created_at desc;
+end;
+$$;
+
+create or replace function public.hbu_send(p_username text, p_password text, p_receiver text, p_message text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare sender text; target text;
+begin
+  sender := public.hbu_login(p_username, p_password);
+  if length(trim(coalesce(p_message, ''))) = 0 or length(p_message) > 2500 then
+    raise exception 'Message must be 1-2500 characters'; end if;
+  if lower(coalesce(p_receiver, 'everyone')) = 'everyone' then target := 'everyone';
+  else
+    select username into target from accounts where lower(username) = lower(p_receiver);
+    if target is null then raise exception 'That user does not exist'; end if;
+    if target = sender then raise exception 'You cannot DM yourself'; end if;
+    if left(p_message, 6) <> '[[g:' and left(p_message, 13) <> 'HBU_E2EE_V1:' then
+      raise exception 'Direct messages must use end-to-end encryption'; end if;
+  end if;
+  insert into messages ("user", message, receiver) values (sender, trim(p_message), target);
+end;
+$$;
+
+notify pgrst, 'reload schema';
+
+-- ========== owner-give-invites.sql ==========
+create or replace function public.hbu_owner_give_invites(
+  p_username text, p_password text, p_target text, p_count integer
+)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  target_name text;
+  generated_code text;
+  codes text[] := array[]::text[];
+  invite_number integer;
+begin
+  perform public.hbu_owner_check(p_username, p_password);
+  if p_count is null or p_count < 1 or p_count > 20 then
+    raise exception 'Choose between 1 and 20 invitations.';
+  end if;
+  select username into target_name from public.accounts
+   where lower(username) = lower(trim(p_target)) for update;
+  if target_name is null then raise exception 'That user does not exist.'; end if;
+
+  for invite_number in 1..p_count loop
+    loop
+      generated_code := 'HBU-' || upper(encode(extensions.gen_random_bytes(5), 'hex'));
+      begin
+        insert into public.hbu_invites(code, inviter_username) values (generated_code, target_name);
+        codes := array_append(codes, generated_code);
+        exit;
+      exception when unique_violation then null;
+      end;
+    end loop;
+  end loop;
+  return jsonb_build_object('username', target_name, 'codes', codes);
+end;
+$$;
+revoke all on function public.hbu_owner_give_invites(text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.hbu_owner_give_invites(text, text, text, integer) to anon, authenticated;
+notify pgrst, 'reload schema';
+
+-- ========== game-trials.sql ==========
+-- Five-minute, one-time previews for published App Store games.
+create table if not exists public.app_game_trials (
+  username text not null,
+  app_id bigint not null references public.user_apps(id) on delete cascade,
+  started_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  primary key (username, app_id)
+);
+
+alter table public.app_game_trials enable row level security;
+revoke all on table public.app_game_trials from public, anon, authenticated;
+
+create or replace function public.hbu_app_trial(p_username text, p_password text, p_id bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  who text;
+  a public.user_apps%rowtype;
+  t public.app_game_trials%rowtype;
+  started timestamptz := now();
+begin
+  who := public.hbu_login(p_username, p_password);
+
+  select * into a
+    from public.user_apps
+   where id = p_id
+   for share;
+
+  if a.id is null
+     or a.live is null
+     or not (a.is_public or lower(a.owner) = lower(who)) then
+    raise exception 'That game is not available.';
+  end if;
+
+  if a.is_game is false then
+    raise exception 'Only published games can be previewed.';
+  end if;
+
+  -- Owners and anyone who already has full access do not need a limited trial.
+  if lower(a.owner) = lower(who) or public.hbu_app_unlocked(who, a.id) then
+    return jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'owner', a.owner,
+      'locked', false,
+      'trial', false,
+      'code', a.live
+    );
+  end if;
+
+  -- The unique account/game row means refreshes never restart the five-minute clock.
+  insert into public.app_game_trials (username, app_id, started_at, expires_at)
+  values (who, a.id, started, started + interval '5 minutes')
+  on conflict (username, app_id) do nothing;
+
+  select * into t
+    from public.app_game_trials
+   where username = who and app_id = a.id
+   for update;
+
+  if t.expires_at <= now() then
+    return jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'owner', a.owner,
+      'locked', true,
+      'trial', true,
+      'expired', true,
+      'expires_at', t.expires_at
+    );
+  end if;
+
+  return jsonb_build_object(
+    'id', a.id,
+    'name', a.name,
+    'owner', a.owner,
+    'locked', false,
+    'trial', true,
+    'expires_at', t.expires_at,
+    'code', a.live
+  );
+end;
+$$;
+
+revoke all on function public.hbu_app_trial(text, text, bigint) from public;
+grant execute on function public.hbu_app_trial(text, text, bigint) to anon, authenticated;
+
+commit;
+
+
+-- ========== app-store-ratings.sql ==========
+-- HBU App Store: optional descriptions, app detail lookup and one Good/Bad vote per account.
+-- Safe to run again. App code remains private and is never returned by the store listing.
+
+alter table public.user_apps
+  add column if not exists description text not null default '';
+
+alter table public.user_apps
+  drop constraint if exists user_apps_description_length_check;
+
+alter table public.user_apps
+  add constraint user_apps_description_length_check
+  check (char_length(description) <= 300);
+
+create table if not exists public.app_ratings (
+  username text not null,
+  app_id bigint not null references public.user_apps(id) on delete cascade,
+  is_good boolean not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (username, app_id)
+);
+
+alter table public.app_ratings enable row level security;
+revoke all on public.app_ratings from public, anon, authenticated;
+
+create or replace function public.hbu_app_get(p_username text, p_password text, p_id bigint, p_draft boolean default false)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare who text; a user_apps%rowtype; mine boolean;
+begin
+  who := public.hbu_login(p_username, p_password);
+  select * into a from user_apps where id = p_id;
+  if a.id is null then raise exception 'That app no longer exists.'; end if;
+  mine := lower(a.owner) = lower(who);
+  if p_draft then
+    if not mine then raise exception 'That app is not yours.'; end if;
+    return jsonb_build_object('id', a.id, 'name', a.name, 'icon', a.icon, 'owner', a.owner, 'version', a.version,
+      'is_public', a.is_public, 'published', a.live is not null, 'price', a.price, 'price_per', a.price_per,
+      'is_game', a.is_game, 'description', a.description, 'code', a.draft);
+  end if;
+  if a.live is null or not (a.is_public or mine or exists (select 1 from app_installs i where i.app_id = a.id and i.username = who)) then
+    raise exception 'That app is not available.';
+  end if;
+  if not public.hbu_app_unlocked(who, a.id) then
+    return jsonb_build_object('id', a.id, 'name', a.name, 'owner', a.owner, 'description', a.description,
+      'locked', true, 'price', a.price, 'price_per', a.price_per);
+  end if;
+  return jsonb_build_object('id', a.id, 'name', a.name, 'icon', a.icon, 'owner', a.owner,
+    'version', a.version, 'price', a.price, 'price_per', a.price_per, 'description', a.description, 'code', a.live);
+end;
+$$;
+
+-- Publishes through the existing validation path, then stores the optional description.
+create or replace function public.hbu_app_publish_with_description(
+  p_username text,
+  p_password text,
+  p_id bigint,
+  p_name text,
+  p_icon text,
+  p_public boolean,
+  p_price integer,
+  p_per text,
+  p_is_game boolean,
+  p_description text
+)
+returns integer language plpgsql security definer set search_path = public, extensions as $$
+declare
+  who text;
+  version_number integer;
+  clean_description text := btrim(coalesce(p_description, ''));
+begin
+  if char_length(clean_description) > 300 then
+    raise exception 'App descriptions must be 300 characters or fewer.';
+  end if;
+  who := public.hbu_login(p_username, p_password);
+  version_number := public.hbu_app_publish_typed(
+    p_username, p_password, p_id, p_name, p_icon, p_public, p_price, p_per, p_is_game
+  );
+  update public.user_apps
+     set description = clean_description
+   where id = p_id and lower(owner) = lower(who);
+  if not found then raise exception 'That app is not yours.'; end if;
+  return version_number;
+end;
+$$;
+
+-- Public name-only directory data plus detail-page metadata and aggregate Good/Bad counts.
+create or replace function public.hbu_app_store_details(p_search text default null)
+returns table (
+  id bigint,
+  name text,
+  icon text,
+  owner text,
+  version integer,
+  installs bigint,
+  updated_at timestamptz,
+  price integer,
+  price_per text,
+  is_game boolean,
+  description text,
+  good_votes bigint,
+  bad_votes bigint
+)
+language sql security definer set search_path = public as $$
+  select
+    a.id,
+    a.name,
+    a.icon,
+    a.owner,
+    a.version,
+    (select count(*) from public.app_installs i where i.app_id = a.id),
+    a.updated_at,
+    a.price,
+    a.price_per,
+    a.is_game,
+    a.description,
+    (select count(*) from public.app_ratings r where r.app_id = a.id and r.is_good),
+    (select count(*) from public.app_ratings r where r.app_id = a.id and not r.is_good)
+  from public.user_apps a
+  where a.is_public and a.live is not null
+    and (
+      p_search is null or p_search = ''
+      or lower(a.name) like '%' || lower(p_search) || '%'
+      or lower(a.owner) like '%' || lower(p_search) || '%'
+    )
+  order by (select count(*) from public.app_installs i where i.app_id = a.id) desc, a.updated_at desc
+  limit 60;
+$$;
+
+-- A user can replace their own vote, but cannot rate their own app.
+create or replace function public.hbu_app_rating_state(p_username text, p_password text, p_id bigint)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  who text;
+  app_owner text;
+begin
+  who := public.hbu_login(p_username, p_password);
+  select a.owner into app_owner
+    from public.user_apps a
+   where a.id = p_id and a.is_public and a.live is not null;
+  if not found then raise exception 'That app is not available for rating.'; end if;
+
+  return jsonb_build_object(
+    'good_votes', (select count(*) from public.app_ratings r where r.app_id = p_id and r.is_good),
+    'bad_votes', (select count(*) from public.app_ratings r where r.app_id = p_id and not r.is_good),
+    'my_vote', (select r.is_good from public.app_ratings r where r.app_id = p_id and r.username = who)
+  );
+end;
+$$;
+
+create or replace function public.hbu_app_rate(p_username text, p_password text, p_id bigint, p_good boolean)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  who text;
+  app_owner text;
+begin
+  if p_good is null then raise exception 'Choose Good or Bad.'; end if;
+  who := public.hbu_login(p_username, p_password);
+  select a.owner into app_owner
+    from public.user_apps a
+   where a.id = p_id and a.is_public and a.live is not null;
+  if not found then raise exception 'That app is not available for rating.'; end if;
+  if lower(app_owner) = lower(who) then raise exception 'You cannot rate your own app.'; end if;
+
+  insert into public.app_ratings (username, app_id, is_good)
+  values (who, p_id, p_good)
+  on conflict (username, app_id)
+  do update set is_good = excluded.is_good, updated_at = now();
+
+  return public.hbu_app_rating_state(p_username, p_password, p_id);
+end;
+$$;
+
+revoke all on function public.hbu_app_publish_with_description(text, text, bigint, text, text, boolean, integer, text, boolean, text) from public, anon, authenticated;
+revoke all on function public.hbu_app_store_details(text) from public, anon, authenticated;
+revoke all on function public.hbu_app_rating_state(text, text, bigint) from public, anon, authenticated;
+revoke all on function public.hbu_app_rate(text, text, bigint, boolean) from public, anon, authenticated;
+
+grant execute on function public.hbu_app_publish_with_description(text, text, bigint, text, text, boolean, integer, text, boolean, text) to anon, authenticated;
+grant execute on function public.hbu_app_store_details(text) to anon, authenticated;
+grant execute on function public.hbu_app_rating_state(text, text, bigint) to anon, authenticated;
+grant execute on function public.hbu_app_rate(text, text, bigint, boolean) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+;
 
 
 

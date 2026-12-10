@@ -30,17 +30,18 @@ async function rpc(name, args) {
   throw new Error("Unexpected RPC: " + name);
 }
 
-function client() {
-  const window = {};
+function client({ secureContext = true, cryptoApi = webcrypto } = {}) {
+  const window = { isSecureContext: secureContext };
+  if (cryptoApi) window.crypto = cryptoApi;
   const context = {
     window,
-    crypto: webcrypto,
     btoa,
     atob,
     TextEncoder,
     TextDecoder,
     console
   };
+  if (cryptoApi) context.crypto = cryptoApi;
   vm.runInNewContext(source, context);
   return window.HBUDmCrypto;
 }
@@ -121,4 +122,23 @@ test("pre-encryption messages remain visibly marked as plaintext history", async
   );
   assert.equal(old.legacyPlaintext, true);
   assert.match(old.message, /Old message/);
+});
+
+
+test("insecure pages report that encrypted DMs require HTTPS", async () => {
+  const insecureClient = client({ secureContext: false, cryptoApi: null });
+  await assert.rejects(
+    insecureClient.encryptFor("private message", "bob", alice, rpc),
+    /requires HTTPS/i
+  );
+
+  const [locked] = await insecureClient.decryptForRows(
+    [{ user: "alice", message: "HBU_E2EE_V1:AAAA" }],
+    "bob",
+    "alice",
+    bob,
+    rpc
+  );
+  assert.equal(locked.decryptError, true);
+  assert.match(locked.message, /requires HTTPS/i);
 });

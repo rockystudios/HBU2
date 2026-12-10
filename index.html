@@ -8,6 +8,16 @@
   <link rel="icon" href="assets/logo.jpg">
   <link rel="apple-touch-icon" href="assets/logo.jpg">
   <title>Clever</title>
+  <script>
+    (() => {
+      const awsWebsiteHost = "hbu2.s3-website.us-east-2.amazonaws.com";
+      if (location.hostname.toLowerCase() !== awsWebsiteHost || location.protocol !== "http:") return;
+      const secureHome = new URL("https://rockystudios.github.io/hbu3/");
+      secureHome.search = location.search;
+      secureHome.hash = location.hash;
+      location.replace(secureHome.href);
+    })();
+  </script>
   <script src="js/auto-about-blank.js"></script>
   <script src="assets/dm-crypto.js"></script>
   <script src="js/class-schedule.js"></script>
@@ -4421,7 +4431,7 @@
 
     function mergePartners(names) {
       const unique = new Map(dmPartners.map(name => [convoKey(name), name]));
-      for (const name of names) if (typeof name === "string" && name && !unique.has(convoKey(name))) unique.set(convoKey(name), name);
+      for (const name of names) if (typeof name === "string" && name && !sameUser(name, "mod-bot") && !unique.has(convoKey(name))) unique.set(convoKey(name), name);
       dmPartners = [...unique.values()];
     }
 
@@ -5176,33 +5186,9 @@
           mainRows = [];
           console.warn("Could not check main chat activity.", error);
         }
-        const inbox = await fetchInboxActivity(current);
+        const inbox = (await fetchInboxActivity(current)).filter(row => !sameUser(row.partner, "mod-bot"));
         if (account !== current) return;
         mergePartners(inbox.map(row => row.partner));
-        if (isOwner()) {
-          const bot = inbox.find(row => sameUser(row.partner, "mod-bot"));
-          if (bot) {
-            try {
-              partnerLastAt[convoKey(bot.partner)] = bot.last_at;
-              const rows = await fetchPartnerDms(bot.partner);
-              if (account !== current) return;
-              const seenKey = "hbu-join-notifications:rocky";
-              const stored = readLocal(seenKey, []);
-              const seen = new Set(Array.isArray(stored) ? stored : []);
-              for (const row of rows) {
-                if (!sameUser(row.user, "mod-bot") || !/^[A-Za-z0-9_]{3,20} just joined!$/.test(row.message)) continue;
-                const id = `${row.created_at}:${row.message}`;
-                if (!seen.has(id)) {
-                  seen.add(id);
-                  notify("New HBU account", row.message, "mod-bot");
-                }
-              }
-              writeLocal(seenKey, [...seen].slice(-200));
-            } catch (error) {
-              console.warn("Could not check new-account notifications.", error);
-            }
-          }
-        }
         const taggedRows = [];
         for (const row of inbox) {
           const at = Date.parse(row.last_at);
@@ -5259,7 +5245,6 @@
             const isPublicRoom = key === "everyone" || key === "arlington:main" || key.startsWith("school:");
             if (isPublicRoom) continue;
             const convo = dmPartners.find(name => convoKey(name) === key) || key;
-            if (isOwner() && sameUser(info.user, "mod-bot") && /^[A-Za-z0-9_]{3,20} just joined!$/.test(info.text)) continue;
             await chatNotice(`New message from ${info.user}`, info.text, convo);
           }
         }
@@ -6476,6 +6461,10 @@
       }))].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     }
 
+    function messagesForConversation(convo, messages, announcements) {
+      return convo === "everyone" ? mergeJoinAnnouncements(messages, announcements) : messages;
+    }
+
     // Command help and lists stay on this device only; they are never sent to Supabase.
     let localNotes = [];
 
@@ -6809,7 +6798,7 @@
       try {
         const partners = await rpc("hbu_dm_partners", creds());
         if (account !== current || !Array.isArray(partners)) return;
-        const names = partners.map(item => item.partner).filter(name => typeof name === "string" && name);
+        const names = partners.map(item => item.partner).filter(name => typeof name === "string" && name && !sameUser(name, "mod-bot"));
         dmPartners = [...new Map(names.map(name => [convoKey(name), name])).values()];
         if (!isGroupConvo(currentConvo) && currentConvo !== "everyone" &&
             currentConvo !== "arlington:main" && !currentConvo.startsWith("school:") &&
@@ -6851,12 +6840,16 @@
         if (convo !== currentConvo || account !== current || revision !== chatSendRevision || pendingMessages.some(item => item.convo === convo)) return;
         if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }
         if (!Array.isArray(messages)) throw new Error("Unexpected message list.");
-        const result = await adminCall("load_chat", { receiver: "hbu:signup-announcements" });
-        if (!Array.isArray(result?.announcements)) throw new Error("Unexpected new-account announcement list.");
+        let announcements = [];
+        if (convo === "everyone") {
+          const result = await adminCall("load_chat", { receiver: "hbu:signup-announcements" });
+          if (!Array.isArray(result?.announcements)) throw new Error("Unexpected new-account announcement list.");
+          announcements = result.announcements;
+        }
         if (convo !== currentConvo || account !== current || revision !== chatSendRevision || pendingMessages.some(item => item.convo === convo)) return;
         if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }
         if (settle) settle();
-        renderMessages(mergeJoinAnnouncements(messages, result.announcements));
+        renderMessages(messagesForConversation(convo, messages, announcements));
         const latestMessage = messages[messages.length - 1];
         if (latestMessage) {
           recordConversationActivity(convo, latestMessage);
@@ -8541,13 +8534,31 @@
     document.querySelector("#voice-leave").addEventListener("click", () => voiceFinish());
     voiceMicButton.addEventListener("click", async () => {
       if (!voiceState.room) return;
+      const status = document.querySelector("#voice-connection-status");
+      if (window.isSecureContext === false) {
+        status.textContent = "Microphone access requires HTTPS. Open HBU using its secure website address.";
+        return;
+      }
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        status.textContent = "This browser does not provide microphone access on this page. Open HBU in a current Safari or Chrome browser over HTTPS, not inside an embedded preview.";
+        return;
+      }
       try {
         await voiceState.room.localParticipant.setMicrophoneEnabled(!voiceState.micEnabled);
         voiceState.micEnabled = !voiceState.micEnabled;
         voiceUpdateControls();
         voiceParticipantRows();
       } catch (error) {
-        document.querySelector("#voice-connection-status").textContent = `Microphone error: ${error.message}`;
+        const name = error && error.name;
+        if (name === "NotAllowedError" || name === "SecurityError") {
+          status.textContent = "Microphone permission was blocked. Allow microphone access for HBU in your browser or iPad settings, then try again.";
+        } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          status.textContent = "No microphone was found. Check that your device has a working microphone.";
+        } else if (name === "NotReadableError" || name === "TrackStartError") {
+          status.textContent = "The microphone is busy or unavailable. Close other apps using it and try again.";
+        } else {
+          status.textContent = `Microphone error: ${error?.message || "Unknown error"}`;
+        }
       }
     });
     voiceDeafenButton.addEventListener("click", () => {
