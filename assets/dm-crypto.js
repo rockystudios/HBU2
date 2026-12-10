@@ -5,15 +5,16 @@
   const decoder = new TextDecoder();
 
   function getCryptoApi() {
+    const globalScope = typeof globalThis !== "undefined" ? globalThis : window;
     const secureContext = typeof window.isSecureContext === "boolean"
       ? window.isSecureContext
-      : typeof globalThis.isSecureContext === "boolean"
-        ? globalThis.isSecureContext
+      : typeof globalScope.isSecureContext === "boolean"
+        ? globalScope.isSecureContext
         : null;
     if (secureContext === false) {
       throw new Error("Secure DM encryption requires HTTPS. The AWS S3 website address is HTTP-only; open HBU at https://rockystudios.github.io/hbu3/.");
     }
-    const api = window.crypto || globalThis.crypto;
+    const api = window.crypto || globalScope.crypto;
     if (!api || !api.subtle || typeof api.getRandomValues !== "function") {
       throw new Error("This browser does not provide the Web Crypto API required for encrypted DMs. Update your browser or open HBU in a current Safari, Chrome, Firefox, or Edge browser over HTTPS.");
     }
