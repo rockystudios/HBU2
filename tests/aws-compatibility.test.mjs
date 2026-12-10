@@ -22,13 +22,9 @@ test("all inline JavaScript in index.html parses", () => {
   }
 });
 
-test("the AWS HTTP website entry redirects to HTTPS before the crypto script loads", () => {
-  const redirect = html.indexOf('const awsWebsiteHost = "hbu2.s3-website.us-east-2.amazonaws.com"');
-  const crypto = html.indexOf('<script src="assets/dm-crypto.js"></script>');
-  assert.ok(redirect >= 0, "missing AWS HTTPS redirect");
-  assert.ok(crypto > redirect, "redirect must execute before DM crypto loads");
-  assert.ok(html.includes('location.replace(secureHome.href)'));
-  assert.ok(html.includes('https://rockystudios.github.io/hbu3/'));
+test("the AWS website does not redirect visitors to GitHub Pages", () => {
+  assert.ok(!html.includes('const awsWebsiteHost = "hbu2.s3-website.us-east-2.amazonaws.com"'));
+  assert.ok(!html.includes('https://rockystudios.github.io/hbu3/'));
 });
 
 test("new-account join notices are added to main chat only", () => {
