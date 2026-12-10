@@ -587,18 +587,30 @@
     .publish-icon { width: 96px; height: 96px; border-radius: 24px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(150deg, var(--purple), var(--surface-2)); border: 1px solid rgba(255,255,255,.25); }
     .publish-icon img { width: 100%; height: 100%; object-fit: cover; }
     .publish-draw canvas { width: 192px; height: 192px; border-radius: 16px; background: #fff; touch-action: none; cursor: crosshair; }
-    .store-pane { display: flex; flex-direction: column; gap: 12px; }
-    .store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-    .store-card { display: grid; justify-items: center; gap: 6px; padding: 12px; text-align: center; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--accent-rgb),.08); }
-    .store-card .store-icon { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(150deg, var(--purple), var(--surface-2)); }
-    .store-card .store-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .store-pane { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+    #store-list-view, .store-detail { display: grid; align-content: start; gap: 12px; }
+    #store-list-view[hidden], .store-detail[hidden] { display: none; }
+    .store-list { display: grid; grid-template-columns: 1fr; gap: 7px; }
+    .store-app-name { display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line); border-radius: 11px; background: rgba(var(--accent-rgb),.08); color: inherit; font: inherit; font-weight: 750; text-align: left; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    .store-app-name:hover { background: rgba(var(--accent-rgb),.18); border-color: var(--pink); transform: translateX(2px); }
+    .store-detail { max-width: 720px; width: 100%; margin: 0 auto; }
+    .store-back { justify-self: start; }
+    .store-detail-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .store-detail-heading h2 { margin: 0; overflow-wrap: anywhere; }
+    .store-detail-heading p { margin: 5px 0 0; }
+    .store-detail-icon { width: 76px; height: 76px; flex: 0 0 76px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 19px; background: linear-gradient(150deg, var(--purple), var(--surface-2)); }
+    .store-detail-icon img, .store-detail-icon .app-glyph { width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; }
+    .store-detail-description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+    .store-rating { display: grid; gap: 7px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(var(--accent-rgb),.06); }
+    .store-rating h3 { margin: 0; font-size: 15px; }
+    .store-rating p { margin: 0; }
+    .store-rating-actions, .store-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .store-rating-button[aria-pressed="true"] { border-color: var(--pink); box-shadow: 0 0 12px rgba(var(--accent-rgb),.35); }
+    .store-detail-note:empty { display: none; }
     .ua-lock { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: var(--surface); }
     .ua-lock p { margin: 0; }
     .store-head { margin: 6px 0 0; font-size: 14px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
-    .store-card .store-icon .app-glyph { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
-    .store-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .store-card small { color: var(--muted); font-size: 11px; }
-    .store-card .store-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    #pub-description { width: 100%; min-height: 74px; box-sizing: border-box; resize: vertical; }
     @media (max-width: 700px) { .creator-main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
     .casino-pane { display: flex; flex-direction: column; gap: 14px; }
     .casino-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -2319,6 +2331,7 @@
               <label>App name<input type="text" id="pub-name" maxlength="24" placeholder="My cool app" required></label>
               <label>Type<select id="pub-kind" required><option value="">Choose game or other app</option><option value="game">Game</option><option value="app">Other app</option></select></label>
               <p class="muted" style="margin:0">Game names are automatically capitalized. Other app names are unchanged.</p>
+              <label>Short description (optional)<textarea id="pub-description" rows="3" maxlength="300" placeholder="What does your app do?"></textarea></label>
               <div class="publish-icon-row">
                 <div class="publish-icon" id="pub-icon"></div>
                 <div style="display:grid;gap:6px">
@@ -2368,16 +2381,36 @@
       </div>
       <div class="win-body">
         <div class="app-pane store-pane">
-          <div class="casino-row">
-            <input type="search" id="store-search" maxlength="30" placeholder="Search apps or creators" autocomplete="off" style="flex:1;min-width:160px">
-            <button class="button" type="button" id="store-refresh">↻</button>
+          <div id="store-list-view">
+            <div class="casino-row">
+              <input type="search" id="store-search" maxlength="30" placeholder="Search apps" autocomplete="off" style="flex:1;min-width:160px">
+              <button class="button" type="button" id="store-refresh" aria-label="Refresh apps" title="Refresh">↻</button>
+            </div>
+            <p class="muted" id="store-note" style="margin:0"></p>
+            <h3 class="store-head">HbuOS apps</h3>
+            <div class="store-list" id="official-grid"></div>
+            <h3 class="store-head">Player apps</h3>
+            <div class="store-list" id="store-grid"></div>
           </div>
-          <p class="muted" id="store-note" style="margin:0"></p>
-          <h3 class="store-head">Made by HbuOS</h3>
-          <div class="store-grid" id="official-grid"></div>
-          <h3 class="store-head">Made by players</h3>
-          <div class="store-grid" id="store-grid"></div>
-          <p class="muted" style="margin:0">Player apps are made by players. They run in a safe sandbox, but report anything inappropriate to a mod.</p>
+          <div id="store-detail-view" class="store-detail" hidden>
+            <button class="button store-back" type="button" id="store-detail-back">← All apps</button>
+            <div class="store-detail-heading">
+              <div class="store-detail-icon" id="store-detail-icon"></div>
+              <div>
+                <h2 id="store-detail-name"></h2>
+                <p class="muted" id="store-detail-by"></p>
+              </div>
+            </div>
+            <p id="store-detail-description" class="store-detail-description" hidden></p>
+            <section class="store-rating" id="store-detail-rating" hidden>
+              <h3>Rate this app</h3>
+              <div class="store-rating-actions" id="store-rating-actions"></div>
+              <p class="muted" id="store-rating-summary"></p>
+              <p class="muted" id="store-rating-note"></p>
+            </section>
+            <p class="muted" id="store-detail-note"></p>
+            <div class="store-detail-actions" id="store-detail-actions"></div>
+          </div>
         </div>
       </div>
       <span class="win-resize" aria-hidden="true"></span>
@@ -9833,7 +9866,7 @@
       js: 'let clicks = 0;\ndocument.getElementById("btn").addEventListener("click", () => {\n  clicks++;\n  document.getElementById("out").textContent = "Clicked " + clicks + " times!";\n});'
     };
     let creatorId = null;
-    let creatorMeta = { name: "", icon: "", is_public: false, published: false, price: 0, price_per: "once", is_game: null };
+    let creatorMeta = { name: "", icon: "", description: "", is_public: false, published: false, price: 0, price_per: "once", is_game: null };
     let creatorMine = [];
     let previewTimer = 0;
     let aiPending = null;
@@ -9904,7 +9937,7 @@
 
     function newCreatorApp() {
       creatorId = null;
-      creatorMeta = { name: "", icon: "", is_public: false, published: false, price: 0, price_per: "once", is_game: null };
+      creatorMeta = { name: "", icon: "", description: "", is_public: false, published: false, price: 0, price_per: "once", is_game: null };
       aiPending = null;
       document.querySelector("#ai-actions").hidden = true;
       setCode(STARTER);
@@ -9926,7 +9959,7 @@
       try {
         const app = await rpc("hbu_app_get", { ...walletAuth(), p_id: id, p_draft: true });
         creatorId = app.id;
-        creatorMeta = { name: app.name, icon: app.icon || "", is_public: Boolean(app.is_public), published: Boolean(app.published), price: app.price || 0, price_per: app.price_per || "once", is_game: app.is_game };
+        creatorMeta = { name: app.name, icon: app.icon || "", description: app.description || "", is_public: Boolean(app.is_public), published: Boolean(app.published), price: app.price || 0, price_per: app.price_per || "once", is_game: app.is_game };
         setCode(app.code || {});
         creatorEls.del.hidden = false;
         const kind = document.querySelector("#creator-kind");
@@ -9989,6 +10022,7 @@
       panel: document.querySelector("#publish-panel"),
       name: document.querySelector("#pub-name"),
       kind: document.querySelector("#pub-kind"),
+      description: document.querySelector("#pub-description"),
       icon: document.querySelector("#pub-icon"),
       pub: document.querySelector("#pub-public"),
       price: document.querySelector("#pub-price"),
@@ -10007,6 +10041,7 @@
       if (!account) { creatorNote("Log in from Messages to publish."); return; }
       pubEls.name.value = creatorMeta.name || "";
       pubEls.kind.value = creatorMeta.is_game === true ? "game" : creatorMeta.is_game === false ? "app" : "";
+      pubEls.description.value = creatorMeta.description || "";
       pubIcon = creatorMeta.icon || "";
       pubEls.pub.checked = creatorMeta.is_public;
       pubEls.price.value = String(creatorMeta.price || 0);
@@ -10089,8 +10124,8 @@
       if (!(await saveCreator(true))) { pubEls.note.textContent = "Couldn't save your app first."; return; }
       try {
         const isGame = pubEls.kind.value === "game";
-        const version = await rpc("hbu_app_publish_typed", { ...walletAuth(), p_id: creatorId, p_name: pubEls.name.value, p_icon: pubIcon || null, p_public: pubEls.pub.checked, p_price: price, p_per: pubEls.per.value, p_is_game: isGame });
-        creatorMeta = { name: isGame ? formatSocialPost(pubEls.name.value.trim()) : pubEls.name.value.trim(), icon: pubIcon, is_public: pubEls.pub.checked, published: true, price, price_per: pubEls.per.value, is_game: isGame };
+        const version = await rpc("hbu_app_publish_with_description", { ...walletAuth(), p_id: creatorId, p_name: pubEls.name.value, p_icon: pubIcon || null, p_public: pubEls.pub.checked, p_price: price, p_per: pubEls.per.value, p_is_game: isGame, p_description: pubEls.description.value });
+        creatorMeta = { name: isGame ? formatSocialPost(pubEls.name.value.trim()) : pubEls.name.value.trim(), icon: pubIcon, description: pubEls.description.value.trim(), is_public: pubEls.pub.checked, published: true, price, price_per: pubEls.per.value, is_game: isGame };
         document.querySelector("#creator-kind").value = isGame ? "game" : "app";
         document.querySelector("#creator-kind").hidden = false;
         document.querySelector("#creator-kind-save").hidden = false;
@@ -10176,40 +10211,14 @@
       const grid = document.querySelector("#official-grid");
       const q = document.querySelector("#store-search").value.trim().toLowerCase();
       grid.replaceChildren();
-      for (const [id, [label, blurb]] of Object.entries(OFFICIAL_STORE)) {
+      for (const [id, [label]] of Object.entries(OFFICIAL_STORE)) {
         if (q && !label.toLowerCase().includes(q) && !"hbuos".includes(q)) continue;
-        const card = document.createElement("div");
-        card.className = "store-card";
-        const icon = document.createElement("div");
-        icon.className = "store-icon";
-        const glyph = document.querySelector(`.app-icon[data-app="${id}"] .app-glyph`);
-        if (glyph) icon.append(glyph.cloneNode(true));
-        const name = document.createElement("b");
+        const name = document.createElement("button");
+        name.className = "store-app-name";
+        name.type = "button";
         name.textContent = label;
-        const by = document.createElement("small");
-        by.textContent = blurb;
-        const actions = document.createElement("div");
-        actions.className = "store-actions";
-        const main = document.createElement("button");
-        main.className = "button button-primary";
-        main.type = "button";
-        const on = officialOn.has(id);
-        main.textContent = on ? "Open" : "Install";
-        main.addEventListener("click", () => {
-          if (!officialOn.has(id)) setOfficial(id, true);
-          openApp(id);
-        });
-        actions.append(main);
-        if (on) {
-          const remove = document.createElement("button");
-          remove.className = "button";
-          remove.type = "button";
-          remove.textContent = "Remove";
-          remove.addEventListener("click", () => setOfficial(id, false));
-          actions.append(remove);
-        }
-        card.append(icon, name, by, actions);
-        grid.append(card);
+        name.addEventListener("click", () => openOfficialStoreDetail(id));
+        grid.append(name);
       }
     }
     applyOfficial();
@@ -10217,9 +10226,232 @@
     // ---- App Store ----
     const storeGrid = document.querySelector("#store-grid");
     const storeNote = document.querySelector("#store-note");
+    const storeListView = document.querySelector("#store-list-view");
+    const storeDetailView = document.querySelector("#store-detail-view");
+    const storeDetailEls = {
+      icon: document.querySelector("#store-detail-icon"),
+      name: document.querySelector("#store-detail-name"),
+      by: document.querySelector("#store-detail-by"),
+      description: document.querySelector("#store-detail-description"),
+      rating: document.querySelector("#store-detail-rating"),
+      ratingActions: document.querySelector("#store-rating-actions"),
+      ratingSummary: document.querySelector("#store-rating-summary"),
+      ratingNote: document.querySelector("#store-rating-note"),
+      note: document.querySelector("#store-detail-note"),
+      actions: document.querySelector("#store-detail-actions")
+    };
     let storeTimer = 0;
     let ownerGameTestRequest = 0;
     let ownerGameTestInterval = null;
+    let activeStoreDetail = null;
+    let storeDetailRequest = 0;
+    let storeRatingButtons = null;
+
+    function setStoreNotice(message) {
+      storeNote.textContent = message || "";
+      storeDetailEls.note.textContent = message || "";
+    }
+
+    function showStoreList() {
+      activeStoreDetail = null;
+      storeDetailRequest++;
+      storeRatingButtons = null;
+      storeDetailView.hidden = true;
+      storeListView.hidden = false;
+    }
+
+    function storeButton(label, primary, callback) {
+      const button = document.createElement("button");
+      button.className = primary ? "button button-primary" : "button";
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", callback);
+      return button;
+    }
+
+    function showStoreHeader(name, by, iconValue) {
+      storeListView.hidden = true;
+      storeDetailView.hidden = false;
+      storeDetailEls.name.textContent = name || "Untitled app";
+      storeDetailEls.by.textContent = by || "";
+      storeDetailEls.icon.replaceChildren(iconNode(iconValue || "", name || "?"));
+      storeDetailEls.note.textContent = "";
+    }
+
+    function openOfficialStoreDetail(id) {
+      const app = OFFICIAL_STORE[id];
+      if (!app) return;
+      activeStoreDetail = { type: "official", id };
+      storeDetailRequest++;
+      storeRatingButtons = null;
+      const label = app[0];
+      const description = app[1];
+      showStoreHeader(label, "Made by HbuOS", "");
+      storeDetailEls.description.textContent = description || "";
+      storeDetailEls.description.hidden = !description;
+      storeDetailEls.rating.hidden = true;
+      storeDetailEls.ratingActions.replaceChildren();
+      storeDetailEls.ratingSummary.textContent = "";
+      storeDetailEls.ratingNote.textContent = "";
+      storeDetailEls.actions.replaceChildren();
+
+      const installed = officialOn.has(id);
+      storeDetailEls.actions.append(storeButton(installed ? "Open" : "Install", true, () => {
+        if (!officialOn.has(id)) setOfficial(id, true);
+        openApp(id);
+        openOfficialStoreDetail(id);
+      }));
+      if (installed) {
+        storeDetailEls.actions.append(storeButton("Remove", false, () => {
+          setOfficial(id, false);
+          openOfficialStoreDetail(id);
+        }));
+      }
+    }
+
+    function applyStoreRatingState(row, state) {
+      const good = Math.max(0, Number(state.good_votes ?? row.good_votes ?? 0));
+      const bad = Math.max(0, Number(state.bad_votes ?? row.bad_votes ?? 0));
+      storeDetailEls.ratingSummary.textContent = good + " Good · " + bad + " Bad";
+      if (storeRatingButtons) {
+        storeRatingButtons.good.textContent = "👍 Good · " + good;
+        storeRatingButtons.bad.textContent = "👎 Bad · " + bad;
+        storeRatingButtons.good.setAttribute("aria-pressed", String(state.my_vote === true));
+        storeRatingButtons.bad.setAttribute("aria-pressed", String(state.my_vote === false));
+      }
+    }
+
+    async function loadStoreRatingState(row, request) {
+      if (!account || String(row.owner).toLowerCase() === account.username.toLowerCase()) return;
+      try {
+        const state = await rpc("hbu_app_rating_state", { ...walletAuth(), p_id: row.id });
+        if (request !== storeDetailRequest || !activeStoreDetail || activeStoreDetail.type !== "player" || String(activeStoreDetail.id) !== String(row.id)) return;
+        applyStoreRatingState(row, state || {});
+      } catch (error) {
+        if (request === storeDetailRequest) storeDetailEls.ratingNote.textContent = "Could not load your rating yet. " + error.message;
+      }
+    }
+
+    async function submitStoreRating(row, isGood, request) {
+      if (!account) {
+        storeDetailEls.ratingNote.textContent = "Log in from Messages before rating an app.";
+        return;
+      }
+      if (String(row.owner).toLowerCase() === account.username.toLowerCase()) {
+        storeDetailEls.ratingNote.textContent = "You cannot rate your own app.";
+        return;
+      }
+      const button = isGood ? storeRatingButtons.good : storeRatingButtons.bad;
+      button.disabled = true;
+      storeDetailEls.ratingNote.textContent = "Saving your vote…";
+      try {
+        const result = await rpc("hbu_app_rate", { ...walletAuth(), p_id: row.id, p_good: isGood });
+        if (request !== storeDetailRequest || !activeStoreDetail || String(activeStoreDetail.id) !== String(row.id)) return;
+        applyStoreRatingState(row, result || {});
+        storeDetailEls.ratingNote.textContent = "Your vote was saved. You can change it any time.";
+      } catch (error) {
+        if (request === storeDetailRequest) storeDetailEls.ratingNote.textContent = error.message;
+      } finally {
+        if (request === storeDetailRequest && storeRatingButtons) {
+          storeRatingButtons.good.disabled = false;
+          storeRatingButtons.bad.disabled = false;
+        }
+      }
+    }
+
+    function openPlayerStoreDetail(row) {
+      activeStoreDetail = { type: "player", id: row.id, row };
+      const request = ++storeDetailRequest;
+      const priceText = row.price > 0 ? row.price + " coins" + (row.price_per === "day" ? "/day" : "") : "Free";
+      showStoreHeader(row.name, "by " + row.owner + " · " + Number(row.installs || 0) + " installs · " + priceText, row.icon || "");
+      const description = String(row.description || "").trim();
+      storeDetailEls.description.textContent = description;
+      storeDetailEls.description.hidden = !description;
+      storeDetailEls.rating.hidden = false;
+      storeDetailEls.ratingActions.replaceChildren();
+      storeDetailEls.ratingNote.textContent = "";
+      storeDetailEls.ratingSummary.textContent = "";
+      const good = storeButton("👍 Good", false, () => submitStoreRating(row, true, request));
+      const bad = storeButton("👎 Bad", false, () => submitStoreRating(row, false, request));
+      good.classList.add("store-rating-button");
+      bad.classList.add("store-rating-button");
+      good.setAttribute("aria-pressed", "false");
+      bad.setAttribute("aria-pressed", "false");
+      storeRatingButtons = { good, bad };
+      storeDetailEls.ratingActions.append(good, bad);
+      applyStoreRatingState(row, row);
+
+      if (!account) storeDetailEls.ratingNote.textContent = "Log in from Messages to rate this app.";
+      else if (String(row.owner).toLowerCase() === account.username.toLowerCase()) {
+        good.disabled = true;
+        bad.disabled = true;
+        storeDetailEls.ratingNote.textContent = "You cannot rate your own app.";
+      } else {
+        loadStoreRatingState(row, request);
+      }
+
+      storeDetailEls.actions.replaceChildren();
+      const installed = userApps.has(row.id);
+      const installedState = installed ? userApps.get(row.id).row : null;
+      const mineApp = Boolean(account) && String(row.owner).toLowerCase() === account.username.toLowerCase();
+      const ownerFreeGame = isOwner() && (row.is_game === true || row.is_game === null);
+      const needsPay = row.price > 0 && !mineApp && !ownerFreeGame && !(installed && installedState.unlocked);
+      storeDetailEls.actions.append(storeButton(needsPay ? "Buy · " + priceText : installed ? "Open app" : "Install app", true, () => installAndOpenStoreApp(row)));
+      if (row.is_game === true || row.is_game === null) {
+        storeDetailEls.actions.append(storeButton("Test · 5 min", false, () => testStoreGame(row)));
+      }
+      if (installed && !(installedState.mine)) {
+        storeDetailEls.actions.append(storeButton("Remove", false, async () => {
+          try {
+            await rpc("hbu_app_install", { ...walletAuth(), p_id: row.id, p_on: false });
+            await loadInstalledApps();
+            await loadStore();
+          } catch (error) {
+            setStoreNotice(error.message);
+          }
+        }));
+      }
+      if (account && (isStaff() || isOwner() || String(row.owner).toLowerCase() === account.username.toLowerCase())) {
+        storeDetailEls.actions.append(storeButton("Delete app", false, async () => {
+          if (!window.confirm("Delete " + row.name + " for everyone?")) return;
+          try {
+            await rpc("hbu_app_delete", { ...walletAuth(), p_id: row.id });
+            await loadInstalledApps();
+            showStoreList();
+            await loadStore();
+          } catch (error) {
+            setStoreNotice(error.message);
+          }
+        }));
+      }
+    }
+
+    async function installAndOpenStoreApp(row) {
+      if (!account) {
+        setStoreNotice("Log in from Messages to install apps.");
+        return;
+      }
+      const installed = userApps.has(row.id);
+      const installedState = installed ? userApps.get(row.id).row : null;
+      const mineApp = String(row.owner).toLowerCase() === account.username.toLowerCase();
+      const ownerFreeGame = isOwner() && (row.is_game === true || row.is_game === null);
+      const needsPay = row.price > 0 && !mineApp && !ownerFreeGame && !(installed && installedState.unlocked);
+      if (needsPay && !window.confirm("Pay " + row.price + " coins to " + row.owner + " for " + row.name + (row.price_per === "day" ? " (1 day)" : "") + "?")) return;
+      try {
+        if (needsPay) {
+          await rpc("hbu_app_buy", { ...walletAuth(), p_id: row.id, p_days: 1 });
+          refreshWallet();
+          await loadInstalledApps();
+        } else if (!installed) {
+          await rpc("hbu_app_install", { ...walletAuth(), p_id: row.id, p_on: true });
+          await loadInstalledApps();
+        }
+        openApp("ua-" + row.id);
+        await loadStore();
+      } catch (error) {
+        setStoreNotice(error.message);
+      }
+    }
 
     function clearOwnerGameTestTimer() {
       window.clearInterval(ownerGameTestInterval);
@@ -10237,11 +10469,11 @@
         const totalSeconds = Math.ceil(remaining / 1000);
         const minutes = Math.floor(totalSeconds / 60);
         const seconds = String(totalSeconds % 60).padStart(2, "0");
-        title.textContent = `Testing: ${gameName} · ${minutes}:${seconds} left`;
+        title.textContent = "Testing: " + gameName + " · " + minutes + ":" + seconds + " left";
         if (remaining <= 0) {
           clearOwnerGameTestTimer();
           closeApp("owner-game-test");
-          storeNote.textContent = `Your 5-minute trial of "${gameName}" has ended. Buy the game to keep playing.`;
+          setStoreNotice("Your 5-minute trial of " + gameName + " has ended. Buy the game to keep playing.");
         }
       };
       update();
@@ -10251,7 +10483,7 @@
     async function testStoreGame(row) {
       if (row.is_game !== true && row.is_game !== null) return;
       if (!account) {
-        storeNote.textContent = "Log in from Messages to try games.";
+        setStoreNotice("Log in from Messages to try games.");
         return;
       }
       clearOwnerGameTestTimer();
@@ -10259,7 +10491,7 @@
       const request = ++ownerGameTestRequest;
       const frame = document.querySelector("#owner-game-test-frame");
       const title = document.querySelector("#owner-game-test-title");
-      title.textContent = `Loading game preview: ${row.name}…`;
+      title.textContent = "Loading game preview: " + row.name + "…";
       frame.srcdoc = buildAppDoc({ html: "<p style=\"padding:20px\">Loading game preview…</p>" }, false);
       openApp("owner-game-test");
       try {
@@ -10273,109 +10505,51 @@
           if (!Number.isFinite(expiresAt)) throw new Error("The game trial timer could not be verified. Please try again.");
           startOwnerGameTestTimer(row.name, expiresAt, request);
         } else {
-          title.textContent = `Preview: ${row.name} · Full access`;
+          title.textContent = "Preview: " + row.name + " · Full access";
         }
       } catch (error) {
         if (request !== ownerGameTestRequest || account !== current) return;
         closeApp("owner-game-test");
-        storeNote.textContent = `Could not test this game: ${error.message}`;
+        setStoreNotice("Could not test this game: " + error.message);
       }
     }
-    async function loadStore() {
-      renderOfficial();
-      try {
-        const q = document.querySelector("#store-search").value.trim();
-        const rows = await rpc("hbu_app_store", { p_search: q || null });
-        renderStore(Array.isArray(rows) ? rows : []);
-      } catch (error) {
-        storeNote.textContent = sqlAppError(error, "the App Store", "supabase/all.sql");
-      }
-    }
+
     function renderStore(rows) {
       storeGrid.replaceChildren();
       storeNote.textContent = rows.length ? "" : "No player apps yet. Build one in App Creator and publish it as public!";
       for (const row of rows) {
-        const card = document.createElement("div");
-        card.className = "store-card";
-        const icon = document.createElement("div");
-        icon.className = "store-icon";
-        icon.append(iconNode(row.icon, row.name));
-        const name = document.createElement("b");
+        const name = document.createElement("button");
+        name.className = "store-app-name";
+        name.type = "button";
         name.textContent = row.name;
-        const by = document.createElement("small");
-        const priceText = row.price > 0 ? `${row.price} coins${row.price_per === "day" ? "/day" : ""}` : "Free";
-        by.textContent = `by ${row.owner} · ${row.installs} installs · ${priceText}`;
-        const actions = document.createElement("div");
-        actions.className = "store-actions";
-        const installed = userApps.has(row.id);
-        const main = document.createElement("button");
-        main.className = "button button-primary";
-        main.type = "button";
-        const mineApp = Boolean(account) && String(row.owner).toLowerCase() === account.username.toLowerCase();
-        const ownerFreeGame = isOwner() && (row.is_game === true || row.is_game === null);
-        const needsPay = row.price > 0 && !mineApp && !ownerFreeGame && !(installed && userApps.get(row.id).row.unlocked);
-        main.textContent = needsPay ? `Buy · ${priceText}` : installed ? "Open" : "Install";
-        main.addEventListener("click", async () => {
-          if (!account) { storeNote.textContent = "Log in from Messages to install apps."; return; }
-          if (needsPay) {
-            if (!window.confirm(`Pay ${row.price} coins to ${row.owner} for "${row.name}"${row.price_per === "day" ? " (1 day)" : ""}?`)) return;
-            try {
-              await rpc("hbu_app_buy", { ...walletAuth(), p_id: row.id, p_days: 1 });
-              refreshWallet();
-              await loadInstalledApps();
-            } catch (error) { storeNote.textContent = error.message; return; }
-          } else if (!userApps.has(row.id)) {
-            try {
-              await rpc("hbu_app_install", { ...walletAuth(), p_id: row.id, p_on: true });
-              await loadInstalledApps();
-            } catch (error) { storeNote.textContent = error.message; return; }
-          }
-          openApp(`ua-${row.id}`);
-          loadStore();
-        });
-        actions.append(main);
-        if (row.is_game === true || row.is_game === null) {
-          const test = document.createElement("button");
-          test.className = "button";
-          test.type = "button";
-          test.textContent = "Test · 5 min";
-          test.title = "Try this game before buying";
-          test.addEventListener("click", () => testStoreGame(row));
-          actions.append(test);
-        }
-        if (installed && !(userApps.get(row.id).row.mine)) {
-          const remove = document.createElement("button");
-          remove.className = "button";
-          remove.type = "button";
-          remove.textContent = "Remove";
-          remove.addEventListener("click", async () => {
-            try { await rpc("hbu_app_install", { ...walletAuth(), p_id: row.id, p_on: false }); } catch (error) { storeNote.textContent = error.message; }
-            await loadInstalledApps();
-            loadStore();
-          });
-          actions.append(remove);
-        }
-        if (account && (isStaff() || isOwner() || String(row.owner).toLowerCase() === account.username.toLowerCase())) {
-          const del = document.createElement("button");
-          del.className = "button";
-          del.type = "button";
-          del.textContent = "🗑";
-          del.title = "Delete this app";
-          del.addEventListener("click", async () => {
-            if (!window.confirm(`Delete "${row.name}" for everyone?`)) return;
-            try { await rpc("hbu_app_delete", { ...walletAuth(), p_id: row.id }); } catch (error) { storeNote.textContent = error.message; }
-            await loadInstalledApps();
-            loadStore();
-          });
-          actions.append(del);
-        }
-        card.append(icon, name, by, actions);
-        storeGrid.append(card);
+        name.addEventListener("click", () => openPlayerStoreDetail(row));
+        storeGrid.append(name);
       }
     }
-    document.querySelector("#store-search").addEventListener("input", () => { window.clearTimeout(storeTimer); storeTimer = window.setTimeout(loadStore, 350); });
-    document.querySelector("#store-refresh").addEventListener("click", loadStore);
 
+    async function loadStore() {
+      renderOfficial();
+      try {
+        const q = document.querySelector("#store-search").value.trim();
+        const rows = await rpc("hbu_app_store_details", { p_search: q || null });
+        const safeRows = Array.isArray(rows) ? rows : [];
+        renderStore(safeRows);
+        if (activeStoreDetail && activeStoreDetail.type === "player") {
+          const updated = safeRows.find(row => String(row.id) === String(activeStoreDetail.id));
+          if (updated) openPlayerStoreDetail(updated);
+          else showStoreList();
+        }
+      } catch (error) {
+        storeNote.textContent = sqlAppError(error, "the App Store", "supabase/all.sql");
+      }
+    }
+
+    document.querySelector("#store-detail-back").addEventListener("click", showStoreList);
+    document.querySelector("#store-search").addEventListener("input", () => {
+      window.clearTimeout(storeTimer);
+      storeTimer = window.setTimeout(loadStore, 350);
+    });
+    document.querySelector("#store-refresh").addEventListener("click", loadStore);
     // ---- Update logs ----
     const logsList = document.querySelector("#logs-list");
     const ownerLogList = document.querySelector("#log-owner-list");
