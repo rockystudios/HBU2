@@ -94,32 +94,44 @@ test("inbox checks detect mentions and DMs even when chat activity was already r
   assert.equal(notices.length, 2);
 });
 
-test("Rocky receives previously unseen signup notices once", async () => {
-  const notices = [], storage = new Map();
-  const rows = [
-    { user: "mod-bot", message: "NewUser just joined!", created_at: "2026-01-01T00:00:00Z" },
-    { user: "mod-bot", message: "Regular message", created_at: "2026-01-01T00:00:01Z" },
-  ];
+test("signup notices in the old mod-bot DM never create private notifications", async () => {
+  const notices = [];
   const c = {
     account: { username: "Rocky" }, inboxBusy: false, inboxBaseline: false,
     convoActivity: {}, dmPartners: [], groupOnlyPartners: new Set(), partnerLastAt: {}, groupScanAt: {}, groups: {}, groupCache: {},
     currentConvo: "everyone", arlingtonProfile: null,
     adminCall: async () => ({ messages: [] }),
-    fetchInboxActivity: async () => [{ partner: "mod-bot", last_at: rows[1].created_at, last_user: "mod-bot", last_message: rows[1].message }],
-    fetchPartnerDms: async () => rows, mergePartners: names => { c.dmPartners = names; },
-    isOwner: () => true, sameUser: (a, b) => a.toLowerCase() === b.toLowerCase(),
-    convoKey: name => name.toLowerCase(), parseGroupMessage: () => null,
-    isGroupConvo: () => false, isBlocked: () => false, mentionsMe: () => false,
-    readLocal: (key, fallback) => storage.get(key) || fallback,
-    writeLocal: (key, value) => storage.set(key, value),
-    notify: (...args) => notices.push(args), renderConvos() {}, messageStatus: {}, console, Date, Math, Set,
+    fetchInboxActivity: async () => [{
+      partner: "mod-bot",
+      last_at: "2026-01-01T00:00:01Z",
+      last_user: "mod-bot",
+      last_message: "NewUser just joined!"
+    }],
+    fetchPartnerDms: async () => {
+      throw new Error("Private mod-bot signup history should not be loaded.");
+    },
+    mergePartners: names => { c.dmPartners = names; },
+    isOwner: () => true,
+    sameUser: (a, b) => a.toLowerCase() === b.toLowerCase(),
+    convoKey: name => name.toLowerCase(),
+    parseGroupMessage: () => null,
+    isGroupConvo: () => false,
+    isBlocked: () => false,
+    mentionsMe: () => false,
+    notify: (...args) => notices.push(args),
+    renderConvos() {},
+    messageStatus: {},
+    console,
+    Date,
+    Math,
+    Set,
   };
   vm.createContext(c);
   vm.runInContext(extract("    let notificationMainAt = null;", "\n    async function checkSpinReady"), c);
   await c.pollInbox();
   await c.pollInbox();
-  assert.equal(notices.length, 1);
-  assert.equal(notices[0][1], "NewUser just joined!");
+  assert.equal(notices.length, 0);
+  assert.deepEqual(c.dmPartners, []);
 });
 
 
